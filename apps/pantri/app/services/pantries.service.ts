@@ -1,6 +1,5 @@
 import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
-
 import {
   ingredientCategories,
   oddBitItems,
@@ -15,6 +14,7 @@ import {
 import type { Database } from "~/lib/db.server";
 import { deleteSharedRecipe } from "~/lib/recipe-share";
 import { normalizeEmail } from "~/services/pantry-members.server";
+import { deleteObjectsWithPrefix } from "~/services/photos.service";
 import { newId } from "~/services/types";
 
 const createPantryInput = z.object({
@@ -33,10 +33,12 @@ export function createPantriesService({
   db,
   userId,
   recipeShares,
+  photosBucket,
 }: {
   db: Database;
   userId: string;
   recipeShares: KVNamespace;
+  photosBucket: R2Bucket;
 }) {
   async function assertMember(pantryId: string) {
     const [membership] = await db
@@ -258,6 +260,9 @@ export function createPantriesService({
 
       await db.delete(oddBitItems).where(eq(oddBitItems.pantryId, pantryId));
       await db.delete(ingredientCategories).where(eq(ingredientCategories.pantryId, pantryId));
+      // Keys are `<pantryId>/<photoId>.<ext>`: clearing the prefix also removes
+      // objects orphaned by earlier deletes whose rows are already gone.
+      await deleteObjectsWithPrefix(photosBucket, `${pantryId}/`);
       await db.delete(recipePhotos).where(eq(recipePhotos.pantryId, pantryId));
 
       await db
