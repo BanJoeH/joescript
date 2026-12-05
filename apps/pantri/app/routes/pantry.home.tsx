@@ -91,12 +91,17 @@ function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
   );
 }
 
-function RecipesTab({ pantryId, recipes }: Pick<HomeTabData, "pantryId" | "recipes">) {
+function RecipesTab({ oddBits, pantryId, recipes, shoppingRecipes }: HomeTabData) {
   return (
     <HomeTabPane tab="recipes">
       <div className="flex flex-col gap-3">
         <ShoppingOfflineBanner pantryId={pantryId} />
-        <RecipesListView pantryId={pantryId} recipes={recipes} />
+        <RecipesListView
+          oddBits={oddBits}
+          pantryId={pantryId}
+          recipes={recipes}
+          shoppingRecipes={shoppingRecipes}
+        />
       </div>
     </HomeTabPane>
   );
