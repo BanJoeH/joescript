@@ -38,6 +38,7 @@ import {
   useCookTextSize,
 } from "~/lib/cook-preferences";
 import { cookPrepScreenTitle } from "~/lib/cook-prep-screen";
+import { capitalizeFirst } from "~/lib/display-case";
 import { linkStepIngredients } from "~/lib/link-step-ingredients";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 import { formatIngredientLabel } from "~/lib/units";
@@ -233,7 +234,7 @@ function CookIngredientsList({
     <ul className="space-y-2.5">
       {ingredients.map((ingredient) => (
         <li
-          className={cn("capitalize leading-relaxed", COOK_INGREDIENT_TEXT_CLASS[textSize])}
+          className={cn("leading-relaxed", COOK_INGREDIENT_TEXT_CLASS[textSize])}
           key={[
             ingredient.name,
             ingredient.amount ?? "",
@@ -241,7 +242,7 @@ function CookIngredientsList({
             ingredient.notes ?? "",
           ].join("|")}
         >
-          {formatIngredientLabel(ingredient)}
+          {capitalizeFirst(formatIngredientLabel(ingredient))}
         </li>
       ))}
     </ul>
@@ -356,7 +357,7 @@ function IngredientQuantityTooltip({
 
   return createPortal(
     <div
-      className="pointer-events-auto fixed z-50 max-w-[min(18rem,calc(100vw-1.5rem))] rounded-md border border-border bg-card px-3 py-2 text-sm capitalize leading-snug text-card-foreground shadow-lg"
+      className="pointer-events-auto fixed z-50 max-w-[min(18rem,calc(100vw-1.5rem))] rounded-md border border-border bg-card px-3 py-2 text-sm leading-snug text-card-foreground shadow-lg"
       id="ingredient-quantity-tooltip"
       ref={tooltipRef}
       role="tooltip"
@@ -366,7 +367,7 @@ function IngredientQuantityTooltip({
         visibility: position ? "visible" : "hidden",
       }}
     >
-      {label}
+      {capitalizeFirst(label)}
     </div>,
     document.body,
   );
