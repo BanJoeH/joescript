@@ -284,6 +284,17 @@ p {
   height: auto;
 }
 
+/* Cards share one shape so their headings line up across the row. */
+.media-frame-card {
+  border-bottom: 1px solid var(--line);
+}
+
+.media-frame-card img {
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top center;
+}
+
 .site-footer {
   border-top: 1px solid var(--line);
 }

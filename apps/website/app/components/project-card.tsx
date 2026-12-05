@@ -6,7 +6,12 @@ import type { PublishedProject } from "~/content/work.server";
 export function ProjectCard({ project }: { project: PublishedProject }) {
   return (
     <article className="project-card">
-      <MediaFrame media={project.media} />
+      <MediaFrame
+        media={project.media}
+        variant="card"
+        framed={false}
+        sizes="(min-width: 1024px) 360px, (min-width: 768px) 50vw, 100vw"
+      />
       <div className="project-card-body">
         <p className="label">Project {project.number}</p>
         <h3 className="m-0 text-[1.75rem] leading-tight">{project.name}</h3>

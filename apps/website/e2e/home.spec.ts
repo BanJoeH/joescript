@@ -26,7 +26,7 @@ test("homepage reaches the reporting case study", async ({ page }) => {
   );
 });
 
-test("a mock project page is reachable", async ({ page }) => {
+test("a project page is reachable from the homepage", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "View Pantri" }).click();
   await expect(page).toHaveURL(/\/work\/pantri$/);
