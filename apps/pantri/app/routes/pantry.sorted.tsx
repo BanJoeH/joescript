@@ -1,7 +1,8 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Sun } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
+import { KeepScreenOnToggle } from "~/components/keep-screen-on-toggle";
 import { Link } from "~/components/link";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
 import { TickRow } from "~/components/shopping/tick-row";
@@ -28,7 +29,6 @@ import {
   sortedPillQuantity,
 } from "~/lib/shopping-aggregation";
 import { shouldRevalidateShoppingLoaders } from "~/lib/shopping-local-merge";
-import { useWakeLock } from "~/lib/use-wake-lock";
 import { cn } from "~/lib/utils";
 
 import type { Route } from "./+types/pantry.sorted";
@@ -197,28 +197,6 @@ function SortedItemRow({
         </div>
       ) : null}
     </CardListItem>
-  );
-}
-
-function KeepScreenOnToggle() {
-  const wakeLock = useWakeLock();
-  if (!wakeLock.supported) return null;
-  return (
-    <button
-      aria-label="Keep screen on"
-      aria-pressed={wakeLock.enabled}
-      className={cn(
-        "flex size-11 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        wakeLock.enabled
-          ? "border-primary bg-primary text-primary-foreground"
-          : "border-input text-foreground hover:bg-accent",
-      )}
-      onClick={() => wakeLock.setEnabled(!wakeLock.enabled)}
-      title={wakeLock.enabled ? "Screen stays on" : "Keep screen on"}
-      type="button"
-    >
-      <Sun aria-hidden className="size-5" />
-    </button>
   );
 }
 

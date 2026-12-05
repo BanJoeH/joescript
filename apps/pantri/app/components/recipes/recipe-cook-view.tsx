@@ -29,6 +29,7 @@ import type { Swiper as SwiperClass } from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
 
 import { type ConfirmFormProps, ConfirmSheet } from "~/components/confirm-sheet";
+import { KeepScreenOnToggle } from "~/components/keep-screen-on-toggle";
 import { IngredientEditorRow } from "~/components/recipes/ingredient-editor-row";
 import { useFetcherSuccessToast, useToast } from "~/components/toast";
 import { Button } from "~/components/ui/button";
@@ -820,6 +821,7 @@ export function RecipeCookView({
                     <List className="size-4" />
                   </Button>
                 ) : null}
+                <KeepScreenOnToggle compact />
                 {tab === "original" ? null : (
                   <Button
                     aria-label={`Text size ${textSize + 1} of 3. Cycle text size`}
