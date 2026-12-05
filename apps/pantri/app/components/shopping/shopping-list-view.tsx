@@ -1,4 +1,4 @@
-import { BookOpen, ChevronDown, ExternalLink, Plus, ShoppingCart, X } from "lucide-react";
+import { BookOpen, Check, ChevronDown, ExternalLink, Plus, ShoppingCart, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
 import { Link } from "~/components/link";
@@ -376,14 +376,10 @@ function RecipeRow({
           </span>
           <span className="min-w-0 flex-1 py-1">
             <span className="block text-base font-medium leading-snug break-words">{name}</span>
-            <span
-              className={cn(
-                "block text-xs",
-                recipe.toBuyCount === 0 && recipe.ingredients.length > 0
-                  ? "text-primary"
-                  : "text-muted-foreground",
-              )}
-            >
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              {recipe.toBuyCount === 0 && recipe.ingredients.length > 0 ? (
+                <Check aria-hidden className="size-3 text-primary" strokeWidth={3} />
+              ) : null}
               {meta}
             </span>
           </span>
