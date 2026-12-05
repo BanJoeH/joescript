@@ -38,7 +38,7 @@ function IngredientCheckbox({
     <label className="flex cursor-pointer items-center gap-3 rounded-sm px-1 py-1 text-sm hover:bg-accent/50">
       <input
         checked={checked}
-        className="size-4 shrink-0 accent-foreground"
+        className="size-4 shrink-0 accent-primary"
         onChange={(event) => onToggle(event.target.checked)}
         type="checkbox"
       />
