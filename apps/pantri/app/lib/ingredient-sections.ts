@@ -223,3 +223,19 @@ export function groupBySection<T>(
     items: groups.get(section) ?? [],
   })).filter((group) => group.items.length > 0);
 }
+
+/** Each section's colour, from the --color-section-* tokens in app.css. */
+const SECTION_COLOURS: Record<ShoppingSection, string> = {
+  Produce: "var(--color-section-produce)",
+  "Meat & Fish": "var(--color-section-meat-fish)",
+  "Dairy & Eggs": "var(--color-section-dairy-eggs)",
+  Bakery: "var(--color-section-bakery)",
+  Pantry: "var(--color-section-pantry)",
+  Frozen: "var(--color-section-frozen)",
+  Household: "var(--color-section-household)",
+  Other: "var(--color-section-other)",
+};
+
+export function sectionColour(section: string): string {
+  return SECTION_COLOURS[section as ShoppingSection] ?? SECTION_COLOURS.Other;
+}

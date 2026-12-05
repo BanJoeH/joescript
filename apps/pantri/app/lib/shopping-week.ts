@@ -1,5 +1,9 @@
 import type { OddBit, ShoppingIngredient } from "~/lib/recipe-schema";
-import { aggregateIngredients, type ShoppingLine } from "~/lib/shopping-aggregation";
+import {
+  aggregateIngredients,
+  ODD_BITS_SOURCE,
+  type ShoppingLine,
+} from "~/lib/shopping-aggregation";
 import { formatPillQuantity, getUnitDimension, normalizeAggregatedAmount } from "~/lib/units";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
@@ -135,7 +139,7 @@ export function shoppingLines(recipes: ShoppingRecipeRecord[], oddBits: OddBit[]
         amount: bit.amount,
         unit: bit.unit,
         purchased: bit.purchased,
-        source: "Odd Bits",
+        source: ODD_BITS_SOURCE,
       })),
   ];
 }

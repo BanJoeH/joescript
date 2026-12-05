@@ -2,6 +2,7 @@ import { getCanonicalIngredientName } from "./ingredient-name";
 import {
   convertWithinDimension,
   formatAmountWithUnit,
+  formatPillQuantity,
   getUnitDimension,
   normalizeAggregatedAmount,
   normalizeUnit,
@@ -65,44 +66,72 @@ function formatInstanceQuantity(line: Pick<ShoppingLine, "amount" | "unit">): st
   return formatAmountWithUnit(line.amount, line.unit);
 }
 
-function hasUnspecifiedInstances(item: AggregatedIngredient): boolean {
-  return item.instances.some((instance) => instance.amount === null);
+/** The source name odd bits carry on the shopping list. */
+export const ODD_BITS_SOURCE = "Odd Bits";
+
+/**
+ * The quantity pill for some lines of one ingredient: the measured amounts summed
+ * (e.g. "1kg", "5 cloves", "×4"), or, when none has an amount (recipes from before
+ * quantities existed), how many lines there are ("×2"). Null for one bare line.
+ */
+function pillQuantityFor(instances: AggregatedInstance[]): string | null {
+  const measured = instances.filter((instance) => instance.amount !== null);
+  if (measured.length === 0) return instances.length > 1 ? `\u00d7${instances.length}` : null;
+  return measuredQuantity(measured);
 }
 
-/** Every instance has an amount and aggregation produced a single total. */
-function hasCleanAggregation(item: AggregatedIngredient): boolean {
-  if (hasUnspecifiedInstances(item) || item.amounts.length !== 1) {
-    return false;
-  }
-
-  return item.instances.every((instance) => instance.amount !== null);
-}
-
-function instanceProgressBadge(item: AggregatedIngredient): string {
-  return `${item.purchasedCount}/${item.instanceCount}`;
+function measuredQuantity(instances: AggregatedInstance[]): string | null {
+  const measured = instances.filter((instance) => instance.amount !== null);
+  if (measured.length === 0) return null;
+  const [total] = aggregateIngredients(
+    measured.map((instance) => ({
+      name: "item",
+      amount: instance.amount,
+      unit: instance.unit,
+      purchased: false,
+      source: "",
+    })),
+  );
+  return total.amounts.map(({ amount, unit }) => formatPillQuantity(amount, unit)).join(" + ");
 }
 
 /**
- * Badge text for the sorted list row.
- * - Multiple instances → progress only (e.g. "0/2", "1/2", "2/2"); expand for quantities
- * - Single instance with amount → that amount (e.g. "2 cloves", "500g")
- * - Single instance, no amount → nothing
+ * The pill on an in-the-shop row: what is still to buy, or, once every line is
+ * ticked, the whole amount.
  */
-export function getSortedQuantityBadge(item: AggregatedIngredient): string | null {
-  if (item.instanceCount > 1) {
-    return instanceProgressBadge(item);
-  }
+export function sortedPillQuantity(item: AggregatedIngredient): string | null {
+  const open = item.purchased
+    ? item.instances
+    : item.instances.filter((instance) => !instance.purchased);
+  return pillQuantityFor(open);
+}
 
-  if (item.instances.every((instance) => instance.amount === null)) {
-    return null;
-  }
+export type ItemSource = {
+  /** The recipe name, or ODD_BITS_SOURCE. */
+  source: string;
+  oddBits: boolean;
+  /** Lines from this source: copies of the recipe on the menu, or repeated odd bits. */
+  copies: number;
+  /** Measured amount this source needs, if any line has one. */
+  quantity: string | null;
+  purchased: boolean;
+};
 
-  if (hasCleanAggregation(item)) {
-    const [amount] = item.amounts;
-    return formatAmountWithUnit(amount.amount, amount.unit);
+/** Where an in-the-shop row came from, one entry per recipe (copies merged) or odd bits. */
+export function itemSources(item: AggregatedIngredient): ItemSource[] {
+  const groups = new Map<string, AggregatedInstance[]>();
+  for (const instance of item.instances) {
+    const group = groups.get(instance.source);
+    if (group) group.push(instance);
+    else groups.set(instance.source, [instance]);
   }
-
-  return formatQuantityLabel(item.amounts) || null;
+  return [...groups].map(([source, instances]) => ({
+    source,
+    oddBits: source === ODD_BITS_SOURCE,
+    copies: instances.length,
+    quantity: measuredQuantity(instances),
+    purchased: instances.every((instance) => instance.purchased),
+  }));
 }
 
 function formatQuantityLabel(amounts: AggregatedAmount[]): string {
