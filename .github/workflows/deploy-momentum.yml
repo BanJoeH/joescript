@@ -16,7 +16,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Run the full CI suite first so a red commit never migrates or deploys.
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   deploy-dev:
+    needs: ci
     if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     environment: momentum-dev
@@ -55,6 +60,7 @@ jobs:
         run: pnpm deploy
 
   deploy-prod:
+    needs: ci
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: momentum-production

@@ -11,6 +11,12 @@ const requestHandler = createRequestHandler(
 const EDGE_CACHEABLE_PATH = /\/r\/[^/]+\/og\.png$/;
 
 /**
+ * Recipe photos are immutable per id and set their own `private, max-age`
+ * (see pantry.photos.$photoId), so browsers may cache them without edge caching.
+ */
+const PRIVATE_CACHEABLE_PATH = /^\/[^/]+\/photos\/[^/]+$/;
+
+/**
  * Workers Cache (`cache.enabled` in wrangler) caches GETs that lack Cache-Control
  * via heuristic freshness. That made shopping loader `.data` / HTML stick after
  * successful POSTs — deletes snapped back and purchased toggles vanished on refresh.
@@ -21,7 +27,7 @@ function withAppCacheHeaders(request: Request, response: Response): Response {
   }
 
   const url = new URL(request.url);
-  if (EDGE_CACHEABLE_PATH.test(url.pathname)) {
+  if (EDGE_CACHEABLE_PATH.test(url.pathname) || PRIVATE_CACHEABLE_PATH.test(url.pathname)) {
     return response;
   }
 
