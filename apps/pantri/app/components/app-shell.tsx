@@ -19,6 +19,7 @@ import {
   useMainScrollPaneRef,
 } from "~/lib/home-tab-scroll";
 import { pantryPath } from "~/lib/pantry-path";
+import { openedFromMenu } from "~/lib/recipe-back-link";
 import { useRememberedScroll } from "~/lib/scroll-memory";
 import { cn } from "~/lib/utils";
 
@@ -51,7 +52,15 @@ function getPantryNavItems(pantryId: string): PantryNavItem[] {
   ];
 }
 
-function isNavItemActive(pathname: string, href: string, exact: boolean) {
+function isNavItemActive(
+  location: { pathname: string; state: unknown },
+  { href, exact, tab }: Pick<PantryNavItem, "href" | "exact" | "tab">,
+) {
+  const { pathname } = location;
+  // A recipe opened from the Menu stays in the Menu tab, as its back link says.
+  if (openedFromMenu(location.state) && /\/recipes\/[^/]+/.test(pathname)) {
+    return tab === "shopping";
+  }
   if (exact) return pathname === href;
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -72,7 +81,7 @@ function topNavClassName(isActive: boolean) {
 function TopNavLink({ href, label, exact, tab }: PantryNavItem) {
   const location = useLocation();
   const homeTabScroll = useHomeTabScroll();
-  const isActive = isNavItemActive(location.pathname, href, exact);
+  const isActive = isNavItemActive(location, { href, exact, tab });
   const isOnBaseRoute = isOnNavBaseRoute(location.pathname, href);
 
   return (
@@ -123,7 +132,7 @@ function DockContent({
 function DockLink({ href, label, exact, icon, tab }: PantryNavItem) {
   const location = useLocation();
   const homeTabScroll = useHomeTabScroll();
-  const isActive = isNavItemActive(location.pathname, href, exact);
+  const isActive = isNavItemActive(location, { href, exact, tab });
   const isOnBaseRoute = isOnNavBaseRoute(location.pathname, href);
 
   return (
