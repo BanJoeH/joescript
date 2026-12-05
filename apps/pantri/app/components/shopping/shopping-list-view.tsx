@@ -386,15 +386,8 @@ function RecipeRow({
               className={cn("size-4 transition-transform", !expanded && "-rotate-90")}
             />
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-2">
-              <span className="truncate text-base font-medium leading-snug">{name}</span>
-              {copyCount > 1 ? (
-                <span className="shrink-0 rounded-full bg-primary px-1.5 text-xs font-bold leading-5 text-primary-foreground">
-                  ×{copyCount}
-                </span>
-              ) : null}
-            </span>
+          <span className="min-w-0 flex-1 py-1">
+            <span className="block text-base font-medium leading-snug break-words">{name}</span>
             <span
               className={cn(
                 "block text-xs",
@@ -406,6 +399,11 @@ function RecipeRow({
               {meta}
             </span>
           </span>
+          {copyCount > 1 ? (
+            <span className="ml-1 shrink-0 rounded-full bg-primary px-2 text-xs font-bold leading-6 text-primary-foreground">
+              ×{copyCount}
+            </span>
+          ) : null}
         </button>
         {cookPath ? (
           <Button
