@@ -17,7 +17,20 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     throw new Response("Recipe not found", { status: 404 });
   }
 
-  return { recipe, pantryId };
+  // The shopping list feeds the "on list" count on the Add to list button.
+  const [photos, shoppingRecipes, oddBits] = await Promise.all([
+    pantri.photos.listForRecipe(recipe.id),
+    pantri.shopping.list(),
+    pantri.oddBits.list(),
+  ]);
+
+  return {
+    recipe,
+    pantryId,
+    photos: photos.map((photo) => ({ id: photo.id })),
+    shoppingRecipes,
+    oddBits,
+  };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -70,6 +83,25 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { pinned };
     } catch (error) {
       return { error: error instanceof Error ? error.message : "Could not update pin." };
+    }
+  }
+
+  if (intent === "add-photos") {
+    try {
+      const recipe = await pantri.recipes.get(params.recipeId);
+      if (!recipe) return { error: "Recipe not found." };
+      const files = formData
+        .getAll("photos")
+        .filter((value): value is File => value instanceof File);
+      const uploaded = await pantri.photos.upload(files);
+      if (uploaded.length === 0) return { error: "Choose at least one photo." };
+      await pantri.photos.attachToRecipe(
+        uploaded.map((photo) => photo.id),
+        recipe.id,
+      );
+      return { photosAdded: uploaded.length };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "Could not add photos." };
     }
   }
 

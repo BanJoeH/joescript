@@ -24,6 +24,7 @@ type ShareRecipeButtonProps = {
   shareToken?: string | null;
   shareUpdatedAt?: Date | string | null;
   size?: "sm" | "default";
+  className?: string;
   variant?: "outline" | "ghost";
 };
 
@@ -72,6 +73,7 @@ export function ShareRecipeButton({
   shareUpdatedAt = null,
   size = "sm",
   variant = "outline",
+  className,
 }: ShareRecipeButtonProps) {
   const { toast } = useToast();
   const shareFetcher = useFetcher<ShareActionData>({ key: `recipe-share:${recipeId}` });
@@ -127,7 +129,7 @@ export function ShareRecipeButton({
       <shareFetcher.Form action={action} method="post">
         <input name="intent" type="hidden" value="ensure-share" />
         <input name="recipeId" type="hidden" value={recipeId} />
-        <Button disabled={busy} size={size} type="submit" variant={variant}>
+        <Button className={className} disabled={busy} size={size} type="submit" variant={variant}>
           <Share2 className="size-4" />
           {busy ? "Sharing…" : shared ? "Share link" : "Share"}
         </Button>

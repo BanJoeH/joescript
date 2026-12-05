@@ -5,6 +5,7 @@ import {
   List,
   Maximize2,
   Minimize2,
+  Minus,
   Pencil,
   Plus,
   X,
@@ -12,8 +13,12 @@ import {
 import {
   type AnimationEvent,
   type ComponentType,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   useEffect,
+  useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -37,11 +42,17 @@ import {
   type CookTextSize,
   useCookTextSize,
 } from "~/lib/cook-preferences";
-import { cookPrepScreenTitle } from "~/lib/cook-prep-screen";
 import { capitalizeFirst } from "~/lib/display-case";
 import { linkStepIngredients } from "~/lib/link-step-ingredients";
+import {
+  RECIPE_SCALES,
+  type RecipeScale,
+  scaleIngredients,
+  scaleLabel,
+  stepRecipeScale,
+} from "~/lib/recipe-scale";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
-import { formatIngredientLabel } from "~/lib/units";
+import { formatAmount, formatIngredientLabel } from "~/lib/units";
 import { cn } from "~/lib/utils";
 import type { RecipeRecord } from "~/services/recipes.service";
 
@@ -61,9 +72,6 @@ function shoppingCopyDescription(count: number) {
     ? "Also update 1 shopping list copy of this recipe?"
     : `Also update ${count} shopping list copies of this recipe?`;
 }
-
-/** -1 = ingredients screen; 0..n-1 = method steps. */
-const INGREDIENTS_SCREEN = -1;
 
 function toIngredientRows(ingredients: RecipeIngredient[]): IngredientRow[] {
   return ingredients.map((ingredient) => ({ ...ingredient, key: crypto.randomUUID() }));
@@ -199,18 +207,6 @@ function IngredientEditor({
   );
 }
 
-function clampCookIndex(index: number, stepCount: number) {
-  return Math.min(index, Math.max(INGREDIENTS_SCREEN, stepCount - 1));
-}
-
-function cookIndexToSlide(index: number) {
-  return index + 1;
-}
-
-function slideToCookIndex(slideIndex: number) {
-  return slideIndex - 1;
-}
-
 function useClientReady() {
   return useSyncExternalStore(
     () => () => {},
@@ -246,49 +242,6 @@ function CookIngredientsList({
         </li>
       ))}
     </ul>
-  );
-}
-
-function CookIngredientsScreen({
-  description,
-  ingredients,
-  textSize,
-}: {
-  description: string | null | undefined;
-  ingredients: RecipeIngredient[];
-  textSize: CookTextSize;
-}) {
-  const intro = description?.trim() ?? "";
-  const hasIntro = intro.length > 0;
-  const hasIngredients = ingredients.length > 0;
-
-  if (!hasIntro && !hasIngredients) {
-    return <p className="text-sm text-muted-foreground">No ingredients.</p>;
-  }
-
-  return (
-    <div className="space-y-6">
-      {hasIntro ? (
-        <p
-          className={cn(
-            "whitespace-pre-wrap leading-relaxed text-muted-foreground",
-            COOK_STEP_TEXT_CLASS[textSize],
-          )}
-        >
-          {intro}
-        </p>
-      ) : null}
-      {hasIngredients ? (
-        hasIntro ? (
-          <div className="space-y-3 border-t border-border pt-6">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.06em]">Ingredients</h3>
-            <CookIngredientsList ingredients={ingredients} textSize={textSize} />
-          </div>
-        ) : (
-          <CookIngredientsList ingredients={ingredients} textSize={textSize} />
-        )
-      ) : null}
-    </div>
   );
 }
 
@@ -420,9 +373,8 @@ function CookStepText({
               aria-expanded={isActive}
               aria-label={`Show quantity for ${segment.text}`}
               className={cn(
-                "rounded-sm font-medium underline decoration-dotted decoration-from-font underline-offset-2",
-                "text-foreground hover:bg-accent/60",
-                isActive && "bg-accent",
+                "step-ingredient -mx-0.5 rounded-[3px] box-decoration-clone px-0.5 font-medium",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               )}
               key={key}
               onClick={(event) => {
@@ -452,47 +404,155 @@ function CookStepText({
   );
 }
 
-function CookScreen({
-  cookIndex,
-  description,
-  ingredients,
-  steps,
-  textSize,
-}: {
-  cookIndex: number;
-  description: string | null | undefined;
-  ingredients: RecipeIngredient[];
-  steps: RecipeStep[];
-  textSize: CookTextSize;
-}) {
-  if (cookIndex === INGREDIENTS_SCREEN) {
-    return (
-      <CookIngredientsScreen
-        description={description}
-        ingredients={ingredients}
-        textSize={textSize}
-      />
-    );
-  }
-
-  return <CookStepText ingredients={ingredients} step={steps[cookIndex]} textSize={textSize} />;
-}
-
 /** Minimal recipe shape needed to cook through ingredients and steps. */
 export type CookViewRecipe = Pick<
   RecipeRecord,
   "id" | "name" | "description" | "link" | "servings" | "ingredients" | "steps"
 >;
 
+type CookTab = "ingredients" | "steps" | "original";
+
+const TAB_LABELS: Record<CookTab, string> = {
+  ingredients: "Ingredients",
+  steps: "Steps",
+  original: "Original",
+};
+
+/** Segmented tabs; arrow keys, Home and End move between them. */
+function CookTabs({
+  tabs,
+  active,
+  onChange,
+  idPrefix,
+}: {
+  tabs: CookTab[];
+  active: CookTab;
+  onChange: (tab: CookTab) => void;
+  idPrefix: string;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+
+  function onKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    const index = tabs.indexOf(active);
+    let next: number | null = null;
+    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    if (next == null) return;
+    event.preventDefault();
+    const tab = tabs[next];
+    if (!tab) return;
+    onChange(tab);
+    listRef.current
+      ?.querySelector<HTMLElement>(`#${CSS.escape(`${idPrefix}-tab-${tab}`)}`)
+      ?.focus();
+  }
+
+  return (
+    <div
+      aria-label="Recipe sections"
+      className="flex rounded-xl border border-border bg-card p-1"
+      onKeyDown={onKeyDown}
+      ref={listRef}
+      role="tablist"
+    >
+      {tabs.map((tab) => {
+        const selected = tab === active;
+        return (
+          <button
+            aria-controls={`${idPrefix}-panel`}
+            aria-selected={selected}
+            className={cn(
+              "min-h-10 flex-1 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              selected
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+            id={`${idPrefix}-tab-${tab}`}
+            key={tab}
+            onClick={() => onChange(tab)}
+            role="tab"
+            tabIndex={selected ? 0 : -1}
+            type="button"
+          >
+            {TAB_LABELS[tab]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function ScaleControl({
+  scale,
+  onChange,
+  servings,
+}: {
+  scale: RecipeScale;
+  onChange: (scale: RecipeScale) => void;
+  servings: number | null | undefined;
+}) {
+  const atMin = scale === RECIPE_SCALES[0];
+  const atMax = scale === RECIPE_SCALES[RECIPE_SCALES.length - 1];
+  const scaledServings = servings ? servings * scale : null;
+
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-sm text-muted-foreground">
+        {scaledServings ? `Serves ${formatAmount(scaledServings)}` : "Batch size"}
+      </p>
+      {/* biome-ignore lint/a11y/useSemanticElements: a labelled group of buttons, not a form fieldset */}
+      <div
+        aria-label="Scale recipe"
+        className="flex items-center rounded-xl border border-border bg-card"
+        role="group"
+      >
+        <button
+          aria-label="Make less"
+          className="flex size-10 items-center justify-center rounded-l-xl text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          disabled={atMin}
+          onClick={() => onChange(stepRecipeScale(scale, -1))}
+          type="button"
+        >
+          <Minus aria-hidden className="size-4" />
+        </button>
+        <output
+          aria-live="polite"
+          className={cn(
+            "min-w-10 text-center text-sm font-bold tabular-nums",
+            scale !== 1 && "text-primary",
+          )}
+        >
+          <span className="sr-only">Scaled </span>
+          {scaleLabel(scale)}
+        </output>
+        <button
+          aria-label="Make more"
+          className="flex size-10 items-center justify-center rounded-r-xl text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+          disabled={atMax}
+          onClick={() => onChange(stepRecipeScale(scale, 1))}
+          type="button"
+        >
+          <Plus aria-hidden className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function RecipeCookView({
   recipe,
   className,
   readOnly = false,
+  original,
 }: {
   recipe: CookViewRecipe;
   className?: string;
   /** Hide edit/save controls; keep navigation and text-size tools. */
   readOnly?: boolean;
+  /** Content of the Original tab (page photos). The tab is hidden without it. */
+  original?: ReactNode;
 }) {
   const { toast } = useToast();
   const cookFocus = useCookFocus();
@@ -503,9 +563,12 @@ export function RecipeCookView({
   const recipeIdRef = useRef(recipe.id);
   const swiperRef = useRef<SwiperClass | null>(null);
   const clientReady = useClientReady();
+  const idPrefix = useId().replaceAll(":", "");
 
+  const [tab, setTab] = useState<CookTab>("ingredients");
+  const [stepIndex, setStepIndex] = useState(0);
+  const [scale, setScale] = useState<RecipeScale>(1);
   const [editing, setEditing] = useState(false);
-  const [cookIndex, setCookIndex] = useState(INGREDIENTS_SCREEN);
   const [ingredientsPeekOpen, setIngredientsPeekOpen] = useState(false);
   const [focusIngredientKey, setFocusIngredientKey] = useState<string | null>(null);
   const [syncSheetOpen, setSyncSheetOpen] = useState(false);
@@ -532,8 +595,12 @@ export function RecipeCookView({
     setIngredients(toIngredientRows(recipe.ingredients));
     setSteps(toStepRows(recipe.steps));
     setIngredientsPeekOpen(false);
-    setCookIndex((index) =>
-      recipeChanged ? INGREDIENTS_SCREEN : clampCookIndex(index, recipe.steps.length),
+    if (recipeChanged) {
+      setTab("ingredients");
+      setScale(1);
+    }
+    setStepIndex((index) =>
+      recipeChanged ? 0 : Math.min(index, Math.max(0, recipe.steps.length - 1)),
     );
   }, [recipe, editing]);
 
@@ -563,18 +630,17 @@ export function RecipeCookView({
 
   useLayoutEffect(() => {
     const swiper = swiperRef.current;
-    const slide = cookIndexToSlide(cookIndex);
-    if (swiper && swiper.activeIndex !== slide) {
-      swiper.slideTo(slide);
+    if (swiper && !swiper.destroyed && swiper.activeIndex !== stepIndex) {
+      swiper.slideTo(stepIndex);
     }
-  }, [cookIndex]);
+  }, [stepIndex]);
 
   useLayoutEffect(() => {
     // Recalculate slide height after text size or focus chrome changes.
     void textSize;
     void focused;
     const swiper = swiperRef.current;
-    if (!swiper) return;
+    if (!swiper || swiper.destroyed) return;
     swiper.update();
     swiper.updateAutoHeight(0);
   }, [textSize, focused]);
@@ -593,16 +659,16 @@ export function RecipeCookView({
     .filter((row) => row.text.trim().length > 0)
     .map((row, order) => ({ order, text: row.text }));
 
-  const lastCookIndex = Math.max(INGREDIENTS_SCREEN, recipe.steps.length - 1);
-  const canGoBack = cookIndex > INGREDIENTS_SCREEN;
-  const canGoNext = cookIndex < lastCookIndex;
-  const isIngredientsScreen = cookIndex === INGREDIENTS_SCREEN;
-  const editingStep = !isIngredientsScreen ? steps[cookIndex] : null;
-  const totalScreens = 1 + recipe.steps.length;
-  const screenNumber = cookIndex + 2; // ingredients = 1
-  const activeSlide = cookIndexToSlide(cookIndex);
-  const prepScreenTitle = cookPrepScreenTitle(recipe.description, recipe.ingredients.length);
-  const firstScreenDotLabel = recipe.description?.trim() ? "prep" : "ingredients";
+  const tabs: CookTab[] = original
+    ? ["ingredients", "steps", "original"]
+    : ["ingredients", "steps"];
+  const stepCount = recipe.steps.length;
+  const scaledIngredients = useMemo(
+    () => scaleIngredients(recipe.ingredients, scale),
+    [recipe.ingredients, scale],
+  );
+  const editingStep = steps[stepIndex] ?? null;
+  const intro = recipe.description?.trim() ?? "";
 
   function syncDraftFromRecipe() {
     setName(recipe.name);
@@ -629,15 +695,14 @@ export function RecipeCookView({
 
   function updateCurrentStep(text: string) {
     setSteps((rows) => {
-      if (cookIndex < 0) return rows;
-      if (cookIndex < rows.length) {
-        return rows.map((row, index) => (index === cookIndex ? { ...row, text } : row));
+      if (stepIndex < rows.length) {
+        return rows.map((row, index) => (index === stepIndex ? { ...row, text } : row));
       }
       const next = [...rows];
-      while (next.length < cookIndex) {
+      while (next.length < stepIndex) {
         next.push({ key: crypto.randomUUID(), order: next.length, text: "" });
       }
-      next.push({ key: crypto.randomUUID(), order: cookIndex, text });
+      next.push({ key: crypto.randomUUID(), order: stepIndex, text });
       return next;
     });
   }
@@ -655,23 +720,25 @@ export function RecipeCookView({
     setEditing(false);
   }
 
-  function goBack() {
+  function changeTab(next: CookTab) {
     setIngredientsPeekOpen(false);
-    setCookIndex((index) => Math.max(INGREDIENTS_SCREEN, index - 1));
+    setTab(next);
   }
 
-  function goNext() {
+  function goToStep(index: number) {
     setIngredientsPeekOpen(false);
-    setCookIndex((index) => Math.min(lastCookIndex, index + 1));
+    setStepIndex(Math.min(Math.max(index, 0), Math.max(0, stepCount - 1)));
   }
 
-  function goToScreen(index: number) {
-    setIngredientsPeekOpen(false);
-    setCookIndex(clampCookIndex(index, recipe.steps.length));
-  }
+  const panelTitle =
+    tab === "steps"
+      ? stepCount > 0 || editing
+        ? `Step ${stepIndex + 1} of ${Math.max(stepCount, stepIndex + 1)}`
+        : "Steps"
+      : TAB_LABELS[tab];
 
   return (
-    <div className={cn("flex flex-col gap-4", focused && "h-full min-h-0 gap-0", className)}>
+    <div className={cn("flex flex-col gap-3", focused && "h-full min-h-0", className)}>
       {error ? (
         <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {error}
@@ -691,27 +758,26 @@ export function RecipeCookView({
         />
       )}
 
-      <Card className={cn(focused && "flex h-full min-h-0 flex-col border-0 shadow-none")}>
+      {focused && !editing ? (
+        <p className="truncate pt-2 text-sm font-semibold text-muted-foreground">
+          {capitalizeFirst(recipe.name)}
+        </p>
+      ) : null}
+
+      <CookTabs active={tab} idPrefix={idPrefix} onChange={changeTab} tabs={tabs} />
+
+      <Card
+        aria-labelledby={`${idPrefix}-tab-${tab}`}
+        className={cn(focused && "flex min-h-0 flex-1 flex-col")}
+        id={`${idPrefix}-panel`}
+        role="tabpanel"
+      >
         <CardHeader className="gap-3 space-y-0 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
-              <CardTitle className="text-sm uppercase tracking-[0.06em]">
-                {focused && !editing ? (
-                  <span className="block truncate text-muted-foreground normal-case tracking-normal">
-                    {recipe.name}
-                  </span>
-                ) : null}
-                <span className={cn(focused && !editing && "mt-1 block")}>
-                  {isIngredientsScreen ? prepScreenTitle : `Step ${cookIndex + 1}`}
-                  {editing ? " · Edit" : null}
-                </span>
-              </CardTitle>
-              {totalScreens > 1 ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {screenNumber} of {totalScreens}
-                </p>
-              ) : null}
-            </div>
+          <div className="flex items-center justify-between gap-3">
+            <CardTitle className="min-w-0 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+              {tab === "steps" || editing ? panelTitle : null}
+              {editing ? " · Edit" : null}
+            </CardTitle>
             {editing && !readOnly ? (
               <div className="flex shrink-0 flex-wrap gap-2">
                 <Button
@@ -741,21 +807,35 @@ export function RecipeCookView({
                 </saveFetcher.Form>
               </div>
             ) : (
-              <div className="flex shrink-0 items-center gap-0.5">
-                <Button
-                  aria-label={`Text size ${textSize + 1} of 3. Cycle text size`}
-                  className="size-8"
-                  onClick={cycleTextSize}
-                  size="icon"
-                  type="button"
-                  variant="ghost"
-                >
-                  <ALargeSmall className="size-4" />
-                </Button>
+              <div className="-my-1 flex shrink-0 items-center gap-0.5">
+                {tab === "steps" && stepCount > 0 ? (
+                  <Button
+                    aria-label="Show ingredients"
+                    className="size-9"
+                    onClick={() => setIngredientsPeekOpen(true)}
+                    size="icon"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <List className="size-4" />
+                  </Button>
+                ) : null}
+                {tab === "original" ? null : (
+                  <Button
+                    aria-label={`Text size ${textSize + 1} of 3. Cycle text size`}
+                    className="size-9"
+                    onClick={cycleTextSize}
+                    size="icon"
+                    type="button"
+                    variant="ghost"
+                  >
+                    <ALargeSmall className="size-4" />
+                  </Button>
+                )}
                 {cookFocus ? (
                   <Button
                     aria-label={focused ? "Exit focus mode" : "Enter focus mode"}
-                    className="size-8"
+                    className="size-9"
                     onClick={() => cookFocus.toggleFocused()}
                     size="icon"
                     type="button"
@@ -764,12 +844,12 @@ export function RecipeCookView({
                     {focused ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
                   </Button>
                 ) : null}
-                {readOnly ? null : (
+                {readOnly || tab === "original" ? null : (
                   <Button
                     aria-label={
-                      isIngredientsScreen ? "Edit ingredients" : `Edit step ${cookIndex + 1}`
+                      tab === "ingredients" ? "Edit ingredients" : `Edit step ${stepIndex + 1}`
                     }
-                    className="size-8"
+                    className="size-9"
                     onClick={startEditing}
                     size="icon"
                     type="button"
@@ -782,51 +862,22 @@ export function RecipeCookView({
             )}
           </div>
 
-          {!editing && (!isIngredientsScreen || totalScreens > 1) ? (
-            <div className="flex items-center gap-3">
-              {!isIngredientsScreen ? (
-                <Button
-                  className="shrink-0"
-                  onClick={() => setIngredientsPeekOpen(true)}
-                  size="sm"
+          {tab === "steps" && !editing && stepCount > 1 ? (
+            <div aria-hidden className="flex flex-wrap items-center gap-1.5">
+              {recipe.steps.map((step, index) => (
+                <button
+                  className={cn(
+                    "h-1.5 rounded-full transition-all",
+                    index === stepIndex
+                      ? "w-6 bg-primary"
+                      : "w-1.5 bg-border hover:bg-muted-foreground",
+                  )}
+                  key={`dot-${step.order}`}
+                  onClick={() => goToStep(index)}
+                  tabIndex={-1}
                   type="button"
-                  variant="outline"
-                >
-                  <List className="size-4" />
-                  Ingredients
-                </Button>
-              ) : null}
-              {totalScreens > 1 ? (
-                <div
-                  aria-hidden
-                  className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5"
-                >
-                  {Array.from({ length: totalScreens }, (_, index) => {
-                    const active = index === cookIndex + 1;
-                    const label = index === 0 ? firstScreenDotLabel : `step-${index}`;
-                    return (
-                      <button
-                        aria-label={
-                          index === 0
-                            ? recipe.description?.trim()
-                              ? "Go to prep"
-                              : "Go to ingredients"
-                            : `Go to step ${index}`
-                        }
-                        className={cn(
-                          "h-1.5 rounded-full transition-all",
-                          active
-                            ? "w-6 bg-foreground"
-                            : "w-1.5 bg-border hover:bg-muted-foreground",
-                        )}
-                        key={label}
-                        onClick={() => goToScreen(index - 1)}
-                        type="button"
-                      />
-                    );
-                  })}
-                </div>
-              ) : null}
+                />
+              ))}
             </div>
           ) : null}
         </CardHeader>
@@ -834,12 +885,12 @@ export function RecipeCookView({
         <CardContent
           className={cn("flex min-h-56 flex-col gap-6 p-4 pt-0", focused && "min-h-0 flex-1")}
         >
-          {editing && !readOnly ? (
+          {editing && !readOnly && tab !== "original" ? (
             <div className="space-y-6">
               <div className="space-y-2 border-b border-border pb-4">
                 <Input
                   aria-label="Recipe name"
-                  className="text-base font-semibold uppercase tracking-[0.06em]"
+                  className="text-base font-semibold"
                   onChange={(event) => setName(event.target.value)}
                   required
                   value={name}
@@ -874,7 +925,7 @@ export function RecipeCookView({
                 </div>
               </div>
 
-              {isIngredientsScreen ? (
+              {tab === "ingredients" ? (
                 <IngredientEditor
                   focusQuantityKey={focusIngredientKey}
                   ingredients={ingredients}
@@ -885,7 +936,7 @@ export function RecipeCookView({
               ) : (
                 <>
                   <Textarea
-                    aria-label={`Step ${cookIndex + 1}`}
+                    aria-label={`Step ${stepIndex + 1}`}
                     className="min-h-32 text-base leading-relaxed"
                     onChange={(event) => updateCurrentStep(event.target.value)}
                     placeholder="Step"
@@ -907,48 +958,74 @@ export function RecipeCookView({
                 </>
               )}
             </div>
-          ) : (
+          ) : tab === "ingredients" ? (
+            <div className={cn("space-y-5", focused && "min-h-0 flex-1 overflow-y-auto")}>
+              {intro ? (
+                <p
+                  className={cn(
+                    "whitespace-pre-wrap leading-relaxed text-muted-foreground",
+                    COOK_STEP_TEXT_CLASS[textSize],
+                  )}
+                >
+                  {intro}
+                </p>
+              ) : null}
+              {recipe.ingredients.some((ingredient) => ingredient.amount != null) ? (
+                <ScaleControl onChange={setScale} scale={scale} servings={recipe.servings} />
+              ) : null}
+              <CookIngredientsList ingredients={scaledIngredients} textSize={textSize} />
+              {stepCount > 0 ? (
+                <Button
+                  className="h-11 w-full rounded-xl"
+                  onClick={() => {
+                    goToStep(0);
+                    changeTab("steps");
+                  }}
+                  type="button"
+                  variant="outline"
+                >
+                  Start cooking
+                  <ChevronRight className="size-4" />
+                </Button>
+              ) : null}
+            </div>
+          ) : tab === "steps" ? (
             <>
               <div className={cn("min-w-0 flex-1", focused && "min-h-0 overflow-y-auto")}>
-                {!clientReady || totalScreens === 1 ? (
-                  <CookScreen
-                    cookIndex={cookIndex}
-                    description={recipe.description}
-                    ingredients={recipe.ingredients}
-                    steps={recipe.steps}
+                {!clientReady || stepCount <= 1 ? (
+                  <CookStepText
+                    ingredients={scaledIngredients}
+                    step={recipe.steps[stepIndex]}
                     textSize={textSize}
                   />
                 ) : (
                   <Swiper
-                    allowTouchMove={totalScreens > 1}
                     autoHeight
                     className="cook-swiper"
-                    initialSlide={activeSlide}
+                    initialSlide={stepIndex}
+                    onDestroy={() => {
+                      swiperRef.current = null;
+                    }}
                     onSlideChange={(swiper) => {
                       setIngredientsPeekOpen(false);
-                      setCookIndex(slideToCookIndex(swiper.activeIndex));
+                      setStepIndex(swiper.activeIndex);
                     }}
                     onSwiper={(swiper) => {
                       swiperRef.current = swiper;
-                      if (swiper.activeIndex !== activeSlide) {
-                        swiper.slideTo(activeSlide, 0);
+                      if (swiper.activeIndex !== stepIndex) {
+                        swiper.slideTo(stepIndex, 0);
                       }
                     }}
                     slidesPerView={1}
+                    // Gap so the next step's highlights don't peek in at the edge.
+                    spaceBetween={32}
                     touchEventsTarget="container"
                     touchStartPreventDefault={false}
                   >
-                    <SwiperSlide>
-                      <CookIngredientsScreen
-                        description={recipe.description}
-                        ingredients={recipe.ingredients}
-                        textSize={textSize}
-                      />
-                    </SwiperSlide>
                     {recipe.steps.map((step) => (
                       <SwiperSlide key={`step-${step.order}`}>
                         <CookStepText
-                          ingredients={recipe.ingredients}
+                          ingredients={scaledIngredients}
                           step={step}
                           textSize={textSize}
                         />
@@ -958,42 +1035,55 @@ export function RecipeCookView({
                 )}
               </div>
 
-              {totalScreens > 1 ? (
+              {stepCount > 0 ? (
                 <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border pt-4">
-                  <Button
-                    disabled={!canGoBack}
-                    onClick={goBack}
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                  >
-                    <ChevronLeft className="size-4" />
-                    Back
-                  </Button>
-                  {canGoNext ? (
-                    <Button onClick={goNext} size="sm" type="button">
-                      {isIngredientsScreen ? "Start" : "Next"}
+                  {stepIndex > 0 ? (
+                    <Button
+                      className="h-11"
+                      onClick={() => goToStep(stepIndex - 1)}
+                      type="button"
+                      variant="outline"
+                    >
+                      <ChevronLeft className="size-4" />
+                      Back
+                    </Button>
+                  ) : (
+                    <Button
+                      className="h-11"
+                      onClick={() => changeTab("ingredients")}
+                      type="button"
+                      variant="outline"
+                    >
+                      <ChevronLeft className="size-4" />
+                      Ingredients
+                    </Button>
+                  )}
+                  {stepIndex < stepCount - 1 ? (
+                    <Button className="h-11" onClick={() => goToStep(stepIndex + 1)} type="button">
+                      Next
                       <ChevronRight className="size-4" />
                     </Button>
                   ) : (
                     <Button
-                      onClick={() => goToScreen(INGREDIENTS_SCREEN)}
-                      size="sm"
+                      className="h-11"
+                      onClick={() => changeTab("ingredients")}
                       type="button"
                       variant="outline"
                     >
-                      Ingredients
+                      Done
                     </Button>
                   )}
                 </div>
               ) : null}
             </>
+          ) : (
+            <div className={cn(focused && "min-h-0 flex-1 overflow-y-auto")}>{original}</div>
           )}
         </CardContent>
       </Card>
 
       <IngredientsPeekSheet
-        ingredients={recipe.ingredients}
+        ingredients={scaledIngredients}
         onOpenChange={setIngredientsPeekOpen}
         open={ingredientsPeekOpen}
         textSize={textSize}

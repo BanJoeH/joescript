@@ -204,4 +204,30 @@
     box-sizing: border-box;
     height: auto;
   }
+
+  /* Ingredient names in a step, marked like a highlighter pen: a band behind the
+     lower part of the text. Tapped (tooltip open), the whole word goes solid saffron. */
+  .step-ingredient {
+    --highlight: color-mix(in srgb, var(--color-saffron) 42%, transparent);
+    background-image: linear-gradient(
+      transparent 28%,
+      var(--highlight) 28%,
+      var(--highlight) 92%,
+      transparent 92%
+    );
+    transition: color 150ms;
+  }
+
+  @media (hover: hover) {
+    .step-ingredient:hover {
+      --highlight: color-mix(in srgb, var(--color-saffron) 60%, transparent);
+    }
+  }
+
+  /* Full height, so the dark text never sits partly on the dark card. */
+  .step-ingredient[aria-expanded="true"] {
+    background-color: var(--color-saffron);
+    background-image: none;
+    color: var(--color-charcoal-0);
+  }
 }

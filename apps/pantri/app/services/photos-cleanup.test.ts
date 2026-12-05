@@ -109,6 +109,20 @@ describe("deleting a recipe", () => {
   });
 });
 
+describe("listForRecipe", () => {
+  it("returns only that recipe's photos in this pantry, oldest first", async () => {
+    await addPhoto("second", PANTRY, "dhal", new Date(NOW.getTime() + 1000));
+    await addPhoto("first", PANTRY, "dhal");
+    await addPhoto("tied", PANTRY, "dhal", new Date(NOW.getTime() + 1000));
+    await addPhoto("other-recipe", PANTRY, "soup");
+    await addPhoto("pending", PANTRY, null);
+
+    const photos = await createPhotosService(context()).listForRecipe("dhal");
+    expect(photos.map((photo) => photo.id)).toEqual(["first", "second", "tied"]);
+    expect(await createPhotosService(context(OTHER)).listForRecipe("dhal")).toEqual([]);
+  });
+});
+
 describe("purgeStale", () => {
   it("sweeps old pending uploads and photos of deleted recipes, keeping the rest", async () => {
     const old = new Date(NOW.getTime() - PENDING_PHOTO_TTL_MS - 1000);
