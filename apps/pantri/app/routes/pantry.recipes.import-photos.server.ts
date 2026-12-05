@@ -13,6 +13,12 @@ import type { Route } from "./+types/pantry.recipes.import-photos";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { pantri, pantryId } = await requirePantriService(request, getPantriEnv(), params.pantryId);
+  // Opportunistic sweep: abandoned import uploads and photos of deleted recipes.
+  try {
+    await pantri.photos.purgeStale();
+  } catch (error) {
+    console.warn("[pantri:photos] purge failed", error);
+  }
   const pendingPhotos = await pantri.photos.listPending();
 
   return { pendingPhotos, pantryId };

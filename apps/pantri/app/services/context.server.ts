@@ -22,6 +22,7 @@ async function loadPantriSessionContext(request: Request, env: PantriEnv) {
     db,
     userId: session.user.id,
     recipeShares: workerEnv.RECIPE_SHARES,
+    photosBucket: workerEnv.PHOTOS,
   });
 
   return {

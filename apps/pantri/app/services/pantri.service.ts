@@ -17,6 +17,7 @@ export function createPantriService(context: PantriContext) {
       db: context.db,
       userId: context.userId,
       recipeShares: context.recipeShares,
+      photosBucket: context.photosBucket,
     }),
   };
 }
