@@ -166,53 +166,55 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
             <ChevronLeft aria-hidden className="size-4" />
             {back.label}
           </Link>
-          <h1 className="flex items-start gap-2 text-2xl font-extrabold leading-tight tracking-tight">
-            {pinned ? (
-              <Pin
-                aria-label="Pinned"
-                className="mt-1.5 size-5 shrink-0 fill-current text-primary"
-                role="img"
-              />
-            ) : null}
-            <span className="min-w-0 break-words">{displayName}</span>
-          </h1>
-          <div className="flex items-center gap-2">
-            <Button
-              aria-busy={adding || undefined}
-              aria-label={
-                copyCount > 0
-                  ? `Add to shopping list again, ${copyCount} already on the list`
-                  : "Add to shopping list"
-              }
-              className="relative h-11 min-w-0 flex-1 rounded-xl"
-              disabled={adding}
-              onClick={addToShopping}
-              type="button"
-            >
-              Add to list
-              {copyCount > 0 ? (
-                <span
-                  aria-hidden
-                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary"
-                >
-                  {copyCount}
-                </span>
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6">
+            <h1 className="flex items-start gap-2 text-2xl font-extrabold leading-tight tracking-tight lg:flex-1 lg:text-3xl">
+              {pinned ? (
+                <Pin
+                  aria-label="Pinned"
+                  className="mt-1.5 size-5 shrink-0 fill-current text-primary"
+                  role="img"
+                />
               ) : null}
-            </Button>
-            <ShareRecipeButton
-              className="h-11 rounded-xl px-4"
-              isShared={Boolean(recipe.shareToken)}
-              recipeId={recipe.id}
-              recipeName={recipe.name}
-              shareToken={recipe.shareToken}
-              shareUpdatedAt={recipe.updatedAt}
-            />
-            <Menu
-              items={menuItems}
-              label="More recipe actions"
-              trigger={<MoreHorizontal aria-hidden className="size-5" />}
-              triggerClassName="flex size-11 shrink-0 items-center justify-center rounded-xl border border-input bg-background hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+              <span className="min-w-0 break-words">{displayName}</span>
+            </h1>
+            <div className="flex items-center gap-2 lg:shrink-0">
+              <Button
+                aria-busy={adding || undefined}
+                aria-label={
+                  copyCount > 0
+                    ? `Add to shopping list again, ${copyCount} already on the list`
+                    : "Add to shopping list"
+                }
+                className="relative h-11 min-w-0 flex-1 rounded-xl lg:flex-none lg:px-5"
+                disabled={adding}
+                onClick={addToShopping}
+                type="button"
+              >
+                Add to list
+                {copyCount > 0 ? (
+                  <span
+                    aria-hidden
+                    className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary"
+                  >
+                    {copyCount}
+                  </span>
+                ) : null}
+              </Button>
+              <ShareRecipeButton
+                className="h-11 rounded-xl px-4"
+                isShared={Boolean(recipe.shareToken)}
+                recipeId={recipe.id}
+                recipeName={recipe.name}
+                shareToken={recipe.shareToken}
+                shareUpdatedAt={recipe.updatedAt}
+              />
+              <Menu
+                items={menuItems}
+                label="More recipe actions"
+                trigger={<MoreHorizontal aria-hidden className="size-5" />}
+                triggerClassName="flex size-11 shrink-0 items-center justify-center rounded-xl border border-input bg-background hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </div>
           </div>
         </header>
       ) : null}
@@ -230,6 +232,7 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
         className={focused ? "min-h-0 flex-1" : undefined}
         original={<RecipeOriginalPhotos pantryId={pantryId} photos={photos} />}
         recipe={recipe}
+        wideLayout
       />
     </div>
   );

@@ -17,3 +17,20 @@ export function getPantryIdFromPath(pathname: string) {
   }
   return segment;
 }
+
+const WIDE_RECIPE_EXCLUDED = new Set(["new", "import-photos"]);
+
+/**
+ * Pages that use the wider desktop layout: the planning page (Menu and Recipes side
+ * by side) and a recipe. Forms, settings and In the shop keep the phone column.
+ */
+export function usesWideLayout(pathname: string, pantryId: string): boolean {
+  const path = pathname.replace(/\/$/, "");
+  if (path === pantryPath(pantryId, "shopping") || path === pantryPath(pantryId, "recipes")) {
+    return true;
+  }
+  const prefix = `${pantryPath(pantryId, "recipes")}/`;
+  if (!path.startsWith(prefix)) return false;
+  const rest = path.slice(prefix.length).split("/");
+  return rest.length === 1 && !WIDE_RECIPE_EXCLUDED.has(rest[0]);
+}
