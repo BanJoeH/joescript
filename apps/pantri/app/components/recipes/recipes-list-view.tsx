@@ -203,8 +203,28 @@ export function RecipesListView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <h2 className="text-xl font-extrabold uppercase tracking-[0.08em]">Recipes</h2>
+      {/* Phones: title and buttons, then search below. Desktop: one row. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-4 pt-1">
+        <h2 className="flex-1 text-xl font-extrabold uppercase tracking-[0.08em] lg:flex-none">
+          Recipes
+        </h2>
+        {recipes.length > 0 ? (
+          <div className="relative order-last w-full lg:order-none lg:ml-auto lg:w-auto lg:min-w-0 lg:max-w-80 lg:flex-1">
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              aria-label="Search recipes"
+              autoComplete="off"
+              className="h-11 rounded-xl bg-card pl-10"
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search recipes"
+              type="search"
+              value={query}
+            />
+          </div>
+        ) : null}
         <div className="flex shrink-0 items-center gap-2">
           <Button
             aria-label="Import from photos"
@@ -223,24 +243,6 @@ export function RecipesListView({
           </Button>
         </div>
       </div>
-
-      {recipes.length > 0 ? (
-        <div className="relative">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            aria-label="Search recipes"
-            autoComplete="off"
-            className="h-11 rounded-xl bg-card pl-10"
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search recipes"
-            type="search"
-            value={query}
-          />
-        </div>
-      ) : null}
 
       {recipes.length === 0 ? (
         <CardList>

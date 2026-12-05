@@ -18,6 +18,7 @@ import { deserializeShoppingRecipes } from "~/lib/offline/types";
 import { getHomeTabIndex, pantryPath } from "~/lib/pantry-path";
 import { useRememberedScroll } from "~/lib/scroll-memory";
 import { shouldRevalidateShoppingLoaders } from "~/lib/shopping-local-merge";
+import { useIsDesktop } from "~/lib/use-media-query";
 
 import type { Route } from "./+types/pantry.home";
 
@@ -133,8 +134,23 @@ function useClientReady() {
   );
 }
 
+/** Desktop: recipes on the left and the Menu as a side panel, so adds show up at once. */
+function HomeSplit(data: HomeTabData) {
+  return (
+    <div className="grid h-full min-h-0 grid-cols-[minmax(0,1fr)_400px] gap-8">
+      <div className="flex min-h-0 flex-col">
+        <RecipesTab {...data} />
+      </div>
+      <aside aria-label="Menu" className="flex min-h-0 flex-col">
+        <ShoppingTab {...data} />
+      </aside>
+    </div>
+  );
+}
+
 function HomeTabs({ activeIndex, ...data }: HomeTabData & { activeIndex: 0 | 1 }) {
   const clientReady = useClientReady();
+  const desktop = useIsDesktop();
   const location = useLocation();
   const navigate = useNavigate();
   const swiperRef = useRef<SwiperClass | null>(null);
@@ -145,6 +161,8 @@ function HomeTabs({ activeIndex, ...data }: HomeTabData & { activeIndex: 0 | 1 }
       swiper.slideTo(activeIndex, 0);
     }
   }, [activeIndex]);
+
+  if (desktop) return <HomeSplit {...data} />;
 
   if (!clientReady) {
     return activeIndex === 0 ? <ShoppingTab {...data} /> : <RecipesTab {...data} />;

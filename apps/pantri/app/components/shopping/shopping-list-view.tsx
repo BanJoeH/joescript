@@ -230,7 +230,9 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <h2 className="pt-1 text-xl font-extrabold uppercase tracking-[0.08em]">Menu</h2>
+      <h2 className="pt-1 text-xl font-extrabold uppercase tracking-[0.08em] lg:flex lg:min-h-11 lg:items-center">
+        Menu
+      </h2>
 
       {weekRecipes.length > 0 ? (
         <CardList className="rounded-xl">

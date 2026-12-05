@@ -18,7 +18,7 @@ import {
   useHomeTabScroll,
   useMainScrollPaneRef,
 } from "~/lib/home-tab-scroll";
-import { pantryPath } from "~/lib/pantry-path";
+import { pantryPath, usesWideLayout } from "~/lib/pantry-path";
 import { openedFromMenu } from "~/lib/recipe-back-link";
 import { useRememberedScroll } from "~/lib/scroll-memory";
 import { cn } from "~/lib/utils";
@@ -194,6 +194,8 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     ? location.pathname.replace(/\/$/, "") === pantryPath(pantryId, "shopping/sorted")
     : false;
   const navItems = pantryId && !focused && !inShop ? getPantryNavItems(pantryId) : null;
+  // Planning and recipe pages widen on desktop; everything else keeps the phone column.
+  const wide = pantryId ? usesWideLayout(location.pathname, pantryId) : false;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsActive = settingsOpen || location.pathname.includes("/settings");
 
@@ -203,13 +205,19 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         // Pinned to the visible viewport, the same box the fixed dock uses. A full-height
         // (dvh) shell can extend under the system bars on some phones, hiding the last row.
         "fixed inset-0 mx-auto flex w-full max-w-180 flex-col overflow-hidden px-[2.5%] pt-0",
+        wide && "lg:max-w-295 lg:px-8",
         focused ? "gap-0 pb-[env(safe-area-inset-bottom)]" : "gap-4 md:gap-6",
         !focused &&
           (navItems ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6" : "pb-4 md:pb-6"),
       )}
     >
       {!focused ? (
-        <header className="z-30 mx-[-2.5%] flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-[2.5%] py-3 backdrop-blur-sm md:h-15 md:py-0">
+        <header
+          className={cn(
+            "z-30 mx-[-2.5%] flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-[2.5%] py-3 backdrop-blur-sm md:h-15 md:py-0",
+            wide && "lg:-mx-8 lg:px-8",
+          )}
+        >
           <h1>
             <Link to={pantryId ? pantryPath(pantryId, "shopping") : "/pantries"}>
               <PantriBrand titleClassName="text-base" />
