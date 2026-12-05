@@ -1,8 +1,8 @@
 import {
   ChevronDown,
+  ClipboardList,
   type LucideIcon,
   Settings,
-  ShoppingCart,
   UtensilsCrossed,
 } from "lucide-react";
 import { useCallback, useState } from "react";
@@ -36,9 +36,9 @@ function getPantryNavItems(pantryId: string): PantryNavItem[] {
   return [
     {
       href: pantryPath(pantryId, "shopping"),
-      label: "Shopping",
+      label: "Menu",
       exact: false,
-      icon: ShoppingCart,
+      icon: ClipboardList,
       tab: "shopping",
     },
     {

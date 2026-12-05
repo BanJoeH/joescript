@@ -1,7 +1,6 @@
 import { BookOpen, ChevronDown, ExternalLink, Plus, ShoppingCart, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
-import { ConfirmSheet } from "~/components/confirm-sheet";
 import { Link } from "~/components/link";
 import { QuantityInput } from "~/components/recipes/quantity-input";
 import { ShoppingGotItSection } from "~/components/shopping/shopping-got-it-section";
@@ -13,6 +12,7 @@ import { cancelPendingOddBitAdd, queuedOddBitAddIds } from "~/lib/offline/outbox
 import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
+import { RECIPE_BACK_TO_MENU } from "~/lib/recipe-back-link";
 import type { OddBit } from "~/lib/recipe-schema";
 import {
   countToBuy,
@@ -213,7 +213,6 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
     [viewRecipes, viewOddBits],
   );
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
-  const [clearOpen, setClearOpen] = useState(false);
   const isEmpty = viewRecipes.length === 0 && viewOddBits.length === 0;
 
   const { toBuy: oddBitsToBuy, gotIt: oddBitsGotIt } = splitIndexedByPurchased(viewOddBits);
@@ -239,41 +238,9 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
     });
   }
 
-  function clearWeek() {
-    for (const recipe of viewRecipes) {
-      void submitShoppingMutation({
-        pantryId,
-        action,
-        fields: { intent: "remove-recipe", shoppingRecipeId: recipe.id },
-      });
-    }
-    for (const bit of viewOddBits) removeOddBit(bit);
-  }
-
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex items-center justify-between gap-3 pt-1">
-        <h2 className="text-xl font-extrabold uppercase tracking-[0.08em]">Menu</h2>
-        <Button
-          className="h-11 rounded-xl px-4"
-          disabled={isEmpty}
-          onClick={() => setClearOpen(true)}
-          type="button"
-          variant="outline"
-        >
-          Clear menu
-        </Button>
-      </div>
-
-      <ConfirmSheet
-        confirmLabel="Clear menu"
-        description="Remove every recipe and odd bit from the menu?"
-        destructive
-        onConfirm={clearWeek}
-        onOpenChange={setClearOpen}
-        open={clearOpen}
-        title="Clear menu"
-      />
+      <h2 className="pt-1 text-xl font-extrabold uppercase tracking-[0.08em]">Menu</h2>
 
       {weekRecipes.length > 0 ? (
         <CardList className="rounded-xl">
@@ -289,14 +256,6 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
           ))}
         </CardList>
       ) : null}
-
-      <Link
-        className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-border text-sm font-medium text-muted-foreground hover:border-primary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        to={pantryPath(pantryId, "recipes")}
-      >
-        <Plus aria-hidden className="size-4" />
-        Add a recipe
-      </Link>
 
       <section aria-labelledby="odd-bits-heading" className="flex flex-col gap-2">
         <h3
@@ -442,7 +401,7 @@ function RecipeRow({
             size="icon"
             variant="ghost"
           >
-            <Link aria-label={`Open ${name}`} to={cookPath}>
+            <Link aria-label={`Open ${name}`} state={RECIPE_BACK_TO_MENU} to={cookPath}>
               <BookOpen className="size-4" />
             </Link>
           </Button>
