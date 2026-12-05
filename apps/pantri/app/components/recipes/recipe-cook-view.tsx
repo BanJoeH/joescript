@@ -373,9 +373,12 @@ function CookStepText({
               aria-expanded={isActive}
               aria-label={`Show quantity for ${segment.text}`}
               className={cn(
-                "-mx-0.5 rounded-sm px-0.5 font-semibold text-primary underline decoration-primary/40 decoration-dotted decoration-from-font underline-offset-2",
-                "hover:bg-saffron-tint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                isActive && "bg-saffron-tint decoration-primary",
+                // Highlighter-pen look: a translucent saffron band behind the text,
+                // carried onto the next line when a name wraps.
+                "-mx-0.5 rounded-[3px] box-decoration-clone px-0.5 font-medium text-foreground",
+                "bg-[linear-gradient(transparent_28%,color-mix(in_srgb,var(--color-saffron)_42%,transparent)_28%,color-mix(in_srgb,var(--color-saffron)_42%,transparent)_92%,transparent_92%)]",
+                "transition-colors hover:bg-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isActive && "bg-primary/45",
               )}
               key={key}
               onClick={(event) => {
