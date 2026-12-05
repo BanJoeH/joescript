@@ -1,4 +1,10 @@
-import { type LucideIcon, Settings, ShoppingCart, UtensilsCrossed } from "lucide-react";
+import {
+  ChevronDown,
+  type LucideIcon,
+  Settings,
+  ShoppingCart,
+  UtensilsCrossed,
+} from "lucide-react";
 import { useState } from "react";
 import { useLocation, useParams, useRouteLoaderData } from "react-router";
 
@@ -55,31 +61,14 @@ function isOnNavBaseRoute(pathname: string, href: string) {
 
 function topNavClassName(isActive: boolean) {
   return cn(
-    "inline-flex items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em]",
+    "-mb-px inline-flex items-center gap-2 self-stretch border-b-2 px-1 pt-0.5 text-sm font-semibold transition-colors",
     isActive
-      ? "bg-accent text-foreground"
-      : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+      ? "border-primary text-primary"
+      : "border-transparent text-muted-foreground hover:text-foreground",
   );
 }
 
-function NavContent({
-  icon: Icon,
-  label,
-  isActive,
-}: {
-  icon: LucideIcon;
-  label: string;
-  isActive: boolean;
-}) {
-  return (
-    <>
-      <Icon aria-hidden className="size-4 shrink-0" strokeWidth={isActive ? 2.25 : 2} />
-      <span>{label}</span>
-    </>
-  );
-}
-
-function TopNavLink({ href, label, exact, icon, tab }: PantryNavItem) {
+function TopNavLink({ href, label, exact, tab }: PantryNavItem) {
   const location = useLocation();
   const homeTabScroll = useHomeTabScroll();
   const isActive = isNavItemActive(location.pathname, href, exact);
@@ -98,19 +87,22 @@ function TopNavLink({ href, label, exact, icon, tab }: PantryNavItem) {
       prefetch="viewport"
       to={href}
     >
-      <NavContent icon={icon} isActive={isActive} label={label} />
+      {label}
     </Link>
   );
 }
 
-function bottomNavClassName(isActive: boolean) {
+/** Floating dock (phones): the current page is a labelled saffron pill, the rest are icons. */
+function dockItemClassName(isActive: boolean) {
   return cn(
-    "flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 px-1 pt-1.5 text-[0.625rem] font-semibold uppercase tracking-[0.06em]",
-    isActive ? "text-foreground" : "text-muted-foreground",
+    "inline-flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    isActive
+      ? "bg-primary pl-3.5 pr-4.5 text-primary-foreground"
+      : "w-13 text-muted-foreground hover:text-foreground",
   );
 }
 
-function BottomNavContent({
+function DockContent({
   icon: Icon,
   label,
   isActive,
@@ -121,20 +113,13 @@ function BottomNavContent({
 }) {
   return (
     <>
-      <span
-        className={cn(
-          "inline-flex items-center justify-center rounded-full px-3 py-1",
-          isActive && "bg-accent",
-        )}
-      >
-        <Icon aria-hidden className="size-5 shrink-0" strokeWidth={isActive ? 2.25 : 2} />
-      </span>
-      <span>{label}</span>
+      <Icon aria-hidden className="size-5 shrink-0" strokeWidth={isActive ? 2.25 : 2} />
+      {isActive ? <span>{label}</span> : null}
     </>
   );
 }
 
-function BottomNavLink({ href, label, exact, icon, tab }: PantryNavItem) {
+function DockLink({ href, label, exact, icon, tab }: PantryNavItem) {
   const location = useLocation();
   const homeTabScroll = useHomeTabScroll();
   const isActive = isNavItemActive(location.pathname, href, exact);
@@ -143,7 +128,8 @@ function BottomNavLink({ href, label, exact, icon, tab }: PantryNavItem) {
   return (
     <Link
       aria-current={isActive ? "page" : undefined}
-      className={bottomNavClassName(isActive)}
+      aria-label={isActive ? undefined : label}
+      className={dockItemClassName(isActive)}
       onClick={(event) => {
         if (isOnBaseRoute) {
           event.preventDefault();
@@ -153,7 +139,7 @@ function BottomNavLink({ href, label, exact, icon, tab }: PantryNavItem) {
       prefetch="viewport"
       to={href}
     >
-      <BottomNavContent icon={icon} isActive={isActive} label={label} />
+      <DockContent icon={icon} isActive={isActive} label={label} />
     </Link>
   );
 }
@@ -183,7 +169,11 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const cookFocus = useCookFocus();
   const focused = cookFocus?.focused ?? false;
   const pantryId = params.pantryId ?? pantryData?.pantryId;
-  const navItems = pantryId && !focused ? getPantryNavItems(pantryId) : null;
+  // The in-the-shop list is a focused, full-screen page with its own back link.
+  const inShop = pantryId
+    ? location.pathname.replace(/\/$/, "") === pantryPath(pantryId, "shopping/sorted")
+    : false;
+  const navItems = pantryId && !focused && !inShop ? getPantryNavItems(pantryId) : null;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsActive = settingsOpen || location.pathname.includes("/settings");
 
@@ -192,40 +182,45 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
       className={cn(
         "mx-auto flex h-dvh w-full max-w-180 flex-col overflow-hidden px-[2.5%] pt-0",
         focused ? "gap-0 pb-[env(safe-area-inset-bottom)]" : "gap-4 md:gap-6",
-        !focused && (navItems ? "pb-24 md:pb-6" : "pb-4 md:pb-6"),
+        !focused &&
+          (navItems ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6" : "pb-4 md:pb-6"),
       )}
     >
       {!focused ? (
-        <header className="z-30 mx-[-2.5%] flex shrink-0 items-center justify-between border-b border-border bg-background/95 px-[2.5%] py-3 backdrop-blur-sm">
+        <header className="z-30 mx-[-2.5%] flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-[2.5%] py-3 backdrop-blur-sm md:h-15 md:py-0">
           <h1>
             <Link to={pantryId ? pantryPath(pantryId, "shopping") : "/pantries"}>
               <PantriBrand titleClassName="text-base" />
             </Link>
           </h1>
+          {navItems ? (
+            <nav
+              aria-label="Pantry"
+              className="hidden min-w-0 items-center gap-6 self-stretch md:ml-8 md:flex"
+            >
+              {navItems.map((item) => (
+                <TopNavLink key={item.href} {...item} />
+              ))}
+              <button
+                className={topNavClassName(settingsActive)}
+                onClick={() => setSettingsOpen(true)}
+                type="button"
+              >
+                Settings
+              </button>
+            </nav>
+          ) : null}
           {pantryData?.pantryName ? (
             <Link
-              className="text-xs font-medium uppercase tracking-[0.06em] text-muted-foreground hover:text-foreground"
+              aria-label={`${pantryData.pantryName}, switch pantry`}
+              className="ml-auto inline-flex h-9 min-w-0 max-w-[55%] shrink-0 items-center md:max-w-60 gap-1.5 rounded-full border border-border bg-card pl-3 pr-2.5 text-sm font-medium text-foreground hover:border-muted-foreground"
               to="/pantries"
             >
-              {pantryData.pantryName}
+              <span className="truncate">{pantryData.pantryName}</span>
+              <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             </Link>
           ) : null}
         </header>
-      ) : null}
-
-      {navItems ? (
-        <nav aria-label="Pantry" className="hidden shrink-0 flex-wrap gap-1 md:flex">
-          {navItems.map((item) => (
-            <TopNavLink key={item.href} {...item} />
-          ))}
-          <button
-            className={cn(topNavClassName(settingsActive), "ml-auto")}
-            onClick={() => setSettingsOpen(true)}
-            type="button"
-          >
-            <NavContent icon={Settings} isActive={settingsActive} label="Settings" />
-          </button>
-        </nav>
       ) : null}
 
       <MainScrollPane>{children}</MainScrollPane>
@@ -233,20 +228,19 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
       {navItems ? (
         <nav
           aria-label="Pantry"
-          className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:hidden"
+          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-card/85 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.5)] backdrop-blur-md md:hidden"
         >
-          <div className="mx-auto flex max-w-180">
-            {navItems.map((item) => (
-              <BottomNavLink key={item.href} {...item} />
-            ))}
-            <button
-              className={bottomNavClassName(settingsActive)}
-              onClick={() => setSettingsOpen(true)}
-              type="button"
-            >
-              <BottomNavContent icon={Settings} isActive={settingsActive} label="Settings" />
-            </button>
-          </div>
+          {navItems.map((item) => (
+            <DockLink key={item.href} {...item} />
+          ))}
+          <button
+            aria-label={settingsActive ? undefined : "Settings"}
+            className={dockItemClassName(settingsActive)}
+            onClick={() => setSettingsOpen(true)}
+            type="button"
+          >
+            <DockContent icon={Settings} isActive={settingsActive} label="Settings" />
+          </button>
         </nav>
       ) : null}
 
