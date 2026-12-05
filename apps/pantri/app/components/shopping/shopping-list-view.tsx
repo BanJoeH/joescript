@@ -22,6 +22,7 @@ import {
   refsToToggle,
   type WeekIngredient,
   type WeekRecipe,
+  weekIngredientQuantity,
 } from "~/lib/shopping-week";
 import { splitIndexedByPurchased } from "~/lib/split-purchased";
 import { formatPillQuantity } from "~/lib/units";
@@ -55,6 +56,7 @@ function WeekIngredientRow({
     <TickRow
       checked={ingredient.purchased}
       {...lineParts(ingredient)}
+      quantity={weekIngredientQuantity(ingredient)}
       onToggle={(next) => {
         // Copies of a recipe share one row here, so tick it on each copy.
         for (const ref of refsToToggle(ingredient, next)) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupWeekRecipes, refsToToggle } from "~/lib/shopping-week";
+import { groupWeekRecipes, refsToToggle, weekIngredientQuantity } from "~/lib/shopping-week";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
 function copy(
@@ -48,6 +48,15 @@ describe("groupWeekRecipes", () => {
     ]);
     expect(chili?.ingredients[0]?.unit).toBe("kg");
     expect(chili?.toBuyCount).toBe(2);
+    // Salt has no quantity, so the pill counts the copies instead.
+    expect(chili?.ingredients.map(weekIngredientQuantity)).toEqual(["1kg", "×2"]);
+  });
+
+  it("shows no pill for one copy of an unmeasured ingredient", () => {
+    const [soup] = groupWeekRecipes([
+      copy("s", "soup", [{ id: "s1", name: "salt", amount: null, unit: null }]),
+    ]);
+    expect(soup?.ingredients.map(weekIngredientQuantity)).toEqual([null]);
   });
 
   it("keeps one-off rows without a saved recipe apart", () => {

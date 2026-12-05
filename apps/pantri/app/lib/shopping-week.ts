@@ -1,6 +1,6 @@
 import type { OddBit, ShoppingIngredient } from "~/lib/recipe-schema";
 import { aggregateIngredients, type ShoppingLine } from "~/lib/shopping-aggregation";
-import { getUnitDimension, normalizeAggregatedAmount } from "~/lib/units";
+import { formatPillQuantity, getUnitDimension, normalizeAggregatedAmount } from "~/lib/units";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
 /** One copy's row behind a merged ingredient, so a tick can reach every copy. */
@@ -144,4 +144,13 @@ export function shoppingLines(recipes: ShoppingRecipeRecord[], oddBits: OddBit[]
 export function countToBuy(recipes: ShoppingRecipeRecord[], oddBits: OddBit[]): number {
   return aggregateIngredients(shoppingLines(recipes, oddBits)).filter((item) => !item.purchased)
     .length;
+}
+
+/**
+ * The pill for a merged ingredient: its amount, or, when it has none (recipes from
+ * before quantities existed), how many copies need it, e.g. "×2".
+ */
+export function weekIngredientQuantity(ingredient: WeekIngredient): string | null {
+  if (ingredient.amount != null) return formatPillQuantity(ingredient.amount, ingredient.unit);
+  return ingredient.refs.length > 1 ? `×${ingredient.refs.length}` : null;
 }
