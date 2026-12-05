@@ -1,34 +1,29 @@
-import {
-  Camera,
-  ChevronDown,
-  ExternalLink,
-  Pencil,
-  Plus,
-  Search,
-  ShoppingCart,
-  Trash2,
-  UtensilsCrossed,
-} from "lucide-react";
+import { Camera, ChevronDown, Plus, Search, ShoppingCart } from "lucide-react";
 import { matchSorter } from "match-sorter";
 import { useDeferredValue, useMemo, useState } from "react";
 
-import { DeleteForm } from "~/components/delete-form";
 import { Link } from "~/components/link";
-import { PageHeader } from "~/components/page-header";
-import { ShareRecipeButton } from "~/components/recipes/share-recipe-button";
 import { useToast } from "~/components/toast";
 import { Button } from "~/components/ui/button";
 import { CardList, CardListItem } from "~/components/ui/card-list";
 import { Input } from "~/components/ui/input";
 import { enqueueAddRecipeToShopping } from "~/lib/offline/add-recipe-to-shopping";
+import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
+import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
+import type { OddBit } from "~/lib/recipe-schema";
+import { countShoppingCopiesByRecipe, shoppingCopiesLabel } from "~/lib/shopping-copies";
 import { formatIngredientLabel } from "~/lib/units";
 import { cn } from "~/lib/utils";
 import type { RecipeRecord } from "~/services/recipes.service";
+import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
 export type RecipesListViewProps = {
   recipes: RecipeRecord[];
   pantryId: string;
+  /** This week's list, used to show how many copies of each recipe are on it. */
+  shoppingRecipes: ShoppingRecipeRecord[];
+  oddBits: OddBit[];
 };
 
 function filterRecipes(recipes: RecipeRecord[], query: string) {
@@ -51,17 +46,24 @@ function filterRecipes(recipes: RecipeRecord[], query: string) {
   });
 }
 
-export function RecipesListView({ recipes, pantryId }: RecipesListViewProps) {
-  const action = pantryPath(pantryId, "recipes");
+export function RecipesListView({
+  recipes,
+  pantryId,
+  shoppingRecipes,
+  oddBits,
+}: RecipesListViewProps) {
   const { toast } = useToast();
   const [query, setQuery] = useState("");
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const [addingIds, setAddingIds] = useState<Set<string>>(() => new Set());
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const deferredQuery = useDeferredValue(query);
   const filteredRecipes = useMemo(
     () => filterRecipes(recipes, deferredQuery),
     [recipes, deferredQuery],
   );
+  // Local-first view of the list, so counts include adds that are still queued offline.
+  const shopping = useShoppingLocalState(pantryId, { recipes: shoppingRecipes, oddBits });
+  const copies = useMemo(() => countShoppingCopiesByRecipe(shopping.recipes), [shopping.recipes]);
 
   function toggleExpanded(recipeId: string) {
     setExpandedIds((current) => {
@@ -74,10 +76,24 @@ export function RecipesListView({ recipes, pantryId }: RecipesListViewProps) {
 
   function addToShopping(recipe: RecipeRecord) {
     if (addingIds.has(recipe.id)) return;
+    const nextCount = (copies.get(recipe.id) ?? 0) + 1;
     setAddingIds((current) => new Set(current).add(recipe.id));
     void enqueueAddRecipeToShopping({ pantryId, recipe })
-      .then(({ name }) => {
-        toast({ title: name, message: "Added to shopping" });
+      .then(({ name, shoppingRecipeId }) => {
+        toast({
+          title: `Added ${name}`,
+          message: shoppingCopiesLabel(nextCount),
+          action: {
+            label: "Undo",
+            onClick: () => {
+              void submitShoppingMutation({
+                pantryId,
+                action: pantryPath(pantryId, "shopping"),
+                fields: { intent: "remove-recipe", shoppingRecipeId },
+              });
+            },
+          },
+        });
       })
       .catch(() => {
         toast({ title: recipe.name, message: "Could not queue add to shopping." });
@@ -93,37 +109,39 @@ export function RecipesListView({ recipes, pantryId }: RecipesListViewProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        actions={
-          <>
-            <Button asChild size="sm" variant="outline">
-              <Link to={pantryPath(pantryId, "recipes/import-photos")}>
-                <Camera className="size-4" /> Import
-              </Link>
-            </Button>
-            <Button asChild size="sm">
-              <Link to={pantryPath(pantryId, "recipes/new")}>
-                <Plus className="size-4" /> New recipe
-              </Link>
-            </Button>
-          </>
-        }
-        description="Shared recipes"
-        title="Recipes"
-      />
+      <div className="flex items-center justify-between gap-3 pt-1">
+        <h2 className="text-xl font-extrabold uppercase tracking-[0.08em]">Recipes</h2>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button
+            aria-label="Import from photos"
+            asChild
+            className="size-11 [&_svg]:size-5"
+            variant="outline"
+          >
+            <Link to={pantryPath(pantryId, "recipes/import-photos")}>
+              <Camera className="size-5" />
+            </Link>
+          </Button>
+          <Button asChild className="h-11 rounded-xl px-4">
+            <Link to={pantryPath(pantryId, "recipes/new")}>
+              <Plus className="size-4" /> New
+            </Link>
+          </Button>
+        </div>
+      </div>
 
       {recipes.length > 0 ? (
         <div className="relative">
           <Search
             aria-hidden
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
           />
           <Input
             aria-label="Search recipes"
             autoComplete="off"
-            className="pl-9"
+            className="h-11 rounded-xl bg-card pl-10"
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search…"
+            placeholder="Search recipes"
             type="search"
             value={query}
           />
@@ -143,113 +161,74 @@ export function RecipesListView({ recipes, pantryId }: RecipesListViewProps) {
           </CardListItem>
         </CardList>
       ) : (
-        <CardList>
+        <CardList className="rounded-xl">
           {filteredRecipes.map((recipe) => {
+            const count = copies.get(recipe.id) ?? 0;
+            const adding = addingIds.has(recipe.id);
             const expanded = expandedIds.has(recipe.id);
-            const panelId = `recipe-${recipe.id}`;
+            const panelId = `recipe-ingredients-${recipe.id}`;
 
             return (
-              <CardListItem className={cn(expanded && "bg-muted/40")} key={recipe.id}>
-                <div
-                  className={cn(
-                    "flex justify-between gap-2 px-4 py-3",
-                    expanded ? "items-start" : "items-center",
-                  )}
-                >
+              <CardListItem key={recipe.id}>
+                <div className="flex items-center gap-1 py-2 pr-2.5 pl-1.5">
                   <button
                     aria-controls={panelId}
                     aria-expanded={expanded}
-                    className={cn(
-                      "flex min-w-0 flex-1 gap-2 rounded-sm text-left hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      expanded ? "items-start pt-1.5" : "items-center",
-                    )}
+                    aria-label={`${expanded ? "Hide" : "Show"} ingredients for ${recipe.name}`}
+                    className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() => toggleExpanded(recipe.id)}
                     type="button"
                   >
                     <ChevronDown
                       aria-hidden
-                      className={cn(
-                        "size-4 shrink-0 text-muted-foreground transition-transform",
-                        !expanded && "-rotate-90",
-                      )}
+                      className={cn("size-4 transition-transform", !expanded && "-rotate-90")}
                     />
-                    <div className="min-w-0 flex-1">
-                      <span
-                        className={cn(
-                          "block text-sm font-semibold uppercase tracking-[0.06em]",
-                          !expanded && "truncate",
-                        )}
-                      >
-                        {recipe.name}
-                      </span>
-                    </div>
                   </button>
-                  <Button
-                    aria-label={`Add ${recipe.name} to shopping`}
-                    className="h-8 shrink-0 px-2"
-                    disabled={addingIds.has(recipe.id)}
-                    onClick={() => addToShopping(recipe)}
-                    size="sm"
-                    type="button"
-                    variant="ghost"
+                  <Link
+                    className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm text-base font-medium leading-snug hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    prefetch="intent"
+                    to={pantryPath(pantryId, `recipes/${recipe.id}`)}
                   >
-                    <ShoppingCart className="size-4" />
-                    {addingIds.has(recipe.id) ? "Adding…" : "Shop"}
+                    {recipe.name}
+                  </Link>
+                  <Button
+                    aria-busy={adding || undefined}
+                    aria-label={
+                      count > 0
+                        ? `Add ${recipe.name} to shopping again, ${count} already on the list`
+                        : `Add ${recipe.name} to shopping`
+                    }
+                    className="relative size-11 shrink-0 rounded-xl [&_svg]:size-5"
+                    disabled={adding}
+                    onClick={() => addToShopping(recipe)}
+                    size="icon"
+                    type="button"
+                    variant="outline"
+                  >
+                    <ShoppingCart className="size-5" />
+                    {count > 0 ? (
+                      <span
+                        aria-hidden
+                        className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground"
+                      >
+                        {count}
+                      </span>
+                    ) : null}
                   </Button>
                 </div>
                 {expanded ? (
-                  <div className="space-y-2 px-4 pb-3" id={panelId}>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button asChild size="sm" variant="outline">
-                        <Link to={pantryPath(pantryId, `recipes/${recipe.id}`)}>
-                          <UtensilsCrossed className="size-4" />
-                          Cook
-                        </Link>
-                      </Button>
-                      <Button asChild size="sm" variant="outline">
-                        <Link to={pantryPath(pantryId, `recipes/${recipe.id}/edit`)}>
-                          <Pencil className="size-4" />
-                          Edit
-                        </Link>
-                      </Button>
-                      <ShareRecipeButton
-                        action={action}
-                        isShared={Boolean(recipe.shareToken)}
-                        recipeId={recipe.id}
-                        recipeName={recipe.name}
-                        shareToken={recipe.shareToken}
-                        shareUpdatedAt={recipe.updatedAt}
-                      />
-                      {recipe.link ? (
-                        <Button asChild size="sm" variant="outline">
-                          <a href={recipe.link} rel="noreferrer" target="_blank">
-                            <ExternalLink className="size-4" />
-                            Source
-                          </a>
-                        </Button>
-                      ) : null}
-                      <DeleteForm
-                        action={action}
-                        confirmMessage={`Delete "${recipe.name}"?`}
-                        hiddenFields={{ recipeId: recipe.id }}
-                        size="sm"
-                        variant="outline"
-                      >
-                        <Trash2 className="size-4" />
-                        Delete
-                      </DeleteForm>
-                    </div>
+                  <div className="pr-4 pb-3 pl-11" id={panelId}>
                     {recipe.ingredients.length === 0 ? (
-                      <p className="px-1 text-sm text-muted-foreground">No ingredients</p>
+                      <p className="text-sm text-muted-foreground">No ingredients</p>
                     ) : (
-                      <ul className="space-y-0.5">
+                      <ul className="space-y-1">
                         {[...recipe.ingredients]
                           .sort((a, b) =>
                             a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
                           )
                           .map((ingredient) => (
                             <li
-                              className="px-1 text-sm capitalize"
+                              className="text-sm text-muted-foreground capitalize"
                               key={[
                                 ingredient.name,
                                 ingredient.amount ?? "",

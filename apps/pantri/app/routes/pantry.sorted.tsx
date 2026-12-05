@@ -153,7 +153,7 @@ function SortedItemRow({
         <input
           aria-label={`Mark ${item.name} as ${item.purchased ? "to buy" : "got it"}`}
           checked={item.purchased}
-          className="size-4 shrink-0 accent-foreground cursor-pointer"
+          className="size-4 shrink-0 accent-primary cursor-pointer"
           id={`sorted-item-${item.canonicalName}-checkbox`}
           onChange={(event) => {
             const next = event.target.checked;

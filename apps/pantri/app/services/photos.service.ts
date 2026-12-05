@@ -1,6 +1,7 @@
-import { and, desc, eq, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 
-import { recipePhotos } from "~/db/schema";
+import { recipePhotos, recipes } from "~/db/schema";
+import type { Database } from "~/lib/db.server";
 import {
   ALLOWED_PHOTO_CONTENT_TYPES,
   buildPhotoStorageKey,
@@ -27,6 +28,67 @@ function toRecord(row: typeof recipePhotos.$inferSelect): RecipePhotoRecord {
     r2Key: row.r2Key,
     createdAt: row.createdAt,
   };
+}
+
+/** Import photos nobody turned into a recipe are swept after this long. */
+export const PENDING_PHOTO_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** R2 accepts at most 1000 keys per delete call. */
+const R2_DELETE_BATCH = 1000;
+
+async function deleteObjects(bucket: R2Bucket, keys: string[]) {
+  for (let i = 0; i < keys.length; i += R2_DELETE_BATCH) {
+    await bucket.delete(keys.slice(i, i + R2_DELETE_BATCH));
+  }
+}
+
+/**
+ * Delete every R2 object under `prefix`, including ones whose rows are already gone.
+ * Re-lists from the start after each batch rather than following a cursor, since
+ * the batch just deleted would otherwise shift what the cursor points at.
+ */
+export async function deleteObjectsWithPrefix(bucket: R2Bucket, prefix: string) {
+  for (let round = 0; round < 1000; round++) {
+    const page = await bucket.list({ prefix });
+    if (page.objects.length === 0) return;
+    await deleteObjects(
+      bucket,
+      page.objects.map((object) => object.key),
+    );
+  }
+  throw new Error(`Gave up clearing photos under ${prefix}`);
+}
+
+/** Delete photo rows and their R2 objects. Objects go first so a failure leaves rows to retry from. */
+async function deletePhotoRows(
+  db: Database,
+  bucket: R2Bucket,
+  rows: Array<{ id: string; r2Key: string }>,
+) {
+  if (rows.length === 0) return 0;
+  await deleteObjects(
+    bucket,
+    rows.map((row) => row.r2Key),
+  );
+  const ids = rows.map((row) => row.id);
+  for (let i = 0; i < ids.length; i += 500) {
+    await db.delete(recipePhotos).where(inArray(recipePhotos.id, ids.slice(i, i + 500)));
+  }
+  return rows.length;
+}
+
+/** Remove every photo attached to a recipe (rows and stored images). */
+export async function deleteRecipePhotos(
+  db: Database,
+  bucket: R2Bucket,
+  pantryId: string,
+  recipeId: string,
+) {
+  const rows = await db
+    .select({ id: recipePhotos.id, r2Key: recipePhotos.r2Key })
+    .from(recipePhotos)
+    .where(and(eq(recipePhotos.pantryId, pantryId), eq(recipePhotos.recipeId, recipeId)));
+  return deletePhotoRows(db, bucket, rows);
 }
 
 export function createPhotosService({ db, userId, pantryId, photosBucket }: PantriContext) {
@@ -135,6 +197,28 @@ export function createPhotosService({ db, userId, pantryId, photosBucket }: Pant
         contentType: object.httpMetadata?.contentType ?? "application/octet-stream",
         etag: object.etag,
       };
+    },
+
+    /**
+     * Sweep this pantry's photos that can no longer be reached: import uploads
+     * left pending past the TTL, and photos of recipes that were deleted.
+     */
+    async purgeStale(now: Date = new Date()): Promise<number> {
+      const cutoff = new Date(now.getTime() - PENDING_PHOTO_TTL_MS);
+      const rows = await db
+        .select({ id: recipePhotos.id, r2Key: recipePhotos.r2Key })
+        .from(recipePhotos)
+        .leftJoin(recipes, eq(recipePhotos.recipeId, recipes.id))
+        .where(
+          and(
+            eq(recipePhotos.pantryId, pantryId),
+            or(
+              and(isNull(recipePhotos.recipeId), lt(recipePhotos.createdAt, cutoff)),
+              isNotNull(recipes.deletedAt),
+            ),
+          ),
+        );
+      return deletePhotoRows(db, photosBucket, rows);
     },
 
     async remove(photoId: string): Promise<boolean> {

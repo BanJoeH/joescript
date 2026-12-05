@@ -40,7 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#202124" />
+        <meta name="theme-color" content="#18191c" />
         <meta name="color-scheme" content="dark" />
         {/** biome-ignore lint/security/noDangerouslySetInnerHtml: <need this for theme init> */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

@@ -1,6 +1,5 @@
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
-
 import { recipes } from "~/db/schema";
 import { getPantriEnv } from "~/lib/context.server";
 import { RECIPE_DESCRIPTION_MAX_LENGTH } from "~/lib/recipe-limits";
@@ -22,6 +21,7 @@ import {
   putSharedRecipe,
   toSharedRecipePayload,
 } from "~/lib/recipe-share";
+import { deleteRecipePhotos } from "~/services/photos.service";
 import type { PantriContext } from "~/services/types";
 import { newId } from "~/services/types";
 
@@ -70,7 +70,13 @@ function toRecord(row: typeof recipes.$inferSelect): RecipeRecord {
   };
 }
 
-export function createRecipesService({ db, userId, pantryId, recipeShares }: PantriContext) {
+export function createRecipesService({
+  db,
+  userId,
+  pantryId,
+  recipeShares,
+  photosBucket,
+}: PantriContext) {
   const scope = and(eq(recipes.pantryId, pantryId), isNull(recipes.deletedAt));
 
   async function writeSharePayload(record: RecipeRecord, token: string) {
@@ -167,6 +173,8 @@ export function createRecipesService({ db, userId, pantryId, recipeShares }: Pan
           shareToken: null,
         })
         .where(eq(recipes.id, recipeId));
+
+      await deleteRecipePhotos(db, photosBucket, pantryId, recipeId);
 
       return true;
     },
