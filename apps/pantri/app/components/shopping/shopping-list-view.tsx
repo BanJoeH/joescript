@@ -245,7 +245,16 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
             />
           ))}
         </CardList>
-      ) : null}
+      ) : (
+        // Only when no recipes are planned: the way in is otherwise the Recipes tab.
+        <Link
+          className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-card/40 text-base font-medium text-muted-foreground hover:border-primary/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          to={pantryPath(pantryId, "recipes")}
+        >
+          <Plus aria-hidden className="size-5" />
+          Add a recipe
+        </Link>
+      )}
 
       <section aria-labelledby="odd-bits-heading" className="flex flex-col gap-2">
         <h3
