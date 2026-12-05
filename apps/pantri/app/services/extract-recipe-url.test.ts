@@ -69,3 +69,41 @@ describe("extractRecipeFromUrl", () => {
     ).rejects.toBeInstanceOf(RecipeUrlError);
   });
 });
+
+describe("extractRecipeFromUrl AI quota hook", () => {
+  const htmlResponse = (html: string) =>
+    vi.fn<RecipePageFetch>(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "Content-Type": "text/html" }),
+      arrayBuffer: async () => new TextEncoder().encode(html).buffer,
+    }));
+
+  it("does not charge when JSON-LD is enough", async () => {
+    const beforeAi = vi.fn(async () => {});
+    await extractRecipeFromUrl({
+      url: "https://example.com/dhal",
+      fetch: htmlResponse(BBC_STYLE_HTML),
+      beforeAi,
+    });
+    expect(beforeAi).not.toHaveBeenCalled();
+  });
+
+  it("charges before the AI fallback and never calls AI when refused", async () => {
+    const plainPage = `<html><body><p>${"Stir the onions slowly until golden. ".repeat(10)}</p></body></html>`;
+    const run = vi.fn();
+    const refusal = new Error("quota");
+
+    await expect(
+      extractRecipeFromUrl({
+        url: "https://example.com/plain",
+        fetch: htmlResponse(plainPage),
+        ai: { run } as unknown as Ai,
+        beforeAi: async () => {
+          throw refusal;
+        },
+      }),
+    ).rejects.toBe(refusal);
+    expect(run).not.toHaveBeenCalled();
+  });
+});

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 import { user } from "./auth";
 import { createdAtColumn, deletedAtColumn, idColumn, updatedAtColumn } from "./columns";
@@ -50,3 +50,20 @@ export const userPreferences = sqliteTable("user_preferences", {
   }),
   updatedAt: updatedAtColumn(),
 });
+
+/**
+ * Per-user, per-UTC-day AI usage for recipe imports. `units` is weighted by
+ * cost (one per photo, one per AI-structured link) and capped in ai-quota.server.
+ */
+export const aiUsageDaily = sqliteTable(
+  "ai_usage_daily",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    day: text("day").notNull(),
+    units: integer("units").notNull().default(0),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.day] })],
+);

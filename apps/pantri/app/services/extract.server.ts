@@ -766,6 +766,8 @@ export async function extractRecipeFromUrl(options: {
   url: string;
   ai?: Ai;
   fetch?: RecipePageFetch;
+  /** Called once, just before falling back to AI; throw to refuse (e.g. quota). */
+  beforeAi?: () => Promise<void>;
 }): Promise<{ recipe: ExtractedRecipe; sourceUrl: string }> {
   const { html, url: sourceUrl } = await fetchRecipePageHtml(options.url, options.fetch);
   logExtract("url:fetched", { sourceUrl, htmlChars: html.length });
@@ -788,6 +790,8 @@ export async function extractRecipeFromUrl(options: {
   if (!options.ai) {
     throw new RecipeUrlError("Recipe import is unavailable right now.");
   }
+
+  await options.beforeAi?.();
 
   try {
     const recipe = await structurePageText(options.ai, pageText);

@@ -78,7 +78,51 @@ function isIpLiteral(hostname: string): boolean {
 export type RecipePageFetch = (
   input: string,
   init?: RequestInit,
-) => Promise<Pick<Response, "ok" | "status" | "headers" | "arrayBuffer">>;
+) => Promise<
+  Pick<Response, "ok" | "status" | "headers" | "arrayBuffer"> & {
+    body?: ReadableStream<Uint8Array> | null;
+  }
+>;
+
+/**
+ * Read a response body but stop as soon as it passes `maxBytes`, so a page
+ * without (or lying about) Content-Length can't be buffered whole.
+ */
+export async function readBodyWithLimit(
+  response: Awaited<ReturnType<RecipePageFetch>>,
+  maxBytes: number,
+): Promise<Uint8Array> {
+  if (!response.body) {
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > maxBytes) {
+      throw new RecipeUrlError("That page is too large to import.");
+    }
+    return bytes;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new RecipeUrlError("That page is too large to import.");
+    }
+    chunks.push(value);
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+}
 
 export async function fetchRecipePageHtml(
   rawUrl: string,
@@ -134,9 +178,12 @@ export async function fetchRecipePageHtml(
       throw new RecipeUrlError("That page is too large to import.");
     }
 
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > MAX_RECIPE_HTML_BYTES) {
-      throw new RecipeUrlError("That page is too large to import.");
+    let bytes: Uint8Array;
+    try {
+      bytes = await readBodyWithLimit(response, MAX_RECIPE_HTML_BYTES);
+    } catch (error) {
+      if (error instanceof RecipeUrlError) throw error;
+      throw new RecipeUrlError("Could not load that page.");
     }
 
     return { url: current.href, html: new TextDecoder("utf-8", { fatal: false }).decode(bytes) };
