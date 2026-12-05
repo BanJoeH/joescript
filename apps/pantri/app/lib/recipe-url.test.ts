@@ -7,6 +7,7 @@ import {
   jsonLdRecipeLooksComplete,
   pickBestJsonLdRecipe,
   RecipeUrlError,
+  readBodyWithLimit,
 } from "./recipe-url";
 
 describe("assertSafeHttpUrl", () => {
@@ -179,5 +180,55 @@ describe("fetchRecipePageHtml", () => {
     await expect(fetchRecipePageHtml("https://example.com/r", fetchImpl)).rejects.toBeInstanceOf(
       RecipeUrlError,
     );
+  });
+});
+
+describe("readBodyWithLimit", () => {
+  function streamOf(chunks: number[]) {
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        const size = chunks.shift();
+        if (size === undefined) controller.close();
+        else controller.enqueue(new Uint8Array(size));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    return {
+      response: {
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        body,
+        arrayBuffer: async () => {
+          throw new Error("should stream, not buffer");
+        },
+      },
+      wasCancelled: () => cancelled,
+    };
+  }
+
+  it("joins chunks under the limit", async () => {
+    const { response } = streamOf([4, 4, 2]);
+    const bytes = await readBodyWithLimit(response, 10);
+    expect(bytes.byteLength).toBe(10);
+  });
+
+  it("stops reading and cancels once over the limit", async () => {
+    const { response, wasCancelled } = streamOf([6, 6, 6, 6]);
+    await expect(readBodyWithLimit(response, 10)).rejects.toBeInstanceOf(RecipeUrlError);
+    expect(wasCancelled()).toBe(true);
+  });
+
+  it("falls back to arrayBuffer when there is no stream", async () => {
+    const response = {
+      ok: true,
+      status: 200,
+      headers: new Headers(),
+      arrayBuffer: async () => new Uint8Array(12).buffer,
+    };
+    await expect(readBodyWithLimit(response, 10)).rejects.toBeInstanceOf(RecipeUrlError);
   });
 });

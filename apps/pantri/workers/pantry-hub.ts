@@ -37,21 +37,22 @@ export class PantryHub extends DurableObject<Env> {
     const session: Session = { writer };
     this.sessions.add(session);
 
-    const send = (chunk: string) => {
-      writer.write(encoder.encode(chunk)).catch(() => {
-        this.sessions.delete(session);
-      });
-    };
-
-    send("retry: 2000\n\n");
-
-    const heartbeat = setInterval(() => send(": heartbeat\n\n"), HEARTBEAT_INTERVAL_MS);
+    let heartbeat: ReturnType<typeof setInterval> | undefined;
 
     const cleanup = () => {
       clearInterval(heartbeat);
       this.sessions.delete(session);
       writer.close().catch(() => {});
     };
+
+    const send = (chunk: string) => {
+      // A failed write means the client is gone: stop the heartbeat too, not just the fan-out.
+      writer.write(encoder.encode(chunk)).catch(cleanup);
+    };
+
+    send("retry: 2000\n\n");
+
+    heartbeat = setInterval(() => send(": heartbeat\n\n"), HEARTBEAT_INTERVAL_MS);
 
     request.signal.addEventListener("abort", cleanup);
 

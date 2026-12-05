@@ -18,8 +18,7 @@ Each app README covers screenshot, purpose, architecture, decisions, setup, and 
 
 ```bash
 pnpm install
-pnpm dev:pantri      # or dev:garden / dev:momentum
-pnpm --filter @joescript/website dev
+pnpm dev:pantri      # or dev:garden / dev:momentum / dev:website
 pnpm check && pnpm typecheck
 ```
 
@@ -44,7 +43,8 @@ Workspace packages are `apps/*` only (`pnpm-workspace.yaml`). Run app scripts wi
 
 ## CI and deploy
 
-- **CI** (`.github/workflows/ci.yml` on `dev` / `main` and PRs): Biome, typecheck, vitest for garden / momentum / website, website Playwright, full build. Pantri unit tests are not in the CI matrix yet.
-- **Deploy** (`deploy-<app>.yml`): pushes to `dev` deploy the `*-dev` Worker; pushes to `main` deploy production.
+- **CI** (`.github/workflows/ci.yml` on `dev` / `main` and PRs): Biome, typecheck (which runs each app's codegen), vitest for every app, website and Pantri offline-shell Playwright smoke tests, full build.
+- **Deploy** (`deploy-<app>.yml`): pushes to `dev` deploy the `*-dev` Worker; pushes to `main` deploy production. Each deploy calls CI as a reusable workflow first and only migrates and deploys if it passes.
+- **Migrations run before the new Worker is deployed**, so the old Worker briefly serves against the new schema (and keeps doing so if the deploy step fails). Keep migrations backward-compatible: add columns/tables first, drop them in a later release.
 
 Dev hostnames use one subdomain level (`pantri-dev.joescript.io`, not `dev.pantri.*`) so Cloudflare free-plan SSL covers them.

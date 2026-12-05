@@ -7,11 +7,12 @@
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "dev:garden": "pnpm --filter @joescript/garden dev",
+    "dev:momentum": "pnpm --filter @joescript/momentum dev",
+    "dev:pantri": "pnpm --filter @joescript/pantri dev",
+    "dev:website": "pnpm --filter @joescript/website dev",
     "format": "biome format --write .",
     "lint": "biome lint .",
-    "typecheck": "pnpm -r typecheck",
-    "dev:momentum": "pnpm --filter @joescript/momentum dev",
-    "dev:pantri": "pnpm --filter @joescript/pantri dev"
+    "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.0.0",

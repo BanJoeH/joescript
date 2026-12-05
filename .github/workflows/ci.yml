@@ -5,6 +5,8 @@ on:
     branches: [dev, main]
   pull_request:
     branches: [dev, main]
+  # Deploy workflows call this and only deploy when it passes.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -27,12 +29,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Generate types
-        run: |
-          pnpm --filter @joescript/garden codegen
-          pnpm --filter @joescript/momentum codegen
-          pnpm --filter @joescript/website codegen
-
+      # `pnpm typecheck` runs each app's codegen (wrangler types + react-router typegen)
+      # before tsc, so no separate type-generation step is needed.
       - name: Lint and format
         run: pnpm check
 
