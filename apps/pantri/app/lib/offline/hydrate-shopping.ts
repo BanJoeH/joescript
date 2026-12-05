@@ -14,8 +14,9 @@ import {
   serializeShoppingRecipes,
 } from "~/lib/offline/types";
 import type { OddBit } from "~/lib/recipe-schema";
-import { aggregateIngredients, type ShoppingLine } from "~/lib/shopping-aggregation";
+import { aggregateIngredients } from "~/lib/shopping-aggregation";
 import type { SortedSectionState } from "~/lib/shopping-local-merge";
+import { shoppingLines } from "~/lib/shopping-week";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
 export async function loadOfflineShoppingSnapshot(pantryId: string): Promise<{
@@ -73,26 +74,7 @@ export async function writeSnapshotBaseAndApply(
 
 export function sectionsFromSnapshot(snapshot: ShoppingSnapshot): SortedSectionState[] {
   const shoppingRecipes = deserializeShoppingRecipes(snapshot.shoppingRecipes);
-  const lines: ShoppingLine[] = [
-    ...shoppingRecipes.flatMap((recipe) =>
-      recipe.ingredients.map((ingredient) => ({
-        name: ingredient.name,
-        amount: ingredient.amount,
-        unit: ingredient.unit,
-        purchased: ingredient.purchased,
-        source: recipe.name,
-      })),
-    ),
-    ...snapshot.oddBits
-      .filter((bit) => bit.name)
-      .map((bit) => ({
-        name: bit.name,
-        amount: bit.amount,
-        unit: bit.unit,
-        purchased: bit.purchased,
-        source: "Odd Bits",
-      })),
-  ];
+  const lines = shoppingLines(shoppingRecipes, snapshot.oddBits);
   const aggregated = aggregateIngredients(lines);
   return groupBySection(aggregated, (item) => item.name, snapshot.categoryOverrides);
 }

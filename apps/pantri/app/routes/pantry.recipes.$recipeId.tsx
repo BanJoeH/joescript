@@ -1,6 +1,6 @@
 import { ChevronLeft, ExternalLink, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useFetcher, useNavigate } from "react-router";
+import { useFetcher, useLocation, useNavigate } from "react-router";
 
 import { ConfirmSheet } from "~/components/confirm-sheet";
 import { Link } from "~/components/link";
@@ -23,6 +23,7 @@ import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
 import { deserializeShoppingRecipes } from "~/lib/offline/types";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
+import { recipeBackLink } from "~/lib/recipe-back-link";
 import { countShoppingCopiesByRecipe, shoppingCopiesLabel } from "~/lib/shopping-copies";
 import { cn } from "~/lib/utils";
 
@@ -79,6 +80,8 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   const { recipe, pantryId, photos, shoppingRecipes, oddBits } = loaderData;
   const { toast } = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
+  const back = recipeBackLink(location.state, pantryId);
   const cookFocus = useCookFocus();
   const focused = cookFocus?.focused ?? false;
   const [adding, setAdding] = useState(false);
@@ -158,10 +161,10 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
         <header className="flex flex-col gap-3 pt-1">
           <Link
             className="-ml-1 inline-flex w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            to={pantryPath(pantryId, "recipes")}
+            to={back.to}
           >
             <ChevronLeft aria-hidden className="size-4" />
-            Recipes
+            {back.label}
           </Link>
           <h1 className="flex items-start gap-2 text-2xl font-extrabold leading-tight tracking-tight">
             {pinned ? (
