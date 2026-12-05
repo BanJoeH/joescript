@@ -16,6 +16,9 @@ import {
 import type { PantriContext } from "~/services/types";
 import { newId } from "~/services/types";
 
+/** Offline outbox ids come from `crypto.randomUUID()`; reject anything else as a primary key. */
+const CLIENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export type ShoppingRecipeRecord = {
   id: string;
   pantryId: string;
@@ -94,6 +97,10 @@ export function createShoppingService({ db, userId, pantryId }: PantriContext) {
       recipeId: string,
       options?: { id?: string; ingredients?: ShoppingIngredient[] },
     ): Promise<ShoppingRecipeRecord> {
+      if (options?.id !== undefined && !CLIENT_ID_PATTERN.test(options.id)) {
+        throw new Error("Invalid shopping list id.");
+      }
+
       if (options?.id) {
         const existing = await this.get(options.id);
         if (existing) return existing;
@@ -139,6 +146,15 @@ export function createShoppingService({ db, userId, pantryId }: PantriContext) {
       if (inserted.length === 0 && options?.id) {
         const existing = await this.get(options.id);
         if (existing) return existing;
+
+        // A replayed offline add whose row was since removed in this pantry: the add
+        // already happened, so report it as done instead of failing the outbox entry.
+        const [removed] = await db
+          .select()
+          .from(shoppingRecipes)
+          .where(and(eq(shoppingRecipes.id, options.id), eq(shoppingRecipes.pantryId, pantryId)))
+          .limit(1);
+        if (removed) return hydrate(removed);
       }
 
       const record = await this.get(id);

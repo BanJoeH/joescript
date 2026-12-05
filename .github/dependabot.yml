@@ -2,6 +2,8 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # Updates go through dev (and its deploy) before reaching main.
+    target-branch: dev
     schedule:
       interval: weekly
     groups:
@@ -17,6 +19,8 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    # Updates go through dev (and its deploy) before reaching main.
+    target-branch: dev
     schedule:
       interval: weekly
     groups:
