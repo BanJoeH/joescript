@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 
 import { recipePhotos, recipes } from "~/db/schema";
 import type { Database } from "~/lib/db.server";
@@ -172,6 +172,17 @@ export function createPhotosService({ db, userId, pantryId, photosBucket }: Pant
         .from(recipePhotos)
         .where(and(eq(recipePhotos.pantryId, pantryId), isNull(recipePhotos.recipeId)))
         .orderBy(desc(recipePhotos.createdAt));
+
+      return rows.map(toRecord);
+    },
+
+    /** A recipe's page photos, in the order they were uploaded. */
+    async listForRecipe(recipeId: string): Promise<RecipePhotoRecord[]> {
+      const rows = await db
+        .select()
+        .from(recipePhotos)
+        .where(and(eq(recipePhotos.pantryId, pantryId), eq(recipePhotos.recipeId, recipeId)))
+        .orderBy(asc(recipePhotos.createdAt), sql`rowid`);
 
       return rows.map(toRecord);
     },

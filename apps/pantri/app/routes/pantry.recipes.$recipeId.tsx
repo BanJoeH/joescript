@@ -1,19 +1,29 @@
-import { Pin, ShoppingCart } from "lucide-react";
-import { useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { ChevronLeft, ExternalLink, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useFetcher, useNavigate } from "react-router";
 
-import { DeleteForm } from "~/components/delete-form";
+import { ConfirmSheet } from "~/components/confirm-sheet";
 import { Link } from "~/components/link";
-import { PageHeader } from "~/components/page-header";
 import { RecipeCookView } from "~/components/recipes/recipe-cook-view";
+import { RecipeOriginalPhotos } from "~/components/recipes/recipe-original-photos";
 import { ShareRecipeButton } from "~/components/recipes/share-recipe-button";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
 import { useToast } from "~/components/toast";
 import { Button } from "~/components/ui/button";
+import { Menu, type MenuItem } from "~/components/ui/menu";
 import { useCookFocus } from "~/lib/cook-focus";
+import { capitalizeFirst } from "~/lib/display-case";
 import { enqueueAddRecipeToShopping } from "~/lib/offline/add-recipe-to-shopping";
+import {
+  loadOfflineShoppingSnapshot,
+  writeSnapshotBaseAndApply,
+} from "~/lib/offline/hydrate-shopping";
 import { readRecipeFromSnapshot, upsertRecipeInSnapshot } from "~/lib/offline/recipes-snapshot";
+import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
+import { deserializeShoppingRecipes } from "~/lib/offline/types";
+import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
+import { countShoppingCopiesByRecipe, shoppingCopiesLabel } from "~/lib/shopping-copies";
 import { cn } from "~/lib/utils";
 
 import type { Route } from "./+types/pantry.recipes.$recipeId";
@@ -30,11 +40,31 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
     } catch {
       // Keep serving loader data even if IDB write fails.
     }
-    return data;
+    try {
+      const applied = await writeSnapshotBaseAndApply(pantryId, {
+        shoppingRecipes: data.shoppingRecipes,
+        oddBits: data.oddBits,
+      });
+      return {
+        ...data,
+        shoppingRecipes: deserializeShoppingRecipes(applied.shoppingRecipes),
+        oddBits: applied.oddBits,
+      };
+    } catch {
+      return data;
+    }
   } catch (error) {
     const recipe = await readRecipeFromSnapshot(pantryId, recipeId);
     if (!recipe) throw error;
-    return { recipe, pantryId };
+    const offline = await loadOfflineShoppingSnapshot(pantryId).catch(() => null);
+    return {
+      recipe,
+      pantryId,
+      // Page photos are only served online.
+      photos: [],
+      shoppingRecipes: offline ? deserializeShoppingRecipes(offline.applied.shoppingRecipes) : [],
+      oddBits: offline?.applied.oddBits ?? [],
+    };
   }
 }
 clientLoader.hydrate = true;
@@ -46,114 +76,158 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
-  const { recipe, pantryId } = loaderData;
+  const { recipe, pantryId, photos, shoppingRecipes, oddBits } = loaderData;
   const { toast } = useToast();
+  const navigate = useNavigate();
   const cookFocus = useCookFocus();
   const focused = cookFocus?.focused ?? false;
-  const [shopping, setShopping] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const pinFetcher = useFetcher<{ pinned?: boolean; error?: string }>();
   const pendingPinned = pinFetcher.formData?.get("pinned");
   // Optimistic while saving; falls back to the loader value if the request fails.
   const pinned = pendingPinned != null ? pendingPinned === "true" : recipe.pinned === true;
   const pinError = pinFetcher.state === "idle" ? pinFetcher.data?.error : undefined;
+  const displayName = capitalizeFirst(recipe.name);
+
+  // Local-first view of the list, so the count includes adds still queued offline.
+  const shopping = useShoppingLocalState(pantryId, { recipes: shoppingRecipes, oddBits });
+  const copyCount = useMemo(
+    () => countShoppingCopiesByRecipe(shopping.recipes).get(recipe.id) ?? 0,
+    [shopping.recipes, recipe.id],
+  );
 
   useEffect(() => {
-    if (pinError) toast({ title: recipe.name, message: pinError });
-  }, [pinError, recipe.name, toast]);
+    if (pinError) toast({ title: displayName, message: pinError });
+  }, [pinError, displayName, toast]);
 
   function addToShopping() {
-    if (shopping) return;
-    setShopping(true);
+    if (adding) return;
+    const nextCount = copyCount + 1;
+    setAdding(true);
     void enqueueAddRecipeToShopping({ pantryId, recipe })
-      .then(({ name }) => {
-        toast({ title: name, message: "Added to shopping" });
+      .then(({ name, shoppingRecipeId }) => {
+        toast({
+          title: `Added ${capitalizeFirst(name)}`,
+          message: shoppingCopiesLabel(nextCount),
+          action: {
+            label: "Undo",
+            onClick: () => {
+              void submitShoppingMutation({
+                pantryId,
+                action: pantryPath(pantryId, "shopping"),
+                fields: { intent: "remove-recipe", shoppingRecipeId },
+              });
+            },
+          },
+        });
       })
       .catch(() => {
-        toast({ title: recipe.name, message: "Could not queue add to shopping." });
+        toast({ title: displayName, message: "Could not queue add to shopping." });
       })
       .finally(() => {
-        setShopping(false);
+        setAdding(false);
       });
   }
 
+  function togglePinned() {
+    pinFetcher.submit({ intent: "set-pinned", pinned: String(!pinned) }, { method: "post" });
+  }
+
+  const menuItems: MenuItem[] = [
+    {
+      label: pinned ? "Unpin from top" : "Pin to top",
+      icon: <Pin className={cn(pinned && "fill-current")} />,
+      onSelect: togglePinned,
+    },
+    {
+      label: "Edit recipe",
+      icon: <Pencil />,
+      onSelect: () => navigate(pantryPath(pantryId, `recipes/${recipe.id}/edit`)),
+    },
+    ...(recipe.link
+      ? [{ label: "Open source", icon: <ExternalLink />, href: recipe.link, external: true }]
+      : []),
+    { label: "Delete…", icon: <Trash2 />, destructive: true, onSelect: () => setDeleteOpen(true) },
+  ];
+
   return (
-    <div className={cn("flex flex-col", focused ? "h-full min-h-0 gap-0" : "gap-6")}>
+    <div className={cn("flex flex-col", focused ? "h-full min-h-0 gap-0" : "gap-4")}>
       {!focused ? <ShoppingOfflineBanner pantryId={pantryId} /> : null}
       {!focused ? (
-        <PageHeader
-          actions={
-            <>
-              <Button
-                disabled={shopping}
-                onClick={addToShopping}
-                size="sm"
-                type="button"
-                variant="outline"
-              >
-                <ShoppingCart className="size-4" />
-                {shopping ? "Adding…" : "Shop"}
-              </Button>
-              <pinFetcher.Form method="post">
-                <input name="intent" type="hidden" value="set-pinned" />
-                <input name="pinned" type="hidden" value={String(!pinned)} />
-                <Button
-                  aria-label={
-                    pinned ? "Unpin from the top of Recipes" : "Pin to the top of Recipes"
-                  }
-                  aria-pressed={pinned}
-                  className={cn(pinned && "border-primary text-primary")}
-                  size="sm"
-                  title={pinned ? "Pinned to the top of Recipes" : "Pin to the top of Recipes"}
-                  type="submit"
-                  variant="outline"
-                >
-                  <Pin className={cn("size-4", pinned && "fill-current")} />
-                  {pinned ? "Pinned" : "Pin"}
-                </Button>
-              </pinFetcher.Form>
-              <ShareRecipeButton
-                isShared={Boolean(recipe.shareToken)}
-                recipeId={recipe.id}
-                recipeName={recipe.name}
-                shareToken={recipe.shareToken}
-                shareUpdatedAt={recipe.updatedAt}
+        <header className="flex flex-col gap-3 pt-1">
+          <Link
+            className="-ml-1 inline-flex w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            to={pantryPath(pantryId, "recipes")}
+          >
+            <ChevronLeft aria-hidden className="size-4" />
+            Recipes
+          </Link>
+          <h1 className="flex items-start gap-2 text-2xl font-extrabold leading-tight tracking-tight">
+            {pinned ? (
+              <Pin
+                aria-label="Pinned"
+                className="mt-1.5 size-5 shrink-0 fill-current text-primary"
+                role="img"
               />
-              <Button asChild size="sm" variant="outline">
-                <Link to={pantryPath(pantryId, `recipes/${recipe.id}/edit`)}>Edit</Link>
-              </Button>
-              <DeleteForm
-                confirmMessage={`Delete "${recipe.name}"?`}
-                confirmLabel="Delete recipe"
-                title="Delete recipe"
-              />
-            </>
-          }
-          description={
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span>
-                <Link className="hover:underline" to={pantryPath(pantryId, "recipes")}>
-                  Recipes
-                </Link>{" "}
-                / Cook
-              </span>
-              {recipe.servings ? <span>Serves {recipe.servings}</span> : null}
-              {recipe.link ? (
-                <a
-                  className="inline-flex items-center gap-1 hover:underline"
-                  href={recipe.link}
-                  rel="noreferrer"
-                  target="_blank"
+            ) : null}
+            <span className="min-w-0 break-words">{displayName}</span>
+          </h1>
+          <div className="flex items-center gap-2">
+            <Button
+              aria-busy={adding || undefined}
+              aria-label={
+                copyCount > 0
+                  ? `Add to shopping list again, ${copyCount} already on the list`
+                  : "Add to shopping list"
+              }
+              className="relative h-11 min-w-0 flex-1 rounded-xl"
+              disabled={adding}
+              onClick={addToShopping}
+              type="button"
+            >
+              Add to list
+              {copyCount > 0 ? (
+                <span
+                  aria-hidden
+                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary"
                 >
-                  Source
-                </a>
+                  {copyCount}
+                </span>
               ) : null}
-            </span>
-          }
-          title={recipe.name}
-        />
+            </Button>
+            <ShareRecipeButton
+              className="h-11 rounded-xl px-4"
+              isShared={Boolean(recipe.shareToken)}
+              recipeId={recipe.id}
+              recipeName={recipe.name}
+              shareToken={recipe.shareToken}
+              shareUpdatedAt={recipe.updatedAt}
+            />
+            <Menu
+              items={menuItems}
+              label="More recipe actions"
+              trigger={<MoreHorizontal aria-hidden className="size-5" />}
+              triggerClassName="flex size-11 shrink-0 items-center justify-center rounded-xl border border-input bg-background hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+        </header>
       ) : null}
 
-      <RecipeCookView className={focused ? "min-h-0 flex-1" : undefined} recipe={recipe} />
+      <ConfirmSheet
+        confirmLabel="Delete recipe"
+        description={`Delete "${displayName}"?`}
+        destructive
+        onOpenChange={setDeleteOpen}
+        open={deleteOpen}
+        title="Delete recipe"
+      />
+
+      <RecipeCookView
+        className={focused ? "min-h-0 flex-1" : undefined}
+        original={<RecipeOriginalPhotos pantryId={pantryId} photos={photos} />}
+        recipe={recipe}
+      />
     </div>
   );
 }
