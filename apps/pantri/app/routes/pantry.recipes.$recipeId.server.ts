@@ -61,6 +61,18 @@ export async function action({ request, params }: Route.ActionArgs) {
     }
   }
 
+  if (intent === "set-pinned") {
+    try {
+      const pinned = getString(formData, "pinned") === "true";
+      const found = await pantri.recipes.setPinned(params.recipeId, pinned);
+      if (!found) return { error: "Recipe not found." };
+      await notifyPantryMutation(context, getWorkerEnv());
+      return { pinned };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "Could not update pin." };
+    }
+  }
+
   if (intent === "delete") {
     try {
       await pantri.recipes.remove(params.recipeId);

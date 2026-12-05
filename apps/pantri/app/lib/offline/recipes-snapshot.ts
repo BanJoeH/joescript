@@ -13,6 +13,8 @@ export type SerializedRecipe = {
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
   shareToken: string | null;
+  /** Missing in snapshots saved before pinning existed. */
+  pinned?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -35,6 +37,7 @@ function serializeRecipe(recipe: RecipeRecord): SerializedRecipe {
     ingredients: recipe.ingredients,
     steps: recipe.steps,
     shareToken: recipe.shareToken,
+    pinned: recipe.pinned,
     createdAt: recipe.createdAt.toISOString(),
     updatedAt: recipe.updatedAt.toISOString(),
   };
@@ -43,6 +46,7 @@ function serializeRecipe(recipe: RecipeRecord): SerializedRecipe {
 export function deserializeRecipe(recipe: SerializedRecipe): RecipeRecord {
   return {
     ...recipe,
+    pinned: recipe.pinned === true,
     createdAt: new Date(recipe.createdAt),
     updatedAt: new Date(recipe.updatedAt),
   };

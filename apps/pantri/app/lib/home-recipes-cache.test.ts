@@ -17,6 +17,7 @@ function recipe(id: string): RecipeRecord {
     ingredients: [],
     steps: [],
     shareToken: null,
+    pinned: false,
   };
 }
 
