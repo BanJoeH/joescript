@@ -286,6 +286,7 @@ export const projects: Project[] = [
     result:
       "We use it together. The home page lists the jobs for this month, so we know what needs doing without digging through notes.",
     technologies: ["TypeScript", "React", "Cloudflare Workers", "Turso"],
+    liveUrlLabel: "Open Garden",
   },
   {
     slug: "momentum",
@@ -333,6 +334,7 @@ export const projects: Project[] = [
     result:
       "Before the next session, the last worth-it score is there. The workout almost always feels worth it once it is done, and that is the reason to start again.",
     technologies: ["TypeScript", "React", "Cloudflare Workers", "Turso"],
+    liveUrlLabel: "Open Momentum",
   },
 ];
 
@@ -494,4 +496,36 @@ export function getPublishedCaseStudy(slug: string) {
 
 export function featuredCaseStudy() {
   return getPublishedCaseStudy("reporting");
+}
+
+export type NextPage = {
+  href: string;
+  kicker: string;
+  title: string;
+};
+
+/** Published pages in the order a reader should move through them: commercial work first, then projects. */
+export function readingOrder(): NextPage[] {
+  return [
+    ...publishedCaseStudies().map((study) => ({
+      href: `/case-studies/${study.slug}`,
+      kicker: "Case study",
+      title: study.title,
+    })),
+    ...publishedProjects().map((project) => ({
+      href: `/work/${project.slug}`,
+      kicker: `Project ${project.number}`,
+      title: project.name,
+    })),
+  ];
+}
+
+/** The page after `href` in the reading order, wrapping to the start; null if there is nowhere else to go. */
+export function nextPage(href: string): NextPage | null {
+  const order = readingOrder();
+  const index = order.findIndex((entry) => entry.href === href);
+  if (index === -1 || order.length < 2) {
+    return null;
+  }
+  return order[(index + 1) % order.length];
 }

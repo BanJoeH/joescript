@@ -150,8 +150,69 @@ p {
   text-decoration: none;
 }
 
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+
+/* Phones keep the name and CV; every section is a short scroll away. */
+.site-nav-sections {
+  display: none;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--text);
+  font-size: 1rem;
+  text-decoration: none;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+}
+
+.nav-link:hover {
+  color: var(--accent);
+  text-decoration-line: underline;
+}
+
+.hero {
+  display: grid;
+  gap: 3rem;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 28px;
+  margin-top: 2rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding-inline: 24px;
+  border-radius: 2px;
+  background: var(--accent);
+  color: var(--background);
+  font-size: 1rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.button:hover {
+  background: color-mix(in srgb, var(--accent) 85%, var(--text));
+}
+
 .proof-list {
-  margin: 3rem 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   border-top: 1px solid var(--accent);
@@ -171,6 +232,7 @@ p {
 }
 
 .project-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -185,6 +247,63 @@ p {
   flex-direction: column;
   gap: 0.75rem;
   padding: 1.25rem;
+}
+
+/* The project link covers the whole card; the GitHub link stays clickable above it. */
+.card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.card-secondary-link {
+  position: relative;
+  z-index: 1;
+}
+
+.project-card:has(.card-link:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.card-link:focus-visible {
+  outline: none;
+}
+
+.project-card:hover {
+  border-color: var(--muted-text);
+  border-top-color: var(--accent);
+}
+
+.project-card:hover .card-link {
+  text-decoration-thickness: 2px;
+}
+
+.next-page {
+  margin-top: 4.5rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--line);
+}
+
+.next-page-link {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.next-page-title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.75rem, 4vw, 2.6rem);
+  line-height: 1.15;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+}
+
+.next-page-link:hover .next-page-title {
+  color: var(--accent);
+  text-decoration-line: underline;
 }
 
 .outcome-grid {
@@ -346,6 +465,10 @@ p {
     padding-inline: 24px;
   }
 
+  .site-nav-sections {
+    display: flex;
+  }
+
   .project-grid {
     grid-template-columns: 1fr 1fr;
   }
@@ -364,6 +487,12 @@ p {
     grid-template-columns: 1fr 1fr 1fr;
   }
 
+  .hero {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 4rem;
+    align-items: end;
+  }
+
   .featured-study {
     grid-template-columns: 1.15fr 0.85fr;
     gap: 4rem;
@@ -372,8 +501,17 @@ p {
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .text-link {
+  .text-link,
+  .nav-link,
+  .next-page-title {
     transition: color 150ms ease;
+  }
+
+  .button,
+  .project-card {
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease;
   }
 
   .media-frame img {

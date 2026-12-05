@@ -3,7 +3,7 @@ import { Link } from "react-router";
 
 import { MediaFrame } from "~/components/media-frame";
 import { OutcomeGrid } from "~/components/outcome-grid";
-import type { MediaAsset, Outcome } from "~/content/work.server";
+import type { MediaAsset, NextPage, Outcome } from "~/content/work.server";
 
 type Section = {
   heading: string;
@@ -23,6 +23,7 @@ export function CaseStudyLayout({
   technologies,
   links,
   breadcrumb,
+  next,
 }: {
   kicker: string;
   title: string;
@@ -33,6 +34,7 @@ export function CaseStudyLayout({
   technologies?: string[];
   links?: { href: string; label: string }[];
   breadcrumb?: { href: string; label: string };
+  next?: NextPage | null;
 }) {
   return (
     <main id="main" className="site-section" tabIndex={-1}>
@@ -116,6 +118,16 @@ export function CaseStudyLayout({
             </section>
           ) : null}
         </div>
+        {next ? (
+          <nav aria-label="Next page" className="next-page">
+            <Link className="next-page-link" to={next.href}>
+              <span className="label">Next · {next.kicker}</span>
+              <span className="next-page-title">
+                {next.title} <span aria-hidden="true">→</span>
+              </span>
+            </Link>
+          </nav>
+        ) : null}
       </article>
     </main>
   );

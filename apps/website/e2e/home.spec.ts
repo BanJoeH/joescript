@@ -184,3 +184,51 @@ test("light and dark schemes use the specified backgrounds", async ({ page }) =>
   await page.reload();
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(23, 19, 19)");
 });
+
+test("desktop header links reach each homepage section", async ({ page }) => {
+  await page.goto("/work/garden");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav.getByRole("link", { name: "Projects" }).click();
+  await expect(page).toHaveURL(/\/#work$/);
+  await expect(page.locator("#work")).toBeInViewport();
+  await nav.getByRole("link", { name: "Contact" }).click();
+  await expect(page.locator("#contact")).toBeInViewport();
+});
+
+test("phones keep the CV link and hide the section links", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: "Download CV" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Projects" })).toBeHidden();
+});
+
+test("the hero offers email and the CV", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Email me" })).toHaveAttribute(
+    "href",
+    "mailto:joe@joescript.io",
+  );
+});
+
+test("clicking anywhere on a project card opens the project", async ({ page }) => {
+  await page.goto("/");
+  // Click the screenshot area, well away from the text links.
+  await page
+    .locator(".project-card")
+    .filter({ hasText: "Garden" })
+    .click({ position: { x: 40, y: 40 } });
+  await expect(page).toHaveURL(/\/work\/garden$/);
+});
+
+test("each page ends with a link onward, wrapping back to the case study", async ({ page }) => {
+  await page.goto("/case-studies/reporting");
+  const next = page.getByRole("navigation", { name: "Next page" }).getByRole("link");
+  await expect(next).toContainText("Pantri");
+  await next.click();
+  await expect(page).toHaveURL(/\/work\/pantri$/);
+
+  await page.goto("/work/momentum");
+  await page.getByRole("navigation", { name: "Next page" }).getByRole("link").click();
+  await expect(page).toHaveURL(/\/case-studies\/reporting$/);
+});

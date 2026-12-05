@@ -1,4 +1,4 @@
-import { getPublishedCaseStudy } from "~/content/work.server";
+import { getPublishedCaseStudy, nextPage } from "~/content/work.server";
 
 export function loader({ params }: { params: { slug?: string } }) {
   const study = params.slug ? getPublishedCaseStudy(params.slug) : null;
@@ -7,5 +7,5 @@ export function loader({ params }: { params: { slug?: string } }) {
     throw new Response("Not found", { status: 404 });
   }
 
-  return { study };
+  return { study, next: nextPage(`/case-studies/${study.slug}`) };
 }

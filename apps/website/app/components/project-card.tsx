@@ -21,11 +21,12 @@ export function ProjectCard({ project }: { project: PublishedProject }) {
         <p>{project.problem}</p>
         <p className="text-muted">{project.decision}</p>
         <p className="mt-auto flex flex-wrap gap-x-4 gap-y-2 pt-4">
-          <Link className="text-link" to={`/work/${project.slug}`}>
+          {/* Stretched link: the whole card opens the project; the GitHub link sits above it. */}
+          <Link className="text-link card-link" to={`/work/${project.slug}`}>
             View {project.name}
           </Link>
           {project.githubUrl ? (
-            <a className="text-link" href={project.githubUrl}>
+            <a className="text-link card-secondary-link" href={project.githubUrl}>
               {project.name} on GitHub
             </a>
           ) : null}

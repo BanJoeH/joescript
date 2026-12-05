@@ -44,6 +44,7 @@ export default function CaseStudyPage({ loaderData }: Route.ComponentProps) {
       sections={sections}
       technologies={study.technologies}
       breadcrumb={{ href: "/", label: "Home" }}
+      next={loaderData.next}
     />
   );
 }
