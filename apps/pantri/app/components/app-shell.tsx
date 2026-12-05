@@ -180,7 +180,9 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   return (
     <div
       className={cn(
-        "mx-auto flex h-dvh w-full max-w-180 flex-col overflow-hidden px-[2.5%] pt-0",
+        // Pinned to the visible viewport, the same box the fixed dock uses. A full-height
+        // (dvh) shell can extend under the system bars on some phones, hiding the last row.
+        "fixed inset-0 mx-auto flex w-full max-w-180 flex-col overflow-hidden px-[2.5%] pt-0",
         focused ? "gap-0 pb-[env(safe-area-inset-bottom)]" : "gap-4 md:gap-6",
         !focused &&
           (navItems ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6" : "pb-4 md:pb-6"),
