@@ -1,4 +1,4 @@
-import { Camera, ChevronDown, Plus, Search, ShoppingCart } from "lucide-react";
+import { Camera, ChevronDown, Pin, Plus, Search, ShoppingCart } from "lucide-react";
 import { matchSorter } from "match-sorter";
 import { useDeferredValue, useMemo, useState } from "react";
 
@@ -62,6 +62,9 @@ export function RecipesListView({
     () => filterRecipes(recipes, deferredQuery),
     [recipes, deferredQuery],
   );
+  // Offline snapshots saved before pinning existed have no `pinned` field.
+  const pinnedRecipes = filteredRecipes.filter((recipe) => recipe.pinned === true);
+  const otherRecipes = filteredRecipes.filter((recipe) => recipe.pinned !== true);
   // Local-first view of the list, so counts include adds that are still queued offline.
   const shopping = useShoppingLocalState(pantryId, { recipes: shoppingRecipes, oddBits });
   const copies = useMemo(() => countShoppingCopiesByRecipe(shopping.recipes), [shopping.recipes]);
@@ -106,6 +109,96 @@ export function RecipesListView({
           return next;
         });
       });
+  }
+
+  function renderRow(recipe: RecipeRecord, pinned: boolean) {
+    const count = copies.get(recipe.id) ?? 0;
+    const adding = addingIds.has(recipe.id);
+    const expanded = expandedIds.has(recipe.id);
+    const panelId = `recipe-ingredients-${recipe.id}`;
+
+    return (
+      <CardListItem key={recipe.id}>
+        <div className="flex items-center gap-1 py-2 pr-2.5 pl-1.5">
+          <button
+            aria-controls={panelId}
+            aria-expanded={expanded}
+            aria-label={`${expanded ? "Hide" : "Show"} ingredients for ${recipe.name}`}
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => toggleExpanded(recipe.id)}
+            type="button"
+          >
+            <ChevronDown
+              aria-hidden
+              className={cn("size-4 transition-transform", !expanded && "-rotate-90")}
+            />
+          </button>
+          <Link
+            className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm text-base font-medium leading-snug hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            prefetch="intent"
+            to={pantryPath(pantryId, `recipes/${recipe.id}`)}
+          >
+            {pinned ? (
+              <Pin
+                aria-label="Pinned"
+                className="mr-2 size-4 shrink-0 fill-current text-primary"
+                role="img"
+              />
+            ) : null}
+            {capitalizeFirst(recipe.name)}
+          </Link>
+          <Button
+            aria-busy={adding || undefined}
+            aria-label={
+              count > 0
+                ? `Add ${recipe.name} to shopping again, ${count} already on the list`
+                : `Add ${recipe.name} to shopping`
+            }
+            className="relative size-11 shrink-0 rounded-xl [&_svg]:size-5"
+            disabled={adding}
+            onClick={() => addToShopping(recipe)}
+            size="icon"
+            type="button"
+            variant="outline"
+          >
+            <ShoppingCart className="size-5" />
+            {count > 0 ? (
+              <span
+                aria-hidden
+                className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground"
+              >
+                {count}
+              </span>
+            ) : null}
+          </Button>
+        </div>
+        {expanded ? (
+          <div className="pr-4 pb-3 pl-11" id={panelId}>
+            {recipe.ingredients.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No ingredients</p>
+            ) : (
+              <ul className="space-y-1">
+                {[...recipe.ingredients]
+                  .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
+                  .map((ingredient) => (
+                    <li
+                      className="text-sm text-muted-foreground"
+                      key={[
+                        ingredient.name,
+                        ingredient.amount ?? "",
+                        ingredient.unit ?? "",
+                        ingredient.notes ?? "",
+                      ].join("|")}
+                    >
+                      {capitalizeFirst(formatIngredientLabel(ingredient))}
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </div>
+        ) : null}
+      </CardListItem>
+    );
   }
 
   return (
@@ -162,92 +255,18 @@ export function RecipesListView({
           </CardListItem>
         </CardList>
       ) : (
-        <CardList className="rounded-xl">
-          {filteredRecipes.map((recipe) => {
-            const count = copies.get(recipe.id) ?? 0;
-            const adding = addingIds.has(recipe.id);
-            const expanded = expandedIds.has(recipe.id);
-            const panelId = `recipe-ingredients-${recipe.id}`;
-
-            return (
-              <CardListItem key={recipe.id}>
-                <div className="flex items-center gap-1 py-2 pr-2.5 pl-1.5">
-                  <button
-                    aria-controls={panelId}
-                    aria-expanded={expanded}
-                    aria-label={`${expanded ? "Hide" : "Show"} ingredients for ${recipe.name}`}
-                    className="flex size-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => toggleExpanded(recipe.id)}
-                    type="button"
-                  >
-                    <ChevronDown
-                      aria-hidden
-                      className={cn("size-4 transition-transform", !expanded && "-rotate-90")}
-                    />
-                  </button>
-                  <Link
-                    className="flex min-h-11 min-w-0 flex-1 items-center rounded-sm text-base font-medium leading-snug hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    prefetch="intent"
-                    to={pantryPath(pantryId, `recipes/${recipe.id}`)}
-                  >
-                    {capitalizeFirst(recipe.name)}
-                  </Link>
-                  <Button
-                    aria-busy={adding || undefined}
-                    aria-label={
-                      count > 0
-                        ? `Add ${recipe.name} to shopping again, ${count} already on the list`
-                        : `Add ${recipe.name} to shopping`
-                    }
-                    className="relative size-11 shrink-0 rounded-xl [&_svg]:size-5"
-                    disabled={adding}
-                    onClick={() => addToShopping(recipe)}
-                    size="icon"
-                    type="button"
-                    variant="outline"
-                  >
-                    <ShoppingCart className="size-5" />
-                    {count > 0 ? (
-                      <span
-                        aria-hidden
-                        className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground"
-                      >
-                        {count}
-                      </span>
-                    ) : null}
-                  </Button>
-                </div>
-                {expanded ? (
-                  <div className="pr-4 pb-3 pl-11" id={panelId}>
-                    {recipe.ingredients.length === 0 ? (
-                      <p className="text-sm text-muted-foreground">No ingredients</p>
-                    ) : (
-                      <ul className="space-y-1">
-                        {[...recipe.ingredients]
-                          .sort((a, b) =>
-                            a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
-                          )
-                          .map((ingredient) => (
-                            <li
-                              className="text-sm text-muted-foreground"
-                              key={[
-                                ingredient.name,
-                                ingredient.amount ?? "",
-                                ingredient.unit ?? "",
-                                ingredient.notes ?? "",
-                              ].join("|")}
-                            >
-                              {capitalizeFirst(formatIngredientLabel(ingredient))}
-                            </li>
-                          ))}
-                      </ul>
-                    )}
-                  </div>
-                ) : null}
-              </CardListItem>
-            );
-          })}
-        </CardList>
+        <div className="flex flex-col gap-3">
+          {pinnedRecipes.length > 0 ? (
+            <CardList aria-label="Pinned recipes" className="rounded-xl" role="group">
+              {pinnedRecipes.map((recipe) => renderRow(recipe, true))}
+            </CardList>
+          ) : null}
+          {otherRecipes.length > 0 ? (
+            <CardList className="rounded-xl">
+              {otherRecipes.map((recipe) => renderRow(recipe, false))}
+            </CardList>
+          ) : null}
+        </div>
       )}
     </div>
   );

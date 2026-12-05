@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { resetShoppingOfflineDbForTests } from "~/lib/offline/db";
 import {
+  deserializeRecipe,
   listRecipesFromSnapshot,
   readRecipeFromSnapshot,
   upsertRecipeInSnapshot,
@@ -25,6 +26,7 @@ function recipe(overrides: Partial<RecipeRecord> = {}): RecipeRecord {
     ingredients: [{ name: "beef", amount: 1, unit: "lb" }],
     steps: [{ order: 0, text: "Cook" }],
     shareToken: null,
+    pinned: false,
     createdAt: new Date("2020-01-01T00:00:00.000Z"),
     updatedAt: new Date("2020-01-02T00:00:00.000Z"),
     ...overrides,
@@ -62,5 +64,20 @@ describe("recipes snapshot", () => {
       "r2",
     ]);
     expect(await readRecipeFromSnapshot(pantryId, "r2")).toMatchObject({ name: "Soup" });
+  });
+
+  it("keeps the pinned flag", async () => {
+    await writeRecipesSnapshot(pantryId, [recipe({ pinned: true })]);
+    expect((await listRecipesFromSnapshot(pantryId))[0]?.pinned).toBe(true);
+  });
+
+  it("treats snapshots saved before pinning existed as unpinned", () => {
+    const { pinned: _omit, ...old } = recipe();
+    const restored = deserializeRecipe({
+      ...old,
+      createdAt: old.createdAt.toISOString(),
+      updatedAt: old.updatedAt.toISOString(),
+    });
+    expect(restored.pinned).toBe(false);
   });
 });

@@ -36,6 +36,13 @@
       "when": 1796479320650,
       "tag": "0004_ai_usage_daily",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796496316723,
+      "tag": "0005_recipe_pinned",
+      "breakpoints": true
     }
   ]
 }

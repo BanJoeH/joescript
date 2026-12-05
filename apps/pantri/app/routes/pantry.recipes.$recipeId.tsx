@@ -1,5 +1,6 @@
-import { ShoppingCart } from "lucide-react";
-import { useState } from "react";
+import { Pin, ShoppingCart } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useFetcher } from "react-router";
 
 import { DeleteForm } from "~/components/delete-form";
 import { Link } from "~/components/link";
@@ -50,6 +51,15 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   const cookFocus = useCookFocus();
   const focused = cookFocus?.focused ?? false;
   const [shopping, setShopping] = useState(false);
+  const pinFetcher = useFetcher<{ pinned?: boolean; error?: string }>();
+  const pendingPinned = pinFetcher.formData?.get("pinned");
+  // Optimistic while saving; falls back to the loader value if the request fails.
+  const pinned = pendingPinned != null ? pendingPinned === "true" : recipe.pinned === true;
+  const pinError = pinFetcher.state === "idle" ? pinFetcher.data?.error : undefined;
+
+  useEffect(() => {
+    if (pinError) toast({ title: recipe.name, message: pinError });
+  }, [pinError, recipe.name, toast]);
 
   function addToShopping() {
     if (shopping) return;
@@ -83,6 +93,24 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
                 <ShoppingCart className="size-4" />
                 {shopping ? "Adding…" : "Shop"}
               </Button>
+              <pinFetcher.Form method="post">
+                <input name="intent" type="hidden" value="set-pinned" />
+                <input name="pinned" type="hidden" value={String(!pinned)} />
+                <Button
+                  aria-label={
+                    pinned ? "Unpin from the top of Recipes" : "Pin to the top of Recipes"
+                  }
+                  aria-pressed={pinned}
+                  className={cn(pinned && "border-primary text-primary")}
+                  size="sm"
+                  title={pinned ? "Pinned to the top of Recipes" : "Pin to the top of Recipes"}
+                  type="submit"
+                  variant="outline"
+                >
+                  <Pin className={cn("size-4", pinned && "fill-current")} />
+                  {pinned ? "Pinned" : "Pin"}
+                </Button>
+              </pinFetcher.Form>
               <ShareRecipeButton
                 isShared={Boolean(recipe.shareToken)}
                 recipeId={recipe.id}
