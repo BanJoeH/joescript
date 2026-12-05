@@ -14,10 +14,24 @@
   --radius-lg: calc(var(--radius) + 2px);
   --radius-xl: calc(var(--radius) + 4px);
 
-  --color-charcoal-0: #202124;
-  --color-charcoal-1: #28292b;
-  --color-charcoal-2: #404143;
-  --color-charcoal-muted: #b3b4b6;
+  --color-charcoal-0: #18191c;
+  --color-charcoal-1: #222327;
+  --color-charcoal-2: #34353a;
+  --color-charcoal-muted: #a1a1aa;
+
+  /* Brand accent. Dark text (charcoal-0) on saffron is about 9.7:1. */
+  --color-saffron: #f2b544;
+  --color-saffron-tint: #3a3226;
+
+  /* Supermarket section colours, keyed to SHOPPING_SECTIONS in ~/lib/ingredient-sections. */
+  --color-section-produce: #7bc47f;
+  --color-section-meat-fish: #f07a5a;
+  --color-section-dairy-eggs: #8ab4f8;
+  --color-section-bakery: #d9a066;
+  --color-section-pantry: #c9a0dc;
+  --color-section-frozen: #7fd3d1;
+  --color-section-household: #b0b0b8;
+  --color-section-other: #8b8b94;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -44,12 +58,12 @@
 .dark {
   --radius: 0.5rem;
   --background: var(--color-charcoal-0);
-  --foreground: #ffffff;
-  --card: var(--color-charcoal-0);
-  --card-foreground: #ffffff;
+  --foreground: #f4f4f5;
+  --card: var(--color-charcoal-1);
+  --card-foreground: #f4f4f5;
   --popover: var(--color-charcoal-1);
   --popover-foreground: #ffffff;
-  --primary: #ffffff;
+  --primary: var(--color-saffron);
   --primary-foreground: var(--color-charcoal-0);
   --secondary: var(--color-charcoal-2);
   --secondary-foreground: #ffffff;
@@ -60,7 +74,7 @@
   --destructive: #e57373;
   --border: var(--color-charcoal-2);
   --input: var(--color-charcoal-2);
-  --ring: var(--color-charcoal-muted);
+  --ring: var(--color-saffron);
 }
 
 @layer base {
