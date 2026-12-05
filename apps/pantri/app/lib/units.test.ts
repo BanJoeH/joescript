@@ -5,6 +5,7 @@ import {
   formatAmount,
   formatAmountWithUnit,
   formatIngredientLabel,
+  formatPillQuantity,
   getUnitDimension,
   normalizeAggregatedAmount,
   normalizeUnit,
@@ -174,5 +175,14 @@ describe("formatIngredientLabel", () => {
     ).toBe("3 cloves garlic (minced)");
     expect(formatIngredientLabel({ name: "flour", amount: 500, unit: "g" })).toBe("500g flour");
     expect(formatIngredientLabel({ name: "salt", amount: null, unit: null })).toBe("salt");
+  });
+});
+
+describe("formatPillQuantity", () => {
+  it("writes plain counts like the copies badge and keeps units otherwise", () => {
+    expect(formatPillQuantity(12, null)).toBe("×12");
+    expect(formatPillQuantity(2, "each")).toBe("×2");
+    expect(formatPillQuantity(500, "g")).toBe("500g");
+    expect(formatPillQuantity(3, "clove")).toBe("3 cloves");
   });
 });

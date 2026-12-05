@@ -243,6 +243,13 @@ export function formatAmountWithUnit(amount: number, unit: string | null | undef
   return `${formatAmount(amount)} ${normalized}`;
 }
 
+/** A quantity on its own, for a pill: a plain count reads "×3" like the copies badge; others as usual, e.g. "500g". */
+export function formatPillQuantity(amount: number, unit: string | null | undefined): string {
+  const normalized = normalizeUnit(unit);
+  if (!normalized || normalized === "each") return `×${formatAmount(amount)}`;
+  return formatAmountWithUnit(amount, unit);
+}
+
 /** Full ingredient line for lists, e.g. "3 cloves garlic" or "500g flour (sifted)". */
 export function formatIngredientLabel(ingredient: {
   name: string;

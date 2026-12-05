@@ -4,9 +4,11 @@ import { useMemo, useRef, useState } from "react";
 import { Link } from "~/components/link";
 import { QuantityInput } from "~/components/recipes/quantity-input";
 import { ShoppingGotItSection } from "~/components/shopping/shopping-got-it-section";
+import { TickRow } from "~/components/shopping/tick-row";
 import { Button } from "~/components/ui/button";
 import { CardList, CardListItem } from "~/components/ui/card-list";
 import { Input } from "~/components/ui/input";
+import { Pill } from "~/components/ui/pill";
 import { capitalizeFirst } from "~/lib/display-case";
 import { cancelPendingOddBitAdd, queuedOddBitAddIds } from "~/lib/offline/outbox";
 import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
@@ -22,32 +24,22 @@ import {
   type WeekRecipe,
 } from "~/lib/shopping-week";
 import { splitIndexedByPurchased } from "~/lib/split-purchased";
-import { formatIngredientLabel } from "~/lib/units";
+import { formatPillQuantity } from "~/lib/units";
 import { cn } from "~/lib/utils";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
-function IngredientCheckbox({
-  checked,
-  label,
-  onToggle,
-}: {
-  checked: boolean;
-  label: string;
-  onToggle: (next: boolean) => void;
+/** Name (with any notes) and quantity, shown apart so the quantity can be a pill. */
+function lineParts(item: {
+  name: string;
+  amount: number | null;
+  unit: string | null;
+  notes?: string | null;
 }) {
-  return (
-    <label className="flex cursor-pointer items-center gap-3 rounded-sm px-1 py-1 text-sm hover:bg-accent/50">
-      <input
-        checked={checked}
-        className="size-4 shrink-0 accent-primary"
-        onChange={(event) => onToggle(event.target.checked)}
-        type="checkbox"
-      />
-      <span className={cn(checked && "text-muted-foreground line-through")}>
-        {capitalizeFirst(label)}
-      </span>
-    </label>
-  );
+  const notes = item.notes?.trim();
+  return {
+    name: capitalizeFirst(notes ? `${item.name} (${notes})` : item.name),
+    quantity: item.amount != null ? formatPillQuantity(item.amount, item.unit) : null,
+  };
 }
 
 function WeekIngredientRow({
@@ -60,9 +52,9 @@ function WeekIngredientRow({
   ingredient: WeekIngredient;
 }) {
   return (
-    <IngredientCheckbox
+    <TickRow
       checked={ingredient.purchased}
-      label={formatIngredientLabel(ingredient)}
+      {...lineParts(ingredient)}
       onToggle={(next) => {
         // Copies of a recipe share one row here, so tick it on each copy.
         for (const ref of refsToToggle(ingredient, next)) {
@@ -166,34 +158,17 @@ function OddBitRow({
     // Same columns as a recipe row: a 36px lead (checkbox here, chevron there),
     // the name, then a 40px button, so the two lists line up.
     <div className="flex items-center gap-1">
-      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-lg">
-        <span className="flex size-9 shrink-0 items-center justify-center">
-          <input
-            checked={bit.purchased}
-            className="size-4 accent-primary"
-            onChange={(event) => {
-              void submitShoppingMutation({
-                pantryId,
-                action,
-                fields: {
-                  intent: "toggle-odd-bit",
-                  id: bit.id,
-                  purchased: String(event.target.checked),
-                },
-              });
-            }}
-            type="checkbox"
-          />
-        </span>
-        <span
-          className={cn(
-            "min-w-0 text-base leading-snug",
-            bit.purchased && "text-muted-foreground line-through",
-          )}
-        >
-          {capitalizeFirst(formatIngredientLabel(bit))}
-        </span>
-      </label>
+      <TickRow
+        checked={bit.purchased}
+        {...lineParts(bit)}
+        onToggle={(next) => {
+          void submitShoppingMutation({
+            pantryId,
+            action,
+            fields: { intent: "toggle-odd-bit", id: bit.id, purchased: String(next) },
+          });
+        }}
+      />
       <Button
         aria-label={`Remove ${capitalizeFirst(bit.name)}`}
         className="size-10 shrink-0 text-muted-foreground"
@@ -399,11 +374,7 @@ function RecipeRow({
               {meta}
             </span>
           </span>
-          {copyCount > 1 ? (
-            <span className="ml-1 shrink-0 rounded-full bg-primary px-2 text-xs font-bold leading-6 text-primary-foreground">
-              ×{copyCount}
-            </span>
-          ) : null}
+          {copyCount > 1 ? <Pill className="ml-1">×{copyCount}</Pill> : null}
         </button>
         {cookPath ? (
           <Button
@@ -433,7 +404,7 @@ function RecipeRow({
         </Button>
       </div>
       {expanded ? (
-        <div className="space-y-1 pr-4 pb-3 pl-11" id={panelId}>
+        <div className="pr-[3.125rem] pb-2 pl-10" id={panelId}>
           {recipe.link ? (
             <a
               className="inline-flex items-center gap-1 truncate px-1 pb-1 text-sm text-muted-foreground hover:underline"
