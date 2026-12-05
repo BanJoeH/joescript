@@ -204,4 +204,28 @@
     box-sizing: border-box;
     height: auto;
   }
+
+  /* Ingredient names in a step, marked like a highlighter pen: a band behind the
+     lower part of the text. Tapped (tooltip open), the band goes solid saffron. */
+  .step-ingredient {
+    --highlight: color-mix(in srgb, var(--color-saffron) 42%, transparent);
+    background-image: linear-gradient(
+      transparent 28%,
+      var(--highlight) 28%,
+      var(--highlight) 92%,
+      transparent 92%
+    );
+    transition: color 150ms;
+  }
+
+  @media (hover: hover) {
+    .step-ingredient:hover {
+      --highlight: color-mix(in srgb, var(--color-saffron) 60%, transparent);
+    }
+  }
+
+  .step-ingredient[aria-expanded="true"] {
+    --highlight: var(--color-saffron);
+    color: var(--color-charcoal-0);
+  }
 }

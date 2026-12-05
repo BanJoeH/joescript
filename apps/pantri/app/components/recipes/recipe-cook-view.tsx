@@ -373,12 +373,8 @@ function CookStepText({
               aria-expanded={isActive}
               aria-label={`Show quantity for ${segment.text}`}
               className={cn(
-                // Highlighter-pen look: a translucent saffron band behind the text,
-                // carried onto the next line when a name wraps.
-                "-mx-0.5 rounded-[3px] box-decoration-clone px-0.5 font-medium text-foreground",
-                "bg-[linear-gradient(transparent_28%,color-mix(in_srgb,var(--color-saffron)_42%,transparent)_28%,color-mix(in_srgb,var(--color-saffron)_42%,transparent)_92%,transparent_92%)]",
-                "transition-colors hover:bg-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                isActive && "bg-primary/45",
+                "step-ingredient -mx-0.5 rounded-[3px] box-decoration-clone px-0.5 font-medium",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               )}
               key={key}
               onClick={(event) => {
@@ -1021,6 +1017,8 @@ export function RecipeCookView({
                       }
                     }}
                     slidesPerView={1}
+                    // Gap so the next step's highlights don't peek in at the edge.
+                    spaceBetween={32}
                     touchEventsTarget="container"
                     touchStartPreventDefault={false}
                   >
