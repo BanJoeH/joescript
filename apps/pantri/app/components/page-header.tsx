@@ -24,7 +24,7 @@ export function PageHeader({ title, description, actions, children, className }:
           {description ? <div className="text-sm text-muted-foreground">{description}</div> : null}
         </div>
         {actions ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>
         ) : null}
       </div>
       {children ? <div className="border-t border-border px-4 py-3">{children}</div> : null}
