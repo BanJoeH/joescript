@@ -94,7 +94,7 @@ function AddOddBitForm({ action, pantryId }: { action: string; pantryId: string 
   return (
     <form
       action={action}
-      className="flex items-center gap-2"
+      className="flex items-center gap-2 pt-1 pb-0.5"
       method="post"
       onSubmit={(event) => {
         event.preventDefault();
@@ -163,27 +163,40 @@ function OddBitRow({
   onRemove: () => void;
 }) {
   return (
+    // Same columns as a recipe row: a 36px lead (checkbox here, chevron there),
+    // the name, then a 40px button, so the two lists line up.
     <div className="flex items-center gap-1">
-      <div className="min-w-0 flex-1">
-        <IngredientCheckbox
-          checked={bit.purchased}
-          label={formatIngredientLabel(bit)}
-          onToggle={(next) => {
-            void submitShoppingMutation({
-              pantryId,
-              action,
-              fields: {
-                intent: "toggle-odd-bit",
-                id: bit.id,
-                purchased: String(next),
-              },
-            });
-          }}
-        />
-      </div>
+      <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-lg">
+        <span className="flex size-9 shrink-0 items-center justify-center">
+          <input
+            checked={bit.purchased}
+            className="size-4 accent-primary"
+            onChange={(event) => {
+              void submitShoppingMutation({
+                pantryId,
+                action,
+                fields: {
+                  intent: "toggle-odd-bit",
+                  id: bit.id,
+                  purchased: String(event.target.checked),
+                },
+              });
+            }}
+            type="checkbox"
+          />
+        </span>
+        <span
+          className={cn(
+            "min-w-0 text-base leading-snug",
+            bit.purchased && "text-muted-foreground line-through",
+          )}
+        >
+          {capitalizeFirst(formatIngredientLabel(bit))}
+        </span>
+      </label>
       <Button
         aria-label={`Remove ${capitalizeFirst(bit.name)}`}
-        className="size-9 shrink-0 text-muted-foreground"
+        className="size-10 shrink-0 text-muted-foreground"
         onClick={onRemove}
         size="icon"
         type="button"
@@ -259,13 +272,13 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
 
       <section aria-labelledby="odd-bits-heading" className="flex flex-col gap-2">
         <h3
-          className="px-1 pt-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"
+          className="pt-2 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground"
           id="odd-bits-heading"
         >
           Odd bits
         </h3>
         <CardList className="rounded-xl">
-          <CardListItem className="space-y-2 px-3 py-3">
+          <CardListItem className="py-2 pr-1.5 pl-1.5">
             {oddBitsToBuy.map(({ item: bit }) => (
               <OddBitRow
                 action={action}
