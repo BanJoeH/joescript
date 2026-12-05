@@ -15,6 +15,7 @@ import { ShoppingGotItSection } from "~/components/shopping/shopping-got-it-sect
 import { Button } from "~/components/ui/button";
 import { CardList, CardListItem } from "~/components/ui/card-list";
 import { Input } from "~/components/ui/input";
+import { capitalizeFirst } from "~/lib/display-case";
 import { cancelPendingOddBitAdd, queuedOddBitAddIds } from "~/lib/offline/outbox";
 import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
@@ -42,8 +43,8 @@ function IngredientCheckbox({
         onChange={(event) => onToggle(event.target.checked)}
         type="checkbox"
       />
-      <span className={cn("capitalize", checked && "text-muted-foreground line-through")}>
-        {label}
+      <span className={cn(checked && "text-muted-foreground line-through")}>
+        {capitalizeFirst(label)}
       </span>
     </label>
   );

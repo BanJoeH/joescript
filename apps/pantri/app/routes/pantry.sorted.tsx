@@ -12,6 +12,7 @@ import {
   celebrateSortedComplete,
   shouldCelebrateSortedComplete,
 } from "~/lib/celebrate-sorted-complete";
+import { capitalizeFirst } from "~/lib/display-case";
 import {
   getIngredientSection,
   SHOPPING_SECTIONS,
@@ -172,11 +173,11 @@ function SortedItemRow({
         <label
           htmlFor={`sorted-item-${item.canonicalName}-checkbox`}
           className={cn(
-            "min-w-0 flex-1 py-0.5 text-sm capitalize leading-snug cursor-pointer",
+            "min-w-0 flex-1 py-0.5 text-sm leading-snug cursor-pointer",
             item.purchased && "text-muted-foreground line-through",
           )}
         >
-          {item.name}
+          {capitalizeFirst(item.name)}
         </label>
         <button
           aria-controls={panelId}
@@ -243,8 +244,8 @@ function SortedItemRow({
               )}
               key={instance.key}
             >
-              <span className={cn("min-w-0 capitalize", instance.purchased && "line-through")}>
-                {instance.source}
+              <span className={cn("min-w-0", instance.purchased && "line-through")}>
+                {capitalizeFirst(instance.source)}
               </span>
               <span className={cn("shrink-0 tabular-nums", instance.purchased && "line-through")}>
                 {instance.quantityText}

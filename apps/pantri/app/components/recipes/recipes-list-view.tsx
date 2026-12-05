@@ -7,6 +7,7 @@ import { useToast } from "~/components/toast";
 import { Button } from "~/components/ui/button";
 import { CardList, CardListItem } from "~/components/ui/card-list";
 import { Input } from "~/components/ui/input";
+import { capitalizeFirst } from "~/lib/display-case";
 import { enqueueAddRecipeToShopping } from "~/lib/offline/add-recipe-to-shopping";
 import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
@@ -81,7 +82,7 @@ export function RecipesListView({
     void enqueueAddRecipeToShopping({ pantryId, recipe })
       .then(({ name, shoppingRecipeId }) => {
         toast({
-          title: `Added ${name}`,
+          title: `Added ${capitalizeFirst(name)}`,
           message: shoppingCopiesLabel(nextCount),
           action: {
             label: "Undo",
@@ -189,7 +190,7 @@ export function RecipesListView({
                     prefetch="intent"
                     to={pantryPath(pantryId, `recipes/${recipe.id}`)}
                   >
-                    {recipe.name}
+                    {capitalizeFirst(recipe.name)}
                   </Link>
                   <Button
                     aria-busy={adding || undefined}
@@ -228,7 +229,7 @@ export function RecipesListView({
                           )
                           .map((ingredient) => (
                             <li
-                              className="text-sm text-muted-foreground capitalize"
+                              className="text-sm text-muted-foreground"
                               key={[
                                 ingredient.name,
                                 ingredient.amount ?? "",
@@ -236,7 +237,7 @@ export function RecipesListView({
                                 ingredient.notes ?? "",
                               ].join("|")}
                             >
-                              {formatIngredientLabel(ingredient)}
+                              {capitalizeFirst(formatIngredientLabel(ingredient))}
                             </li>
                           ))}
                       </ul>
