@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import {
   type AnimationEvent,
   type ComponentType,
+  type FormEvent,
   type ReactNode,
   useEffect,
   useRef,
@@ -16,6 +17,7 @@ type SheetMotion = "enter" | "exit" | "idle";
 
 type ConfirmFormProps = {
   action?: string;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
   className?: string;
   method?: "get" | "post";
   children?: ReactNode;
@@ -36,6 +38,8 @@ type ConfirmSheetProps = {
   destructive?: boolean;
   /** Override the form element (e.g. a `useFetcher().Form`). Defaults to React Router `Form`. */
   FormComponent?: ComponentType<ConfirmFormProps>;
+  /** Handle the confirm in the client instead of submitting a form; the sheet then closes. */
+  onConfirm?: () => void;
 };
 
 export function ConfirmSheet({
@@ -50,6 +54,7 @@ export function ConfirmSheet({
   hiddenFields = {},
   destructive = false,
   FormComponent = Form as ComponentType<ConfirmFormProps>,
+  onConfirm,
 }: ConfirmSheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [motion, setMotion] = useState<SheetMotion>("idle");
@@ -141,6 +146,15 @@ export function ConfirmSheet({
           action={action}
           className="mt-6 flex flex-wrap justify-end gap-2"
           method="post"
+          onSubmit={
+            onConfirm
+              ? (event) => {
+                  event.preventDefault();
+                  onConfirm();
+                  requestClose();
+                }
+              : undefined
+          }
         >
           <input name="intent" type="hidden" value={intent} />
           {Object.entries(hiddenFields).map(([name, value]) => (

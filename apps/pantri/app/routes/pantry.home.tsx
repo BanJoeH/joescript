@@ -100,7 +100,8 @@ type HomeTabData = {
 function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
   return (
     <HomeTabPane pantryId={pantryId} tab="shopping">
-      <div className="flex flex-col gap-3">
+      {/* Full height, so Start shopping sits at the bottom even on a short list. */}
+      <div className="flex min-h-full flex-col gap-3">
         <ShoppingOfflineBanner pantryId={pantryId} />
         <ShoppingListView oddBits={oddBits} pantryId={pantryId} recipes={shoppingRecipes} />
       </div>
