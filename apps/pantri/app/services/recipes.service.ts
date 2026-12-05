@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { recipes } from "~/db/schema";
 import { getPantriEnv } from "~/lib/context.server";
@@ -49,6 +49,8 @@ export type RecipeRecord = {
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
   shareToken: string | null;
+  /** Shown at the top of the recipes list. */
+  pinned: boolean;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -65,6 +67,7 @@ function toRecord(row: typeof recipes.$inferSelect): RecipeRecord {
     ingredients: parseRecipeIngredientsJson(row.ingredients),
     steps: parseRecipeStepsJson(row.steps),
     shareToken: row.shareToken,
+    pinned: row.pinned,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -225,6 +228,20 @@ export function createRecipesService({
         .where(and(eq(recipes.id, recipeId), scope));
 
       return true;
+    },
+
+    /**
+     * Pin or unpin a recipe. Leaves updatedAt alone: pinning is list
+     * organisation, not a change to the recipe (or its shared copy).
+     */
+    async setPinned(recipeId: string, pinned: boolean): Promise<boolean> {
+      const updated = await db
+        .update(recipes)
+        // Keep updated_at as it is ($onUpdate would otherwise bump it).
+        .set({ pinned, updatedAt: sql`${recipes.updatedAt}` })
+        .where(and(eq(recipes.id, recipeId), scope))
+        .returning({ id: recipes.id });
+      return updated.length > 0;
     },
   };
 }

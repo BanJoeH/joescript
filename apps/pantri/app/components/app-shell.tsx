@@ -5,7 +5,7 @@ import {
   ShoppingCart,
   UtensilsCrossed,
 } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useLocation, useParams, useRouteLoaderData } from "react-router";
 
 import { Link } from "~/components/link";
@@ -19,6 +19,7 @@ import {
   useMainScrollPaneRef,
 } from "~/lib/home-tab-scroll";
 import { pantryPath } from "~/lib/pantry-path";
+import { useRememberedScroll } from "~/lib/scroll-memory";
 import { cn } from "~/lib/utils";
 
 import type { Route as PantryRoute } from "../routes/+types/pantry";
@@ -145,7 +146,17 @@ function DockLink({ href, label, exact, icon, tab }: PantryNavItem) {
 }
 
 function MainScrollPane({ children }: { children: React.ReactNode }) {
-  const paneRef = useMainScrollPaneRef();
+  const registerPane = useMainScrollPaneRef();
+  const location = useLocation();
+  // Keyed by history entry: Back returns to where you were, a fresh visit starts at the top.
+  const rememberScroll = useRememberedScroll(`main:${location.key}`);
+  const paneRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      registerPane(node);
+      rememberScroll(node);
+    },
+    [registerPane, rememberScroll],
+  );
   const cookFocus = useCookFocus();
   const focused = cookFocus?.focused ?? false;
 

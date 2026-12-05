@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Outlet, type ShouldRevalidateFunctionArgs, useLocation, useNavigate } from "react-router";
 import type { Swiper as SwiperClass } from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -16,6 +16,7 @@ import {
 import { listRecipesFromSnapshot, writeRecipesSnapshot } from "~/lib/offline/recipes-snapshot";
 import { deserializeShoppingRecipes } from "~/lib/offline/types";
 import { getHomeTabIndex, pantryPath } from "~/lib/pantry-path";
+import { useRememberedScroll } from "~/lib/scroll-memory";
 import { shouldRevalidateShoppingLoaders } from "~/lib/shopping-local-merge";
 
 import type { Route } from "./+types/pantry.home";
@@ -63,8 +64,24 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
 }
 clientLoader.hydrate = true;
 
-function HomeTabPane({ tab, children }: { tab: HomeTab; children: React.ReactNode }) {
-  const paneRef = useHomeTabPaneRef(tab);
+function HomeTabPane({
+  tab,
+  pantryId,
+  children,
+}: {
+  tab: HomeTab;
+  pantryId: string;
+  children: React.ReactNode;
+}) {
+  const registerPane = useHomeTabPaneRef(tab);
+  const rememberScroll = useRememberedScroll(`${pantryId}:home:${tab}`);
+  const paneRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      registerPane(node);
+      rememberScroll(node);
+    },
+    [registerPane, rememberScroll],
+  );
 
   return (
     <PullToRefreshScroll className="home-slide-scroll px-0.5 pb-2" scrollRef={paneRef}>
@@ -82,7 +99,7 @@ type HomeTabData = {
 
 function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
   return (
-    <HomeTabPane tab="shopping">
+    <HomeTabPane pantryId={pantryId} tab="shopping">
       <div className="flex flex-col gap-3">
         <ShoppingOfflineBanner pantryId={pantryId} />
         <ShoppingListView oddBits={oddBits} pantryId={pantryId} recipes={shoppingRecipes} />
@@ -93,7 +110,7 @@ function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
 
 function RecipesTab({ oddBits, pantryId, recipes, shoppingRecipes }: HomeTabData) {
   return (
-    <HomeTabPane tab="recipes">
+    <HomeTabPane pantryId={pantryId} tab="recipes">
       <div className="flex flex-col gap-3">
         <ShoppingOfflineBanner pantryId={pantryId} />
         <RecipesListView

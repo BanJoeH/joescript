@@ -33,6 +33,8 @@ export const recipes = sqliteTable(
     steps: text("steps").notNull().default("[]"),
     /** Opaque public share token; null when the recipe is not shared. */
     shareToken: text("share_token"),
+    /** Shown at the top of the recipes list (e.g. "Usual suspects"). */
+    pinned: integer("pinned", { mode: "boolean" }).notNull().default(false),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
     deletedAt: deletedAtColumn(),
