@@ -5,6 +5,7 @@ import { getString } from "~/lib/forms.server";
 import { pantryPath } from "~/lib/pantry-path";
 import { RecipeUrlError } from "~/lib/recipe-url";
 import { requirePantriService } from "~/services";
+import { consumeAiUnits } from "~/services/ai-quota.server";
 import { extractRecipeFromPhotos, extractRecipeFromUrl } from "~/services/extract.server";
 import { notifyPantryMutation } from "~/services/realtime.server";
 
@@ -69,6 +70,11 @@ export async function action({ request, params }: Route.ActionArgs) {
         });
       }
 
+      // One unit per photo: each photo is at least one model call.
+      if (photoBytes.length > 0) {
+        await consumeAiUnits(context.db, context.userId, photoBytes.length);
+      }
+
       console.info("[pantri:extract]", "action:calling-extract", { photos: photoBytes.length });
       const extracted = await extractRecipeFromPhotos({
         photos: photoBytes,
@@ -116,6 +122,9 @@ export async function action({ request, params }: Route.ActionArgs) {
       const { recipe: extracted, sourceUrl } = await extractRecipeFromUrl({
         url,
         ai: env.AI,
+        beforeAi: async () => {
+          await consumeAiUnits(context.db, context.userId, 1);
+        },
       });
       const recipe = await pantri.recipes.create({
         name: extracted.name,

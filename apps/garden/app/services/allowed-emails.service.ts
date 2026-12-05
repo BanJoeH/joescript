@@ -1,7 +1,7 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { allowedEmails } from "~/db/schema";
+import { allowedEmails, session, user } from "~/db/schema";
 import { normalizeEmail } from "~/lib/access.server";
 import { isGardenAdmin } from "~/lib/admin";
 import type { Database } from "~/lib/db.server";
@@ -80,6 +80,18 @@ export function createAllowedEmailsService({ db }: { db: Database }) {
         .update(allowedEmails)
         .set({ deletedAt: new Date(), updatedAt: new Date() })
         .where(eq(allowedEmails.id, id));
+
+      // The allowlist is only checked when a session is created, so sign the
+      // removed user out everywhere now rather than when their session expires.
+      await db.delete(session).where(
+        inArray(
+          session.userId,
+          db
+            .select({ id: user.id })
+            .from(user)
+            .where(eq(sql`lower(trim(${user.email}))`, normalizeEmail(row.email))),
+        ),
+      );
 
       return true;
     },

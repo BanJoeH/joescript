@@ -29,6 +29,13 @@
       "when": 1791464189739,
       "tag": "0003_odd_bit_items",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796479320650,
+      "tag": "0004_ai_usage_daily",
+      "breakpoints": true
     }
   ]
 }
