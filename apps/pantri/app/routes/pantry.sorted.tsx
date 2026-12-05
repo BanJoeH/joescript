@@ -1,23 +1,18 @@
-import { ArrowLeft, ChevronDown, MoreHorizontal } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, Sun } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
 import { Link } from "~/components/link";
-import { PageHeader } from "~/components/page-header";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
-import { ShoppingGotItSection } from "~/components/shopping/shopping-got-it-section";
-import { Button } from "~/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
+import { TickRow } from "~/components/shopping/tick-row";
+import { CardList, CardListItem } from "~/components/ui/card-list";
+import { Menu } from "~/components/ui/menu";
 import {
   celebrateSortedComplete,
   shouldCelebrateSortedComplete,
 } from "~/lib/celebrate-sorted-complete";
 import { capitalizeFirst } from "~/lib/display-case";
-import {
-  getIngredientSection,
-  SHOPPING_SECTIONS,
-  type ShoppingSection,
-} from "~/lib/ingredient-sections";
+import { getIngredientSection, SHOPPING_SECTIONS, sectionColour } from "~/lib/ingredient-sections";
 import {
   loadOfflineShoppingSnapshot,
   sectionsFromSnapshot,
@@ -27,9 +22,13 @@ import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
 import { deserializeShoppingRecipes, serializeShoppingRecipes } from "~/lib/offline/types";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
-import type { AggregatedIngredient } from "~/lib/shopping-aggregation";
-import { getSortedQuantityBadge } from "~/lib/shopping-aggregation";
+import {
+  type AggregatedIngredient,
+  itemSources,
+  sortedPillQuantity,
+} from "~/lib/shopping-aggregation";
 import { shouldRevalidateShoppingLoaders } from "~/lib/shopping-local-merge";
+import { useWakeLock } from "~/lib/use-wake-lock";
 import { cn } from "~/lib/utils";
 
 import type { Route } from "./+types/pantry.sorted";
@@ -87,7 +86,17 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
 clientLoader.hydrate = true;
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Sorted · Pantri" }];
+  return [{ title: "In the shop · Pantri" }];
+}
+
+function SectionSwatch({ section, className }: { section: string; className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn("size-2.5 shrink-0 rounded-[3px]", className)}
+      style={{ backgroundColor: sectionColour(section) }}
+    />
+  );
 }
 
 function SortedItemRow({
@@ -99,162 +108,117 @@ function SortedItemRow({
   action: string;
   pantryId: string;
   item: AggregatedIngredient;
-  section: ShoppingSection | string;
+  section: string;
 }) {
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [showSources, setShowSources] = useState(false);
+  const [open, setOpen] = useState(false);
+  const name = capitalizeFirst(item.name);
+  const panelId = `sorted-item-${item.canonicalName.replace(/\s+/g, "-")}-sources`;
+  const sources = open ? itemSources(item) : [];
 
-  const quantityBadge = getSortedQuantityBadge(item);
-  const panelId = `sorted-item-${item.canonicalName}-sources`;
+  function toggle(next: boolean) {
+    void submitShoppingMutation({
+      pantryId,
+      action,
+      fields: { intent: "toggle", name: item.name, purchased: String(next) },
+    });
+  }
 
-  useEffect(() => {
-    if (!menuOpen) return;
-
-    function onPointerDown(event: PointerEvent) {
-      if (!menuRef.current?.contains(event.target as Node)) {
-        setMenuOpen(false);
-      }
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setMenuOpen(false);
-    }
-
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menuOpen]);
-
-  function moveToSection(nextSection: ShoppingSection) {
-    setMenuOpen(false);
+  function moveToSection(nextSection: string) {
     if (nextSection === section) return;
     void submitShoppingMutation({
       pantryId,
       action,
-      fields: {
-        intent: "set-category",
-        name: item.name,
-        section: nextSection,
-      },
+      fields: { intent: "set-category", name: item.name, section: nextSection },
     });
   }
 
   return (
-    <div
-      className={cn(
-        "border-b border-border/40 px-1 py-1 last:border-b-0 hover:bg-accent/50",
-        showSources && "bg-muted/40",
-      )}
-    >
-      <div className="flex items-center gap-1.5">
-        <input
-          aria-label={`Mark ${item.name} as ${item.purchased ? "to buy" : "got it"}`}
+    <CardListItem>
+      <div className="flex items-center py-1 pr-1.5 pl-1.5">
+        <TickRow
           checked={item.purchased}
-          className="size-4 shrink-0 accent-primary cursor-pointer"
-          id={`sorted-item-${item.canonicalName}-checkbox`}
-          onChange={(event) => {
-            const next = event.target.checked;
-            void submitShoppingMutation({
-              pantryId,
-              action,
-              fields: {
-                intent: "toggle",
-                name: item.name,
-                purchased: String(next),
-              },
-            });
-          }}
-          type="checkbox"
+          name={name}
+          onToggle={toggle}
+          quantity={sortedPillQuantity(item)}
         />
-        <label
-          htmlFor={`sorted-item-${item.canonicalName}-checkbox`}
-          className={cn(
-            "min-w-0 flex-1 py-0.5 text-sm leading-snug cursor-pointer",
-            item.purchased && "text-muted-foreground line-through",
-          )}
-        >
-          {capitalizeFirst(item.name)}
-        </label>
         <button
-          aria-controls={panelId}
-          aria-expanded={showSources}
-          aria-label={`${showSources ? "Hide" : "Show"} sources for ${item.name}`}
-          className={cn(
-            "inline-flex shrink-0 items-center gap-0.5 rounded-full bg-muted px-3.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-accent cursor-pointer",
-          )}
-          onClick={() => setShowSources((open) => !open)}
+          aria-controls={open ? panelId : undefined}
+          aria-expanded={open}
+          aria-label={`Where ${item.name} is from`}
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => setOpen((current) => !current)}
           type="button"
         >
-          {quantityBadge ? <span>{quantityBadge}</span> : null}
           <ChevronDown
             aria-hidden
-            className={cn("size-3 shrink-0 transition-transform", !showSources && "-rotate-90")}
+            className={cn("size-4.5 transition-transform", open && "rotate-180")}
           />
         </button>
-        <div className="relative shrink-0" ref={menuRef}>
-          <Button
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            aria-label={`Move ${item.name}`}
-            className="size-7"
-            onClick={() => setMenuOpen((open) => !open)}
-            size="icon"
-            type="button"
-            variant="ghost"
-          >
-            <MoreHorizontal className="size-4" />
-          </Button>
-          {menuOpen ? (
-            <div
-              className="absolute top-full right-0 z-20 mt-1 min-w-40 overflow-hidden rounded-md border border-border bg-card py-1 shadow-lg"
-              role="menu"
-            >
-              <p className="px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                Move to
-              </p>
-              {SHOPPING_SECTIONS.map((option) => (
-                <button
-                  className={cn(
-                    "flex w-full px-3 py-2 text-left text-sm hover:bg-accent",
-                    option === section && "font-medium",
-                  )}
-                  key={option}
-                  onClick={() => moveToSection(option)}
-                  role="menuitem"
-                  type="button"
-                >
-                  {option}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
       </div>
-      {showSources ? (
-        <ul className="mt-1.5 ml-4 mr-12 space-y-1 text-xs text-muted-foreground" id={panelId}>
-          {item.instances.map((instance) => (
-            <li
-              className={cn(
-                "flex items-baseline justify-between gap-3",
-                instance.purchased && "opacity-70",
-              )}
-              key={instance.key}
-            >
-              <span className={cn("min-w-0", instance.purchased && "line-through")}>
-                {capitalizeFirst(instance.source)}
-              </span>
-              <span className={cn("shrink-0 tabular-nums", instance.purchased && "line-through")}>
-                {instance.quantityText}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {open ? (
+        <div className="flex flex-col gap-1 pr-4 pb-2.5 pl-[2.875rem]" id={panelId}>
+          <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+            {sources.map((source) => (
+              <li
+                className={cn("flex items-baseline gap-3", source.purchased && "line-through")}
+                key={source.source}
+              >
+                <span className="min-w-0 flex-1">
+                  {source.oddBits ? "From odd bits" : `For ${capitalizeFirst(source.source)}`}
+                  {source.copies > 1 ? ` ×${source.copies}` : ""}
+                </span>
+                {source.quantity ? (
+                  <span className="shrink-0 text-xs tabular-nums">{source.quantity}</span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+          <Menu
+            items={SHOPPING_SECTIONS.map((option) => ({
+              label: option,
+              icon:
+                option === section ? (
+                  <Check aria-hidden />
+                ) : (
+                  <SectionSwatch className="mx-[3px]" section={option} />
+                ),
+              onSelect: () => moveToSection(option),
+            }))}
+            label={`Move ${item.name} to another aisle`}
+            trigger={
+              <>
+                <SectionSwatch section={section} />
+                {section} · Move
+                <ChevronDown aria-hidden className="size-3.5" />
+              </>
+            }
+            triggerClassName="-ml-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </div>
       ) : null}
-    </div>
+    </CardListItem>
+  );
+}
+
+function KeepScreenOnToggle() {
+  const wakeLock = useWakeLock();
+  if (!wakeLock.supported) return null;
+  return (
+    <button
+      aria-label="Keep screen on"
+      aria-pressed={wakeLock.enabled}
+      className={cn(
+        "flex size-11 shrink-0 items-center justify-center rounded-xl border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        wakeLock.enabled
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-input text-foreground hover:bg-accent",
+      )}
+      onClick={() => wakeLock.setEnabled(!wakeLock.enabled)}
+      title={wakeLock.enabled ? "Screen stays on" : "Keep screen on"}
+      type="button"
+    >
+      <Sun aria-hidden className="size-5" />
+    </button>
   );
 }
 
@@ -266,6 +230,7 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
     oddBits,
     categoryOverrides,
   });
+  const [tickedOpen, setTickedOpen] = useState(false);
 
   const viewSections = useMemo(
     () =>
@@ -279,7 +244,7 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
     [pantryId, local.recipes, local.oddBits, local.categoryOverrides],
   );
 
-  const { toBuySections, gotIt } = useMemo(() => {
+  const { toBuySections, ticked } = useMemo(() => {
     const purchased: Array<AggregatedIngredient & { section: string }> = [];
     const toBuy = viewSections
       .map((section) => {
@@ -295,13 +260,14 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
       .filter((section) => section.items.length > 0);
 
     purchased.sort((a, b) => a.name.localeCompare(b.name));
-    return { toBuySections: toBuy, gotIt: purchased };
+    return { toBuySections: toBuy, ticked: purchased };
   }, [viewSections]);
 
   const remainingCount = useMemo(
     () => toBuySections.reduce((count, section) => count + section.items.length, 0),
     [toBuySections],
   );
+  const total = remainingCount + ticked.length;
 
   const prevRemainingRef = useRef<number | null>(null);
   const celebrationReadyRef = useRef(false);
@@ -320,85 +286,135 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
     celebrationReadyRef.current = true;
   }, [remainingCount]);
 
-  const isEmpty = toBuySections.length === 0 && gotIt.length === 0;
+  const tickedPanelId = "sorted-ticked-off";
 
   return (
-    <div className="flex flex-col gap-5">
-      <PageHeader
-        actions={
-          <Button asChild size="sm" variant="outline">
-            <Link to={pantryPath(pantryId, "shopping")}>
-              <ArrowLeft className="size-4" />
-              Back
-            </Link>
-          </Button>
-        }
-        description="By aisle"
-        title="Sorted by aisle"
-      />
+    <div className="flex flex-col gap-3 pb-4">
       <ShoppingOfflineBanner pantryId={pantryId} />
+      <header className="flex flex-col gap-3 pt-1">
+        <Link
+          className="-ml-1 inline-flex w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          to={pantryPath(pantryId, "shopping")}
+        >
+          <ChevronLeft aria-hidden className="size-4" />
+          Menu
+        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-xl font-extrabold uppercase tracking-[0.08em]">In the shop</h1>
+          <KeepScreenOnToggle />
+        </div>
+        {total > 0 ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-semibold text-foreground/85" id="sorted-progress">
+              {ticked.length} of {total} ticked
+            </p>
+            <div
+              aria-labelledby="sorted-progress"
+              aria-valuemax={total}
+              aria-valuemin={0}
+              aria-valuenow={ticked.length}
+              className="h-1.5 overflow-hidden rounded-full bg-secondary"
+              role="progressbar"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-300"
+                style={{ width: `${Math.round((ticked.length / total) * 100)}%` }}
+              />
+            </div>
+          </div>
+        ) : null}
+      </header>
 
-      {isEmpty ? (
-        <Card>
-          <CardContent className="pt-6 text-sm text-muted-foreground">
-            Nothing to shop for.
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          {toBuySections.length > 0 ? (
-            toBuySections.map(({ section, items }) => (
-              <Card key={section}>
-                <CardHeader>
-                  <CardTitle className="text-base uppercase tracking-[0.06em]">{section}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-0">
-                  {items.map((item) => (
-                    <SortedItemRow
-                      action={action}
-                      item={item}
-                      key={item.canonicalName}
-                      pantryId={pantryId}
-                      section={section}
-                    />
-                  ))}
-                </CardContent>
-              </Card>
-            ))
-          ) : (
-            <Card>
-              <CardContent className="pt-6 text-sm text-muted-foreground">All done.</CardContent>
-            </Card>
-          )}
+      {total === 0 ? (
+        <CardList className="rounded-xl">
+          <CardListItem className="flex flex-col items-start gap-2 px-4 py-4 text-sm text-muted-foreground">
+            Nothing to shop for yet.
+            <Link
+              className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+              to={pantryPath(pantryId, "shopping")}
+            >
+              Plan the menu
+            </Link>
+          </CardListItem>
+        </CardList>
+      ) : null}
 
-          {gotIt.length > 0 ? (
-            <Card>
-              <CardContent className="pt-4">
-                <ShoppingGotItSection
-                  count={gotIt.length}
-                  onResetAll={() => {
-                    void submitShoppingMutation({
-                      pantryId,
-                      action,
-                      fields: { intent: "clear-all-purchased" },
-                    });
-                  }}
-                >
-                  {gotIt.map((item) => (
-                    <SortedItemRow
-                      action={action}
-                      item={item}
-                      key={item.canonicalName}
-                      pantryId={pantryId}
-                      section={item.section || getIngredientSection(item.name)}
-                    />
-                  ))}
-                </ShoppingGotItSection>
-              </CardContent>
-            </Card>
+      {total > 0 && remainingCount === 0 ? (
+        <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-6 text-center">
+          <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Check aria-hidden className="size-6" strokeWidth={3} />
+          </span>
+          <p className="text-lg font-bold">Got everything</p>
+        </div>
+      ) : null}
+
+      {toBuySections.map(({ section, items }) => (
+        <section aria-label={section} key={section}>
+          <h2 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 bg-background px-1 pt-2 pb-1.5 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+            <SectionSwatch section={section} />
+            {section}
+          </h2>
+          <CardList className="overflow-visible rounded-xl">
+            {items.map((item) => (
+              <SortedItemRow
+                action={action}
+                item={item}
+                key={item.canonicalName}
+                pantryId={pantryId}
+                section={section}
+              />
+            ))}
+          </CardList>
+        </section>
+      ))}
+
+      {ticked.length > 0 ? (
+        <section className="mt-2" aria-label="Ticked off">
+          <div className="flex items-center gap-1">
+            <button
+              aria-controls={tickedOpen ? tickedPanelId : undefined}
+              aria-expanded={tickedOpen}
+              className="-ml-1 flex min-h-11 flex-1 items-center gap-2 rounded-lg px-1 text-left text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => setTickedOpen((current) => !current)}
+              type="button"
+            >
+              <ChevronRight
+                aria-hidden
+                className={cn("size-4 transition-transform", tickedOpen && "rotate-90")}
+              />
+              Ticked off ({ticked.length})
+            </button>
+            <button
+              aria-label={`Untick all ${ticked.length}`}
+              className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => {
+                void submitShoppingMutation({
+                  pantryId,
+                  action,
+                  fields: { intent: "clear-all-purchased" },
+                });
+              }}
+              title="Untick all"
+              type="button"
+            >
+              <RotateCcw aria-hidden className="size-4" />
+            </button>
+          </div>
+          {tickedOpen ? (
+            <CardList className="overflow-visible rounded-xl bg-card/60" id={tickedPanelId}>
+              {ticked.map((item) => (
+                <SortedItemRow
+                  action={action}
+                  item={item}
+                  key={item.canonicalName}
+                  pantryId={pantryId}
+                  section={item.section || getIngredientSection(item.name)}
+                />
+              ))}
+            </CardList>
           ) : null}
-        </>
-      )}
+        </section>
+      ) : null}
     </div>
   );
 }

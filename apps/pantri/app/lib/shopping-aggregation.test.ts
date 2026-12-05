@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   aggregateIngredients,
-  getSortedQuantityBadge,
+  itemSources,
+  ODD_BITS_SOURCE,
   type ShoppingLine,
+  sortedPillQuantity,
 } from "./shopping-aggregation";
 
 function line(overrides: Partial<ShoppingLine> & { name: string }): ShoppingLine {
@@ -38,7 +40,7 @@ describe("aggregateIngredients", () => {
     expect(result[0].amounts).toEqual([{ amount: 400, unit: "g" }]);
     expect(result[0].instanceCount).toBe(2);
     expect(result[0].sources).toEqual(["Carbonara", "Carbonara"]);
-    expect(getSortedQuantityBadge(result[0])).toBe("0/2");
+    expect(sortedPillQuantity(result[0])).toBe(result[0].quantityLabel);
   });
 
   it("sums compatible mass units, preferring kg when present", () => {
@@ -58,7 +60,7 @@ describe("aggregateIngredients", () => {
     ]);
 
     expect(result[0].amounts).toEqual([{ amount: 727, unit: "g" }]);
-    expect(getSortedQuantityBadge(result[0])).toBe("0/2");
+    expect(sortedPillQuantity(result[0])).toBe(result[0].quantityLabel);
   });
 
   it("sums compatible volume units", () => {
@@ -159,98 +161,85 @@ describe("aggregateIngredients", () => {
   });
 });
 
-describe("getSortedQuantityBadge", () => {
-  it("shows instance progress for multiple lines without amounts", () => {
+describe("sortedPillQuantity", () => {
+  it("counts lines without amounts", () => {
     const [garlic] = aggregateIngredients([
       line({ name: "garlic", source: "Chip chip cassoulet" }),
       line({ name: "garlic", source: "Shepherds pie" }),
     ]);
-
-    expect(getSortedQuantityBadge(garlic)).toBe("0/2");
+    expect(sortedPillQuantity(garlic)).toBe("\u00d72");
   });
 
-  it("shows instance progress when some amounts are missing", () => {
+  it("hides the pill for a single unspecified line", () => {
+    const [garlic] = aggregateIngredients([line({ name: "garlic", source: "Cassoulet" })]);
+    expect(sortedPillQuantity(garlic)).toBeNull();
+  });
+
+  it("sums measured lines and ignores bare ones", () => {
     const [garlic] = aggregateIngredients([
       line({ name: "garlic", amount: 2, unit: "clove", source: "Stew" }),
       line({ name: "garlic", amount: 3, unit: "clove", source: "Soup" }),
       line({ name: "garlic", source: "Shepherds pie" }),
     ]);
-
-    expect(getSortedQuantityBadge(garlic)).toBe("0/3");
+    expect(sortedPillQuantity(garlic)).toBe("5 cloves");
     expect(garlic.instances.map((instance) => instance.quantityText)).toEqual([
       "2 cloves",
       "3 cloves",
-      "—",
+      "\u2014",
     ]);
   });
 
-  it("shows instance progress instead of summed total for multiple lines", () => {
-    const [garlic] = aggregateIngredients([
-      line({ name: "garlic", amount: 2, unit: "clove", source: "Stew" }),
-      line({ name: "garlic", amount: 3, unit: "clove", source: "Soup" }),
-    ]);
-
-    expect(getSortedQuantityBadge(garlic)).toBe("0/2");
-    expect(garlic.amounts).toEqual([{ amount: 5, unit: "clove" }]);
-  });
-
-  it("shows instance progress for compatible mass units across recipes", () => {
+  it("converts compatible mass units", () => {
     const [flour] = aggregateIngredients([
       line({ name: "flour", amount: 500, unit: "g", source: "Bread" }),
       line({ name: "flour", amount: 500, unit: "g", source: "Cake" }),
     ]);
-
-    expect(flour.amounts).toEqual([{ amount: 1, unit: "kg" }]);
-    expect(getSortedQuantityBadge(flour)).toBe("0/2");
+    expect(sortedPillQuantity(flour)).toBe("1kg");
   });
 
-  it("hides badge for a single unspecified line", () => {
-    const [garlic] = aggregateIngredients([line({ name: "garlic", source: "Cassoulet" })]);
-
-    expect(getSortedQuantityBadge(garlic)).toBeNull();
-  });
-
-  it("shows amount for a single recipe with a quantity", () => {
-    const [flour] = aggregateIngredients([
-      line({ name: "flour", amount: 500, unit: "g", source: "Bread" }),
+  it("shows plain counts as \u00d7N", () => {
+    const [sausage] = aggregateIngredients([
+      line({ name: "sausage", amount: 8, unit: null, source: "Traybake" }),
+      line({ name: "sausage", amount: 8, unit: "each", source: "Traybake" }),
     ]);
-
-    expect(getSortedQuantityBadge(flour)).toBe("500g");
+    expect(sortedPillQuantity(sausage)).toBe("\u00d716");
   });
 
-  it("shows instance progress for multiple lines on one recipe", () => {
+  it("joins amounts that cannot be added", () => {
     const [chicken] = aggregateIngredients([
       line({ name: "chicken", amount: 500, unit: "g", source: "Curry" }),
       line({ name: "chicken", amount: 2, unit: null, source: "Curry" }),
     ]);
-
-    expect(getSortedQuantityBadge(chicken)).toBe("0/2");
+    expect(sortedPillQuantity(chicken)).toBe("500g + \u00d72");
   });
 
-  it("shows only progress when partially purchased", () => {
-    const [carrots] = aggregateIngredients([
-      line({ name: "carrots", source: "Bean soup", purchased: false }),
-      line({ name: "carrots", source: "Shepherds pie", purchased: true }),
+  it("shows only what is left to buy when partly ticked", () => {
+    const [flour] = aggregateIngredients([
+      line({ name: "flour", amount: 500, unit: "g", source: "Bread", purchased: true }),
+      line({ name: "flour", amount: 200, unit: "g", source: "Cake" }),
     ]);
-
-    expect(getSortedQuantityBadge(carrots)).toBe("1/2");
+    expect(sortedPillQuantity(flour)).toBe("200g");
   });
 
-  it("shows only progress when partially purchased", () => {
-    const [carrots] = aggregateIngredients([
-      line({ name: "carrots", source: "Bean soup", purchased: false }),
-      line({ name: "carrots", source: "Shepherds pie", purchased: true }),
+  it("shows the whole amount once everything is ticked", () => {
+    const [flour] = aggregateIngredients([
+      line({ name: "flour", amount: 500, unit: "g", source: "Bread", purchased: true }),
+      line({ name: "flour", amount: 200, unit: "g", source: "Cake", purchased: true }),
     ]);
-
-    expect(getSortedQuantityBadge(carrots)).toBe("1/2");
+    expect(sortedPillQuantity(flour)).toBe("700g");
   });
+});
 
-  it("shows full progress when every instance is purchased", () => {
-    const [garlic] = aggregateIngredients([
-      line({ name: "garlic", amount: 3, unit: "clove", source: "Stew", purchased: true }),
-      line({ name: "garlic", amount: 3, unit: "clove", source: "Soup", purchased: true }),
+describe("itemSources", () => {
+  it("merges copies of a recipe and keeps odd bits apart", () => {
+    const [onion] = aggregateIngredients([
+      line({ name: "onion", amount: 2, unit: null, source: "Traybake" }),
+      line({ name: "onion", amount: 2, unit: null, source: "Traybake", purchased: true }),
+      line({ name: "onion", source: ODD_BITS_SOURCE }),
     ]);
-
-    expect(getSortedQuantityBadge(garlic)).toBe("2/2");
+    expect(itemSources(onion)).toEqual([
+      { source: "Traybake", oddBits: false, copies: 2, quantity: "\u00d74", purchased: false },
+      { source: ODD_BITS_SOURCE, oddBits: true, copies: 1, quantity: null, purchased: false },
+    ]);
   });
 });
