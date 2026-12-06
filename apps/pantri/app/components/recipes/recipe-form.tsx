@@ -1,5 +1,15 @@
 import { ChevronDown, ChevronUp, Link2, Loader2, Plus, Trash2 } from "lucide-react";
-import { type ClipboardEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Form, useNavigation } from "react-router";
 
 import { IngredientEditorRow } from "~/components/recipes/ingredient-editor-row";
@@ -10,19 +20,21 @@ import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { isImportableLink } from "~/lib/importable-link";
 import { ingredientsFromPaste, stepsFromPaste } from "~/lib/paste-list";
+import {
+  clearRecipeDraft,
+  parseRecipeDraft,
+  type RecipeFormValues,
+  readRecipeDraftRaw,
+  recipeValuesFingerprint,
+  saveRecipeDraft,
+  subscribeRecipeDrafts,
+} from "~/lib/recipe-draft";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 
 type IngredientRow = RecipeIngredient & { key: string };
 type StepRow = RecipeStep & { key: string };
 
-export type RecipeFormDefaultValues = {
-  name: string;
-  description: string;
-  link: string;
-  servings: string;
-  ingredients: RecipeIngredient[];
-  steps: RecipeStep[];
-};
+export type RecipeFormDefaultValues = RecipeFormValues;
 
 export const emptyRecipeFormDefaultValues: RecipeFormDefaultValues = {
   name: "",
@@ -48,17 +60,130 @@ function toStepRows(steps: RecipeStep[]): StepRow[] {
   return steps.map((step) => ({ ...step, key: crypto.randomUUID() }));
 }
 
-export function RecipeForm({
-  defaultValues,
-  submitLabel,
-  error,
-  importLinkAction,
-}: {
+type RecipeFormProps = {
   defaultValues: RecipeFormDefaultValues;
   submitLabel: string;
   error?: string;
   /** Where to post the Link field to read the recipe from it (new recipes only). */
   importLinkAction?: string;
+  /**
+   * Keeps unsaved work on this device under this key, so it survives the tab
+   * being closed or reloaded (Android drops background tabs), until it's saved.
+   */
+  draftKey?: string;
+};
+
+export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProps) {
+  const [values, setValues] = useState(defaultValues);
+  const [formVersion, setFormVersion] = useState(0);
+  // True once this page owns the stored draft: after Restore or Discard, or once
+  // it saves typing with no older draft waiting. Only an older draft is offered.
+  const [settled, setSettled] = useState(false);
+  // The edit page builds a fresh object each render; read the latest without re-running.
+  const defaultValuesRef = useRef(defaultValues);
+  defaultValuesRef.current = defaultValues;
+  const onScreenRef = useRef(defaultValues);
+
+  // The server can't see this device's storage: it renders no offer, and the
+  // browser shows one once hydrated if a draft is waiting.
+  const storedDraft = useSyncExternalStore(
+    subscribeRecipeDrafts,
+    () => (draftKey ? readRecipeDraftRaw(draftKey) : null),
+    () => null,
+  );
+  const draft = useMemo(
+    () => parseRecipeDraft(storedDraft, defaultValues),
+    [storedDraft, defaultValues],
+  );
+  // Offered until it's restored or discarded. Typing meanwhile doesn't replace it.
+  const offer =
+    draft && !settled && recipeValuesFingerprint(draft.values) !== recipeValuesFingerprint(values)
+      ? draft
+      : null;
+
+  // Submitting clears the draft. A save that fails leaves the form on screen,
+  // so keep it again.
+  useEffect(() => {
+    if (props.error && draftKey) {
+      saveRecipeDraft(draftKey, defaultValuesRef.current, onScreenRef.current);
+    }
+  }, [props.error, draftKey]);
+
+  function restoreDraft() {
+    if (!offer) return;
+    setSettled(true);
+    onScreenRef.current = offer.values;
+    setValues(offer.values);
+    setFormVersion((version) => version + 1);
+  }
+
+  function discardDraft() {
+    setSettled(true);
+    if (!draftKey) return;
+    clearRecipeDraft(draftKey);
+    // Keep anything typed while the offer was showing in its place.
+    saveRecipeDraft(draftKey, defaultValuesRef.current, onScreenRef.current);
+  }
+
+  return (
+    <RecipeFormFields
+      {...props}
+      defaultValues={values}
+      key={formVersion}
+      notice={
+        offer ? (
+          <div
+            className="flex flex-col gap-2 rounded-md border border-primary/30 bg-card px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+            role="status"
+          >
+            <p>You have unsaved changes from {formatDraftAge(offer.savedAt)}.</p>
+            <div className="flex shrink-0 gap-2">
+              <Button onClick={restoreDraft} size="sm" type="button">
+                Restore
+              </Button>
+              <Button onClick={discardDraft} size="sm" type="button" variant="ghost">
+                Discard
+              </Button>
+            </div>
+          </div>
+        ) : null
+      }
+      onSubmit={() => {
+        if (draftKey) clearRecipeDraft(draftKey);
+      }}
+      onValuesChange={(next) => {
+        onScreenRef.current = next;
+        // Leave a waiting draft alone until it's restored or discarded.
+        if (!draftKey || offer) return;
+        if (!settled) setSettled(true);
+        saveRecipeDraft(draftKey, defaultValuesRef.current, next);
+      }}
+    />
+  );
+}
+
+function formatDraftAge(savedAt: number): string {
+  const minutes = Math.round((Date.now() - savedAt) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function RecipeFormFields({
+  defaultValues,
+  submitLabel,
+  error,
+  importLinkAction,
+  notice,
+  onSubmit,
+  onValuesChange,
+}: Omit<RecipeFormProps, "draftKey"> & {
+  notice?: ReactNode;
+  onSubmit?: () => void;
+  onValuesChange?: (values: RecipeFormValues) => void;
 }) {
   const [ingredients, setIngredients] = useState<IngredientRow[]>(() =>
     toIngredientRows(defaultValues.ingredients),
@@ -73,6 +198,35 @@ export function RecipeForm({
   const saving = posting && !importing;
   const [link, setLink] = useState(defaultValues.link);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  /** Tell the parent what the form holds now; called from the handlers that change it. */
+  function reportValues(rows = { ingredients, steps }) {
+    const form = formRef.current;
+    if (!form || !onValuesChange) return;
+    const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? "");
+    onValuesChange({
+      name: text("name"),
+      description: text("description"),
+      link: text("link"),
+      servings: text("servings"),
+      ingredients: rows.ingredients.map(({ key: _key, ...ingredient }) => ingredient),
+      steps: rows.steps.map((row, order) => ({ order, text: row.text })),
+    });
+  }
+
+  function changeIngredients(update: (rows: IngredientRow[]) => IngredientRow[]) {
+    const next = update(ingredients);
+    setIngredients(next);
+    reportValues({ ingredients: next, steps });
+  }
+
+  function changeSteps(update: (rows: StepRow[]) => StepRow[]) {
+    const next = update(steps);
+    setSteps(next);
+    reportValues({ ingredients, steps: next });
+  }
 
   // The save bar is at the bottom; bring a save error into view so it isn't missed.
   useEffect(() => {
@@ -81,12 +235,12 @@ export function RecipeForm({
   }, [error]);
 
   function updateIngredient(key: string, patch: Partial<RecipeIngredient>) {
-    setIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+    changeIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
   function addIngredient(afterKey?: string) {
     const key = crypto.randomUUID();
-    setIngredients((rows) => {
+    changeIngredients((rows) => {
       const row = emptyIngredientRow(key);
       if (!afterKey) return [...rows, row];
       const index = rows.findIndex((candidate) => candidate.key === afterKey);
@@ -99,7 +253,7 @@ export function RecipeForm({
   }
 
   function removeIngredient(key: string) {
-    setIngredients((rows) => {
+    changeIngredients((rows) => {
       const next = rows.filter((row) => row.key !== key);
       return next.length === 0 ? [emptyIngredientRow()] : next;
     });
@@ -126,7 +280,7 @@ export function RecipeForm({
     const pasted = ingredientsFromPaste(event.clipboardData.getData("text"));
     if (!pasted) return;
     event.preventDefault();
-    setIngredients((rows) => {
+    changeIngredients((rows) => {
       const index = rows.findIndex((row) => row.key === key);
       const current = rows[index];
       const added = pasted.map((ingredient) => ({
@@ -149,7 +303,7 @@ export function RecipeForm({
     const pasted = stepsFromPaste(event.clipboardData.getData("text"));
     if (!pasted) return;
     event.preventDefault();
-    setSteps((rows) => {
+    changeSteps((rows) => {
       const index = rows.findIndex((row) => row.key === key);
       const current = rows[index];
       const added = pasted.map((text) => ({ key: crypto.randomUUID(), order: 0, text }));
@@ -163,22 +317,22 @@ export function RecipeForm({
   }
 
   function updateStep(key: string, text: string) {
-    setSteps((rows) => rows.map((row) => (row.key === key ? { ...row, text } : row)));
+    changeSteps((rows) => rows.map((row) => (row.key === key ? { ...row, text } : row)));
   }
 
   function addStep() {
-    setSteps((rows) => [...rows, { key: crypto.randomUUID(), order: rows.length, text: "" }]);
+    changeSteps((rows) => [...rows, { key: crypto.randomUUID(), order: rows.length, text: "" }]);
   }
 
   function removeStep(key: string) {
-    setSteps((rows) => {
+    changeSteps((rows) => {
       const next = rows.filter((row) => row.key !== key);
       return next.length === 0 ? toStepRows([]) : next;
     });
   }
 
   function moveStep(key: string, direction: -1 | 1) {
-    setSteps((rows) => {
+    changeSteps((rows) => {
       const index = rows.findIndex((row) => row.key === key);
       const target = index + direction;
       if (index === -1 || target < 0 || target >= rows.length) return rows;
@@ -207,7 +361,14 @@ export function RecipeForm({
     .map((row, order) => ({ order, text: row.text }));
 
   return (
-    <Form className="flex flex-col gap-6" method="post">
+    <Form
+      className="flex flex-col gap-6"
+      method="post"
+      onInput={() => reportValues()}
+      onSubmit={() => onSubmit?.()}
+      ref={formRef}
+    >
+      {notice}
       {error ? (
         <p
           className="rounded-md border border-destructive/40 bg-card px-3 py-2 text-sm text-destructive"
