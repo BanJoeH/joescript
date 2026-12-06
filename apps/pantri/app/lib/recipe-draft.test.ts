@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   clearRecipeDraft,
-  loadRecipeDraft,
+  parseRecipeDraft,
   RECIPE_DRAFT_MAX_AGE_MS,
   type RecipeFormValues,
+  readRecipeDraftRaw,
   recipeDraftKey,
   saveRecipeDraft,
+  subscribeRecipeDrafts,
 } from "./recipe-draft";
 
 function memoryStorage() {
@@ -42,10 +44,22 @@ describe("recipe drafts", () => {
     expect(recipeDraftKey("p1")).not.toBe(recipeDraftKey("p1", "r1"));
   });
 
-  it("saves typed work and restores it", () => {
+  it("saves typed work and reads it back", () => {
     const storage = memoryStorage();
     saveRecipeDraft(key, empty, typed, storage, 1000);
-    expect(loadRecipeDraft(key, empty, storage, 2000)).toEqual({ values: typed, savedAt: 1000 });
+    const raw = readRecipeDraftRaw(key, storage);
+    expect(parseRecipeDraft(raw, empty, 2000)).toEqual({ values: typed, savedAt: 1000 });
+  });
+
+  it("tells subscribers when a draft is saved or cleared", () => {
+    const storage = memoryStorage();
+    let calls = 0;
+    const unsubscribe = subscribeRecipeDrafts(() => calls++);
+    saveRecipeDraft(key, empty, typed, storage);
+    clearRecipeDraft(key, storage);
+    unsubscribe();
+    saveRecipeDraft(key, empty, typed, storage);
+    expect(calls).toBe(2);
   });
 
   it("forgets the draft once the form is back where it started", () => {
@@ -65,25 +79,25 @@ describe("recipe drafts", () => {
     expect(storage.items.size).toBe(0);
   });
 
-  it("drops a draft of an edit when the recipe has changed since", () => {
+  it("doesn't offer an edit draft when the recipe has changed since", () => {
     const storage = memoryStorage();
     const original = { ...typed, name: "Pancakes" };
     saveRecipeDraft(key, original, { ...original, servings: "4" }, storage);
-    const updatedElsewhere = { ...original, name: "Crêpes" };
-    expect(loadRecipeDraft(key, updatedElsewhere, storage)).toBeNull();
-    expect(storage.items.size).toBe(0);
+    const raw = readRecipeDraftRaw(key, storage);
+    expect(parseRecipeDraft(raw, original)).not.toBeNull();
+    expect(parseRecipeDraft(raw, { ...original, name: "Crêpes" })).toBeNull();
   });
 
-  it("drops old or unreadable drafts", () => {
+  it("ignores old or unreadable drafts", () => {
     const storage = memoryStorage();
     saveRecipeDraft(key, empty, typed, storage, 0);
-    expect(loadRecipeDraft(key, empty, storage, RECIPE_DRAFT_MAX_AGE_MS + 1)).toBeNull();
-
-    storage.setItem(key, "{not json");
-    expect(loadRecipeDraft(key, empty, storage)).toBeNull();
-
-    storage.setItem(key, JSON.stringify({ v: 1, savedAt: Date.now(), base: "x", values: {} }));
-    expect(loadRecipeDraft(key, empty, storage)).toBeNull();
+    const raw = readRecipeDraftRaw(key, storage);
+    expect(parseRecipeDraft(raw, empty, RECIPE_DRAFT_MAX_AGE_MS + 1)).toBeNull();
+    expect(parseRecipeDraft("{not json", empty)).toBeNull();
+    expect(
+      parseRecipeDraft(JSON.stringify({ v: 1, savedAt: Date.now(), base: "x", values: {} }), empty),
+    ).toBeNull();
+    expect(parseRecipeDraft(null, empty)).toBeNull();
   });
 
   it("clears on request and copes without storage", () => {
@@ -92,6 +106,6 @@ describe("recipe drafts", () => {
     clearRecipeDraft(key, storage);
     expect(storage.items.size).toBe(0);
     expect(() => saveRecipeDraft(key, empty, typed, null)).not.toThrow();
-    expect(loadRecipeDraft(key, empty, null)).toBeNull();
+    expect(readRecipeDraftRaw(key, null)).toBeNull();
   });
 });

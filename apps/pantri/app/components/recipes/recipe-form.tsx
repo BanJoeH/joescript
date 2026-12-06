@@ -5,8 +5,10 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { Form, useNavigation } from "react-router";
 
@@ -20,9 +22,12 @@ import { isImportableLink } from "~/lib/importable-link";
 import { ingredientsFromPaste, stepsFromPaste } from "~/lib/paste-list";
 import {
   clearRecipeDraft,
-  loadRecipeDraft,
+  parseRecipeDraft,
   type RecipeFormValues,
+  readRecipeDraftRaw,
+  recipeValuesFingerprint,
   saveRecipeDraft,
+  subscribeRecipeDrafts,
 } from "~/lib/recipe-draft";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 
@@ -71,23 +76,28 @@ type RecipeFormProps = {
 export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProps) {
   const [values, setValues] = useState(defaultValues);
   const [formVersion, setFormVersion] = useState(0);
-  const [restored, setRestored] = useState(false);
+  const [edited, setEdited] = useState(false);
   // The edit page builds a fresh object each render; read the latest without re-running.
   const defaultValuesRef = useRef(defaultValues);
   defaultValuesRef.current = defaultValues;
   const onScreenRef = useRef(defaultValues);
 
-  // Read the draft after hydration: the server can't see this device's storage,
-  // so reading it during render would make the first render differ.
-  useEffect(() => {
-    if (!draftKey) return;
-    const draft = loadRecipeDraft(draftKey, defaultValuesRef.current);
-    if (!draft) return;
-    onScreenRef.current = draft.values;
-    setValues(draft.values);
-    setFormVersion((version) => version + 1);
-    setRestored(true);
-  }, [draftKey]);
+  // The server can't see this device's storage: it renders no offer, and the
+  // browser shows one once hydrated if a draft is waiting.
+  const storedDraft = useSyncExternalStore(
+    subscribeRecipeDrafts,
+    () => (draftKey ? readRecipeDraftRaw(draftKey) : null),
+    () => null,
+  );
+  const draft = useMemo(
+    () => parseRecipeDraft(storedDraft, defaultValues),
+    [storedDraft, defaultValues],
+  );
+  // Offered until it's restored, discarded, or replaced by typing something new.
+  const offer =
+    draft && !edited && recipeValuesFingerprint(draft.values) !== recipeValuesFingerprint(values)
+      ? draft
+      : null;
 
   // Submitting clears the draft. A save that fails leaves the form on screen,
   // so keep it again.
@@ -97,12 +107,15 @@ export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProp
     }
   }, [props.error, draftKey]);
 
+  function restoreDraft() {
+    if (!offer) return;
+    onScreenRef.current = offer.values;
+    setValues(offer.values);
+    setFormVersion((version) => version + 1);
+  }
+
   function discardDraft() {
     if (draftKey) clearRecipeDraft(draftKey);
-    onScreenRef.current = defaultValuesRef.current;
-    setValues(defaultValuesRef.current);
-    setFormVersion((version) => version + 1);
-    setRestored(false);
   }
 
   return (
@@ -111,15 +124,20 @@ export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProp
       defaultValues={values}
       key={formVersion}
       notice={
-        restored ? (
+        offer ? (
           <div
-            className="flex items-center justify-between gap-3 rounded-md border border-primary/30 bg-card px-3 py-2 text-sm"
+            className="flex flex-col gap-2 rounded-md border border-primary/30 bg-card px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
             role="status"
           >
-            <p>Your unsaved changes were kept.</p>
-            <Button onClick={discardDraft} size="sm" type="button" variant="ghost">
-              Discard
-            </Button>
+            <p>You have unsaved changes from {formatDraftAge(offer.savedAt)}.</p>
+            <div className="flex shrink-0 gap-2">
+              <Button onClick={restoreDraft} size="sm" type="button">
+                Restore
+              </Button>
+              <Button onClick={discardDraft} size="sm" type="button" variant="ghost">
+                Discard
+              </Button>
+            </div>
           </div>
         ) : null
       }
@@ -128,10 +146,21 @@ export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProp
       }}
       onValuesChange={(next) => {
         onScreenRef.current = next;
+        if (!edited) setEdited(true);
         if (draftKey) saveRecipeDraft(draftKey, defaultValuesRef.current, next);
       }}
     />
   );
+}
+
+function formatDraftAge(savedAt: number): string {
+  const minutes = Math.round((Date.now() - savedAt) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
 }
 
 function RecipeFormFields({

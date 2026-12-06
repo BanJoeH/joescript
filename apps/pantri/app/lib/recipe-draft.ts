@@ -57,6 +57,34 @@ function defaultStorage(): DraftStorage | null {
   }
 }
 
+// Lets the form re-render when a draft is saved or cleared (here or in another tab).
+const listeners = new Set<() => void>();
+
+function notify() {
+  for (const listener of listeners) listener();
+}
+
+export function subscribeRecipeDrafts(listener: () => void): () => void {
+  listeners.add(listener);
+  if (typeof window !== "undefined") window.addEventListener("storage", listener);
+  return () => {
+    listeners.delete(listener);
+    if (typeof window !== "undefined") window.removeEventListener("storage", listener);
+  };
+}
+
+/** The stored draft as text, for `useSyncExternalStore` (a string compares by value). */
+export function readRecipeDraftRaw(
+  key: string,
+  storage: DraftStorage | null = defaultStorage(),
+): string | null {
+  try {
+    return storage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Keep the form's values, or forget them once they match where the form started
  * (nothing left to lose).
@@ -73,36 +101,37 @@ export function saveRecipeDraft(
     const baseFingerprint = recipeValuesFingerprint(base);
     if (recipeValuesFingerprint(values) === baseFingerprint) {
       storage.removeItem(key);
-      return;
+    } else {
+      const draft: StoredDraft = { v: 1, savedAt: now, base: baseFingerprint, values };
+      storage.setItem(key, JSON.stringify(draft));
     }
-    const draft: StoredDraft = { v: 1, savedAt: now, base: baseFingerprint, values };
-    storage.setItem(key, JSON.stringify(draft));
+    notify();
   } catch {
     // Storage full or blocked: drafts are a nicety, the form still works.
   }
 }
 
-/** The saved draft for this form, if it was made from the same starting point and is recent. */
-export function loadRecipeDraft(
-  key: string,
+/**
+ * A stored draft worth offering: made from the same starting point (so an edit
+ * draft isn't offered over newer changes to the recipe), recent, and well formed.
+ */
+export function parseRecipeDraft(
+  raw: string | null,
   base: RecipeFormValues,
-  storage: DraftStorage | null = defaultStorage(),
   now = Date.now(),
 ): { values: RecipeFormValues; savedAt: number } | null {
-  if (!storage) return null;
+  if (!raw) return null;
   try {
-    const raw = storage.getItem(key);
-    if (!raw) return null;
     const draft = JSON.parse(raw) as Partial<StoredDraft>;
-    const usable =
-      draft.v === 1 &&
-      typeof draft.savedAt === "number" &&
-      now - draft.savedAt < RECIPE_DRAFT_MAX_AGE_MS &&
-      draft.base === recipeValuesFingerprint(base) &&
-      isFormValues(draft.values) &&
-      recipeValuesFingerprint(draft.values) !== draft.base;
-    if (!usable || !draft.values || draft.savedAt === undefined) {
-      storage.removeItem(key);
+    const baseFingerprint = recipeValuesFingerprint(base);
+    if (
+      draft.v !== 1 ||
+      typeof draft.savedAt !== "number" ||
+      now - draft.savedAt >= RECIPE_DRAFT_MAX_AGE_MS ||
+      draft.base !== baseFingerprint ||
+      !isFormValues(draft.values) ||
+      recipeValuesFingerprint(draft.values) === baseFingerprint
+    ) {
       return null;
     }
     return { values: draft.values, savedAt: draft.savedAt };
@@ -114,6 +143,7 @@ export function loadRecipeDraft(
 export function clearRecipeDraft(key: string, storage: DraftStorage | null = defaultStorage()) {
   try {
     storage?.removeItem(key);
+    notify();
   } catch {
     // Nothing to do.
   }
