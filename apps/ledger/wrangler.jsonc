@@ -1,0 +1,66 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ledger-dev",
+  "compatibility_date": "2026-06-30",
+  "main": "./workers/app.ts",
+  "observability": {
+    "enabled": true
+  },
+  "placement": {
+    "mode": "smart"
+  },
+  "upload_source_maps": true,
+  "compatibility_flags": ["nodejs_compat"],
+  // Cloudflare Access only protects the custom domains. Keep every other
+  // hostname for this Worker switched off so nothing can bypass it.
+  "workers_dev": false,
+  "preview_urls": false,
+  // Workers Paid: the first full import of the Monzo sheet needs more than the
+  // default 30s of CPU. Daily runs use a small fraction of this.
+  "limits": {
+    "cpu_ms": 120000
+  },
+  "triggers": {
+    // Daily sync at 04:17 UTC. Sundays also run a full reconcile.
+    "crons": ["17 4 * * *"]
+  },
+  "routes": [
+    {
+      "pattern": "ledger-dev.joescript.io",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "BETTER_AUTH_URL": "https://ledger-dev.joescript.io",
+    "ENFORCE_ACCESS": "true",
+    // From Zero Trust → Settings → Custom Pages (team domain) and the Access
+    // application's Overview tab (AUD tag). Not secret.
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  },
+  "env": {
+    "production": {
+      "name": "ledger-prod",
+      "workers_dev": false,
+      "preview_urls": false,
+      "limits": {
+        "cpu_ms": 120000
+      },
+      "triggers": {
+        "crons": ["17 4 * * *"]
+      },
+      "routes": [
+        {
+          "pattern": "ledger.joescript.io",
+          "custom_domain": true
+        }
+      ],
+      "vars": {
+        "BETTER_AUTH_URL": "https://ledger.joescript.io",
+        "ENFORCE_ACCESS": "true",
+        "ACCESS_TEAM_DOMAIN": "",
+        "ACCESS_AUD": ""
+      }
+    }
+  }
+}
