@@ -149,3 +149,15 @@ describe("refineExtractedIngredients", () => {
     });
   });
 });
+
+describe("parseIngredientLine metric units", () => {
+  it("reads grams and millilitres with or without a space", () => {
+    expect(parseIngredientLine("200g flour")).toEqual({ name: "flour", amount: 200, unit: "g" });
+    expect(parseIngredientLine("200 g flour")).toEqual({ name: "flour", amount: 200, unit: "g" });
+    expect(parseIngredientLine("300ml milk")).toMatchObject({
+      name: "milk",
+      amount: 300,
+      unit: "ml",
+    });
+  });
+});

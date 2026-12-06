@@ -96,7 +96,7 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
 }
 
 const LEADING_UNIT_RE =
-  /^(tablespoons?|teaspoons?|tbsp\.?|tsp\.?|cups?|pounds?|lbs?\.?|ounces?|oz\.?|grams?|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|bunch(?:es)?|handfuls?)\b\s*/i;
+  /^(tablespoons?|teaspoons?|tbsp\.?|tsp\.?|cups?|pounds?|lbs?\.?|ounces?|oz\.?|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|bunch(?:es)?|handfuls?)\b\s*/i;
 
 const METRIC_CAN_RE = /^(\d+(?:\.\d+)?)\s*(g|kg|ml|l)\s+(?:can|cans|tin|tins)\s+(?:of\s+)?(.+)$/i;
 
@@ -175,6 +175,9 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
     });
     return refined[0] ?? null;
   }
+
+  // "200g flour" → "200 g flour", so the amount and unit are read like "200 g flour".
+  rest = rest.replace(/^(\d+(?:\.\d+)?)(g|kg|ml|l|oz|lbs?)\b/i, "$1 $2");
 
   let amount: number | null = null;
   const amountMatch = rest.match(/^(?:(\d+)\s+(\d+\/\d+)|(\d+\/\d+)|(\d+(?:\.\d+)?))\s+/);
