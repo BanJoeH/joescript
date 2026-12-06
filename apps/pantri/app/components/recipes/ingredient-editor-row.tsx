@@ -1,5 +1,13 @@
 import { StickyNote, Trash2, X } from "lucide-react";
-import { type AnimationEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type AnimationEvent,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import { QuantityInput } from "~/components/recipes/quantity-input";
 import { Button } from "~/components/ui/button";
@@ -22,6 +30,8 @@ type IngredientEditorRowProps = {
   onNotesChange: (notes: string) => void;
   onRemove: () => void;
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
+  /** Pasting into the quantity or the name. */
+  onPaste?: (event: ClipboardEvent<HTMLDivElement>) => void;
 };
 
 function IngredientNotesSheet({
@@ -136,6 +146,7 @@ export function IngredientEditorRow({
   onNotesChange,
   onRemove,
   onKeyDown,
+  onPaste,
 }: IngredientEditorRowProps) {
   const [notesOpen, setNotesOpen] = useState(false);
   const notesLabelId = useId();
@@ -145,7 +156,10 @@ export function IngredientEditorRow({
     : `Add notes${name.trim() ? ` for ${name}` : ""}`;
 
   return (
-    <div className="grid grid-cols-[6.5rem_1fr_auto] gap-2 overflow-visible sm:grid-cols-[7rem_1fr_auto]">
+    <div
+      className="grid grid-cols-[6.5rem_1fr_auto] gap-2 overflow-visible sm:grid-cols-[7rem_1fr_auto]"
+      onPaste={onPaste}
+    >
       <QuantityInput
         amount={amount}
         autoFocus={autoFocusQuantity}

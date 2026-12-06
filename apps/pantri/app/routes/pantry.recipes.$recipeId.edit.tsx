@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-
+import { BackHeader } from "~/components/back-header";
 import { ConfirmSheet } from "~/components/confirm-sheet";
 import { DeleteForm } from "~/components/delete-form";
-import { Link } from "~/components/link";
-import { PageHeader } from "~/components/page-header";
 import { RecipeForm } from "~/components/recipes/recipe-form";
 import { pantryPath } from "~/lib/pantry-path";
+import { recipeDraftKey } from "~/lib/recipe-draft";
 
 import type { Route } from "./+types/pantry.recipes.$recipeId.edit";
 
@@ -41,21 +40,10 @@ export default function EditRecipePage({ loaderData, actionData }: Route.Compone
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
+      <BackHeader
         actions={<DeleteForm confirmMessage={`Delete "${recipe.name}"?`} />}
-        description={
-          <>
-            <Link className="hover:underline" to={pantryPath(pantryId, "recipes")}>
-              Recipes
-            </Link>{" "}
-            /{" "}
-            <Link className="hover:underline" to={pantryPath(pantryId, `recipes/${recipe.id}`)}>
-              {recipe.name}
-            </Link>{" "}
-            / Edit
-          </>
-        }
-        title={recipe.name}
+        back={{ to: pantryPath(pantryId, `recipes/${recipe.id}`), label: recipe.name }}
+        title="Edit recipe"
       />
 
       <RecipeForm
@@ -67,6 +55,7 @@ export default function EditRecipePage({ loaderData, actionData }: Route.Compone
           ingredients: recipe.ingredients,
           steps: recipe.steps,
         }}
+        draftKey={recipeDraftKey(pantryId, recipe.id)}
         error={actionData?.error}
         submitLabel="Save recipe"
       />

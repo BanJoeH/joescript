@@ -1,8 +1,17 @@
-import { ImagePlus, Link2, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
+import {
+  Camera,
+  ChevronRight,
+  ImagePlus,
+  Link2,
+  Loader2,
+  PenLine,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Form, useNavigation, useSubmit } from "react-router";
+import { BackHeader } from "~/components/back-header";
 import { Link } from "~/components/link";
-import { PageHeader } from "~/components/page-header";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
@@ -11,12 +20,12 @@ import { MAX_PHOTOS_PER_IMPORT } from "~/lib/photos";
 import { resizeImageFiles } from "~/lib/resize-image";
 import { cn } from "~/lib/utils";
 
-import type { Route } from "./+types/pantry.recipes.import-photos";
+import type { Route } from "./+types/pantry.recipes.add";
 
-export { action, loader } from "./pantry.recipes.import-photos.server";
+export { action, loader } from "./pantry.recipes.add.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Import recipe · Pantri" }];
+  return [{ title: "Add recipe · Pantri" }];
 }
 
 type StagingPhoto = {
@@ -48,11 +57,12 @@ function StatusBanner({
   );
 }
 
-export default function ImportPhotosPage({ loaderData, actionData }: Route.ComponentProps) {
+export default function AddRecipePage({ loaderData, actionData }: Route.ComponentProps) {
   const { pendingPhotos, pantryId } = loaderData;
   const navigation = useNavigation();
   const submit = useSubmit();
   const inputId = useId();
+  const cameraInputId = useId();
 
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -135,7 +145,7 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
     if (files.length > 0) void uploadFiles(files);
   }
 
-  function handleDrop(event: React.DragEvent<HTMLLabelElement>) {
+  function handleDrop(event: React.DragEvent<HTMLFieldSetElement>) {
     event.preventDefault();
     setDragOver(false);
     if (busy) return;
@@ -148,20 +158,13 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        description={
-          <>
-            <Link className="hover:underline" to={pantryPath(pantryId, "recipes")}>
-              Recipes
-            </Link>{" "}
-            / Import
-          </>
-        }
-        title="Import recipe"
+      <BackHeader
+        back={{ to: pantryPath(pantryId, "recipes"), label: "Recipes" }}
+        title="Add recipe"
       />
 
       {errorMessage ? (
-        <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p className="rounded-md border border-destructive/40 bg-card px-3 py-2 text-sm text-destructive">
           {errorMessage}
         </p>
       ) : null}
@@ -177,12 +180,24 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
       {extracting ? <StatusBanner tone="accent">Reading recipe…</StatusBanner> : null}
       {removing ? <StatusBanner>Removing photo…</StatusBanner> : null}
 
+      <Link
+        className="flex items-center gap-3 rounded-md border-[1.5px] border-border bg-card px-4 py-3 text-card-foreground shadow-[4px_4px_8px_0_rgba(0,0,0,0.2)] transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        to={pantryPath(pantryId, "recipes/new")}
+      >
+        <PenLine aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Type it in</span>
+          <span className="block text-sm text-muted-foreground">
+            Add the ingredients and steps yourself.
+          </span>
+        </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
+
       <Card>
         <CardHeader>
           <CardTitle>From a link</CardTitle>
-          <CardDescription>
-            Paste a recipe webpage. Structured recipe data is used when the site provides it.
-          </CardDescription>
+          <CardDescription>Paste the address of a recipe page to read it in.</CardDescription>
         </CardHeader>
         <CardContent>
           <Form className="flex flex-col gap-3 sm:flex-row" method="post">
@@ -191,6 +206,7 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
               aria-label="Recipe link"
               autoComplete="url"
               className="sm:flex-1"
+              defaultValue={actionData && "url" in actionData ? actionData.url : undefined}
               disabled={busy}
               inputMode="url"
               name="url"
@@ -216,20 +232,19 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
 
       <Card>
         <CardHeader>
-          <CardTitle>Upload photos</CardTitle>
+          <CardTitle>From photos</CardTitle>
           <CardDescription>
-            Photos of a recipe card, cookbook page, or screenshot. Large images are resized
-            automatically.
+            A recipe card, a cookbook page or a screenshot. Several photos make one recipe.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <label
+          <fieldset
+            aria-label="Add photos"
             className={cn(
-              "relative block rounded-xl border border-dashed px-4 py-8 text-center transition-colors",
+              "relative min-w-0 rounded-xl border border-dashed px-4 py-6 text-center transition-colors",
               dragOver ? "border-primary bg-primary/5" : "border-border bg-muted/20",
-              busy || slotsLeft === 0 ? "pointer-events-none opacity-60" : "cursor-pointer",
+              busy || slotsLeft === 0 ? "pointer-events-none opacity-60" : null,
             )}
-            htmlFor={inputId}
             onDragEnter={(event) => {
               event.preventDefault();
               setDragOver(true);
@@ -251,42 +266,60 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
               onChange={handleInputChange}
               type="file"
             />
+            {/* Opens the camera straight away on phones. */}
+            <input
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              className="sr-only"
+              disabled={busy || slotsLeft === 0}
+              id={cameraInputId}
+              onChange={handleInputChange}
+              type="file"
+            />
             <div className="mx-auto flex max-w-sm flex-col items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-full border bg-background">
-                <Upload className="size-5 text-muted-foreground" />
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium">
-                  {slotsLeft === 0
-                    ? "Photo limit reached"
-                    : dragOver
-                      ? "Drop to upload"
-                      : "Drag photos here"}
+              {uploading ? (
+                <p className="flex items-center gap-2 text-sm font-medium">
+                  <Loader2 className="size-4 animate-spin" />
+                  Uploading…
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  JPEG, PNG, or WebP · up to {slotsLeft} more · max {MAX_PHOTOS_PER_IMPORT} total
-                </p>
-              </div>
-              <span
-                className={cn(
-                  buttonVariants({ size: "sm", variant: "outline" }),
-                  "pointer-events-none",
-                )}
-              >
-                {uploading ? (
-                  <>
-                    <Loader2 className="animate-spin" />
-                    Uploading…
-                  </>
-                ) : (
-                  <>
-                    <ImagePlus />
-                    Choose photos
-                  </>
-                )}
-              </span>
+              ) : slotsLeft === 0 ? (
+                <p className="text-sm font-medium">Photo limit reached</p>
+              ) : (
+                <>
+                  <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+                    <label
+                      className={cn(
+                        buttonVariants(),
+                        "h-11 cursor-pointer sm:flex-1 [@media(pointer:fine)]:hidden",
+                      )}
+                      htmlFor={cameraInputId}
+                    >
+                      <Camera />
+                      Take photo
+                    </label>
+                    <label
+                      className={cn(
+                        buttonVariants({ variant: "outline" }),
+                        "h-11 cursor-pointer sm:flex-1",
+                      )}
+                      htmlFor={inputId}
+                    >
+                      <ImagePlus />
+                      Choose photos
+                    </label>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    <span className="hidden [@media(pointer:fine)]:inline">
+                      {dragOver ? "Drop to upload · " : "Or drag photos here · "}
+                    </span>
+                    {pendingPhotos.length === 0
+                      ? `Up to ${MAX_PHOTOS_PER_IMPORT} photos`
+                      : `Room for ${slotsLeft} more`}
+                  </p>
+                </>
+              )}
             </div>
-          </label>
+          </fieldset>
 
           {staging.length > 0 ? (
             <div className="space-y-2">

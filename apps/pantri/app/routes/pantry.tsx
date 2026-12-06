@@ -76,7 +76,7 @@ export default function PantryLayout({ loaderData }: Route.ComponentProps) {
 
   return (
     <>
-      <PantryLiveRevalidator pantryId={loaderData.pantryId} userId={loaderData.user.id} />
+      <PantryLiveRevalidator pantryId={loaderData.pantryId} />
       {/* Single drain for the whole pantry — avoids dual home/sorted drivers. */}
       <ShoppingOutboxDrain pantryId={loaderData.pantryId} />
       <Outlet />

@@ -50,14 +50,19 @@ export async function notifyPantryChange({
   return revision;
 }
 
+/**
+ * Tags the change with the device that made it, so only that device skips the
+ * refetch (your other devices still refresh). Falls back to the user for requests
+ * without a device cookie.
+ */
 export async function notifyPantryMutation(
-  context: Pick<PantriContext, "db" | "userId" | "pantryId">,
+  context: Pick<PantriContext, "db" | "userId" | "pantryId" | "deviceId">,
   env: Pick<Env, "PANTRY_HUB">,
 ) {
   return notifyPantryChange({
     db: context.db,
     env,
     pantryId: context.pantryId,
-    actorId: context.userId,
+    actorId: context.deviceId ?? context.userId,
   });
 }

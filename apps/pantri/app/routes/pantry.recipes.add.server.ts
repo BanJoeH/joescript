@@ -9,7 +9,7 @@ import { consumeAiUnits } from "~/services/ai-quota.server";
 import { extractRecipeFromPhotos, extractRecipeFromUrl } from "~/services/extract.server";
 import { notifyPantryMutation } from "~/services/realtime.server";
 
-import type { Route } from "./+types/pantry.recipes.import-photos";
+import type { Route } from "./+types/pantry.recipes.add";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { pantri, pantryId } = await requirePantriService(request, getPantriEnv(), params.pantryId);
@@ -118,7 +118,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "extract-url") {
-    const url = getString(formData, "url");
+    // The manual form's "Import from this link" sends its Link field instead.
+    const url = getString(formData, "url") || getString(formData, "link");
     if (!url) {
       return { error: "Paste a recipe link first." };
     }
@@ -150,7 +151,7 @@ export async function action({ request, params }: Route.ActionArgs) {
           : error instanceof Error
             ? error.message
             : "Could not import that recipe.";
-      return { error: message };
+      return { error: message, url };
     }
   }
 

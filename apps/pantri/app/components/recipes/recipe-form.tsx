@@ -1,6 +1,16 @@
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
-import { type KeyboardEvent, useId, useState } from "react";
-import { Form } from "react-router";
+import { ChevronDown, ChevronUp, Link2, Loader2, Plus, Trash2 } from "lucide-react";
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { Form, useNavigation } from "react-router";
 
 import { IngredientEditorRow } from "~/components/recipes/ingredient-editor-row";
 import { Button } from "~/components/ui/button";
@@ -8,19 +18,23 @@ import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
+import { isImportableLink } from "~/lib/importable-link";
+import { ingredientsFromPaste, stepsFromPaste } from "~/lib/paste-list";
+import {
+  clearRecipeDraft,
+  parseRecipeDraft,
+  type RecipeFormValues,
+  readRecipeDraftRaw,
+  recipeValuesFingerprint,
+  saveRecipeDraft,
+  subscribeRecipeDrafts,
+} from "~/lib/recipe-draft";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 
 type IngredientRow = RecipeIngredient & { key: string };
 type StepRow = RecipeStep & { key: string };
 
-export type RecipeFormDefaultValues = {
-  name: string;
-  description: string;
-  link: string;
-  servings: string;
-  ingredients: RecipeIngredient[];
-  steps: RecipeStep[];
-};
+export type RecipeFormDefaultValues = RecipeFormValues;
 
 export const emptyRecipeFormDefaultValues: RecipeFormDefaultValues = {
   name: "",
@@ -41,17 +55,135 @@ function toIngredientRows(ingredients: RecipeIngredient[]): IngredientRow[] {
 }
 
 function toStepRows(steps: RecipeStep[]): StepRow[] {
+  // Always one box to type or paste the method into; blank steps aren't saved.
+  if (steps.length === 0) return [{ key: crypto.randomUUID(), order: 0, text: "" }];
   return steps.map((step) => ({ ...step, key: crypto.randomUUID() }));
 }
 
-export function RecipeForm({
-  defaultValues,
-  submitLabel,
-  error,
-}: {
+type RecipeFormProps = {
   defaultValues: RecipeFormDefaultValues;
   submitLabel: string;
   error?: string;
+  /** Where to post the Link field to read the recipe from it (new recipes only). */
+  importLinkAction?: string;
+  /**
+   * Keeps unsaved work on this device under this key, so it survives the tab
+   * being closed or reloaded (Android drops background tabs), until it's saved.
+   */
+  draftKey?: string;
+};
+
+export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProps) {
+  const [values, setValues] = useState(defaultValues);
+  const [formVersion, setFormVersion] = useState(0);
+  // True once this page owns the stored draft: after Restore or Discard, or once
+  // it saves typing with no older draft waiting. Only an older draft is offered.
+  const [settled, setSettled] = useState(false);
+  // The edit page builds a fresh object each render; read the latest without re-running.
+  const defaultValuesRef = useRef(defaultValues);
+  defaultValuesRef.current = defaultValues;
+  const onScreenRef = useRef(defaultValues);
+
+  // The server can't see this device's storage: it renders no offer, and the
+  // browser shows one once hydrated if a draft is waiting.
+  const storedDraft = useSyncExternalStore(
+    subscribeRecipeDrafts,
+    () => (draftKey ? readRecipeDraftRaw(draftKey) : null),
+    () => null,
+  );
+  const draft = useMemo(
+    () => parseRecipeDraft(storedDraft, defaultValues),
+    [storedDraft, defaultValues],
+  );
+  // Offered until it's restored or discarded. Typing meanwhile doesn't replace it.
+  const offer =
+    draft && !settled && recipeValuesFingerprint(draft.values) !== recipeValuesFingerprint(values)
+      ? draft
+      : null;
+
+  // Submitting clears the draft. A save that fails leaves the form on screen,
+  // so keep it again.
+  useEffect(() => {
+    if (props.error && draftKey) {
+      saveRecipeDraft(draftKey, defaultValuesRef.current, onScreenRef.current);
+    }
+  }, [props.error, draftKey]);
+
+  function restoreDraft() {
+    if (!offer) return;
+    setSettled(true);
+    onScreenRef.current = offer.values;
+    setValues(offer.values);
+    setFormVersion((version) => version + 1);
+  }
+
+  function discardDraft() {
+    setSettled(true);
+    if (!draftKey) return;
+    clearRecipeDraft(draftKey);
+    // Keep anything typed while the offer was showing in its place.
+    saveRecipeDraft(draftKey, defaultValuesRef.current, onScreenRef.current);
+  }
+
+  return (
+    <RecipeFormFields
+      {...props}
+      defaultValues={values}
+      key={formVersion}
+      notice={
+        offer ? (
+          <div
+            className="flex flex-col gap-2 rounded-md border border-primary/30 bg-card px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between"
+            role="status"
+          >
+            <p>You have unsaved changes from {formatDraftAge(offer.savedAt)}.</p>
+            <div className="flex shrink-0 gap-2">
+              <Button onClick={restoreDraft} size="sm" type="button">
+                Restore
+              </Button>
+              <Button onClick={discardDraft} size="sm" type="button" variant="ghost">
+                Discard
+              </Button>
+            </div>
+          </div>
+        ) : null
+      }
+      onSubmit={() => {
+        if (draftKey) clearRecipeDraft(draftKey);
+      }}
+      onValuesChange={(next) => {
+        onScreenRef.current = next;
+        // Leave a waiting draft alone until it's restored or discarded.
+        if (!draftKey || offer) return;
+        if (!settled) setSettled(true);
+        saveRecipeDraft(draftKey, defaultValuesRef.current, next);
+      }}
+    />
+  );
+}
+
+function formatDraftAge(savedAt: number): string {
+  const minutes = Math.round((Date.now() - savedAt) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
+
+function RecipeFormFields({
+  defaultValues,
+  submitLabel,
+  error,
+  importLinkAction,
+  notice,
+  onSubmit,
+  onValuesChange,
+}: Omit<RecipeFormProps, "draftKey"> & {
+  notice?: ReactNode;
+  onSubmit?: () => void;
+  onValuesChange?: (values: RecipeFormValues) => void;
 }) {
   const [ingredients, setIngredients] = useState<IngredientRow[]>(() =>
     toIngredientRows(defaultValues.ingredients),
@@ -59,14 +191,56 @@ export function RecipeForm({
   const [steps, setSteps] = useState<StepRow[]>(() => toStepRows(defaultValues.steps));
   const [focusIngredientKey, setFocusIngredientKey] = useState<string | null>(null);
   const formId = useId();
+  const navigation = useNavigation();
+  const posting =
+    navigation.state === "submitting" && navigation.formMethod?.toLowerCase() === "post";
+  const importing = posting && navigation.formData?.get("intent") === "extract-url";
+  const saving = posting && !importing;
+  const [link, setLink] = useState(defaultValues.link);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  /** Tell the parent what the form holds now; called from the handlers that change it. */
+  function reportValues(rows = { ingredients, steps }) {
+    const form = formRef.current;
+    if (!form || !onValuesChange) return;
+    const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? "");
+    onValuesChange({
+      name: text("name"),
+      description: text("description"),
+      link: text("link"),
+      servings: text("servings"),
+      ingredients: rows.ingredients.map(({ key: _key, ...ingredient }) => ingredient),
+      steps: rows.steps.map((row, order) => ({ order, text: row.text })),
+    });
+  }
+
+  function changeIngredients(update: (rows: IngredientRow[]) => IngredientRow[]) {
+    const next = update(ingredients);
+    setIngredients(next);
+    reportValues({ ingredients: next, steps });
+  }
+
+  function changeSteps(update: (rows: StepRow[]) => StepRow[]) {
+    const next = update(steps);
+    setSteps(next);
+    reportValues({ ingredients, steps: next });
+  }
+
+  // The save bar is at the bottom; bring a save error into view so it isn't missed.
+  useEffect(() => {
+    if (!error) return;
+    errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
 
   function updateIngredient(key: string, patch: Partial<RecipeIngredient>) {
-    setIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+    changeIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
   function addIngredient(afterKey?: string) {
     const key = crypto.randomUUID();
-    setIngredients((rows) => {
+    changeIngredients((rows) => {
       const row = emptyIngredientRow(key);
       if (!afterKey) return [...rows, row];
       const index = rows.findIndex((candidate) => candidate.key === afterKey);
@@ -79,7 +253,7 @@ export function RecipeForm({
   }
 
   function removeIngredient(key: string) {
-    setIngredients((rows) => {
+    changeIngredients((rows) => {
       const next = rows.filter((row) => row.key !== key);
       return next.length === 0 ? [emptyIngredientRow()] : next;
     });
@@ -91,20 +265,74 @@ export function RecipeForm({
     addIngredient(key);
   }
 
+  const [pasteNote, setPasteNote] = useState<{
+    section: "ingredients" | "steps";
+    text: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!pasteNote) return;
+    const timer = window.setTimeout(() => setPasteNote(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [pasteNote]);
+
+  /** Pasting several lines into an ingredient adds one row per line. */
+  function onIngredientPaste(event: ClipboardEvent<HTMLDivElement>, key: string) {
+    const pasted = ingredientsFromPaste(event.clipboardData.getData("text"));
+    if (!pasted) return;
+    event.preventDefault();
+    changeIngredients((rows) => {
+      const index = rows.findIndex((row) => row.key === key);
+      const current = rows[index];
+      const added = pasted.map((ingredient) => ({
+        ...ingredient,
+        notes: ingredient.notes ?? "",
+        key: crypto.randomUUID(),
+      }));
+      if (!current) return [...rows, ...added];
+      // Fill the row pasted into when it's still empty, otherwise add below it.
+      const empty = !current.name.trim() && current.amount == null && !current.unit;
+      const next = [...rows];
+      next.splice(empty ? index : index + 1, empty ? 1 : 0, ...added);
+      return next;
+    });
+    setPasteNote({ section: "ingredients", text: `Added ${pasted.length} ingredients` });
+  }
+
+  /** Pasting several steps into a step adds one step each. */
+  function onStepPaste(event: ClipboardEvent<HTMLTextAreaElement>, key: string) {
+    const pasted = stepsFromPaste(event.clipboardData.getData("text"));
+    if (!pasted) return;
+    event.preventDefault();
+    changeSteps((rows) => {
+      const index = rows.findIndex((row) => row.key === key);
+      const current = rows[index];
+      const added = pasted.map((text) => ({ key: crypto.randomUUID(), order: 0, text }));
+      if (!current) return [...rows, ...added];
+      const empty = !current.text.trim();
+      const next = [...rows];
+      next.splice(empty ? index : index + 1, empty ? 1 : 0, ...added);
+      return next;
+    });
+    setPasteNote({ section: "steps", text: `Added ${pasted.length} steps` });
+  }
+
   function updateStep(key: string, text: string) {
-    setSteps((rows) => rows.map((row) => (row.key === key ? { ...row, text } : row)));
+    changeSteps((rows) => rows.map((row) => (row.key === key ? { ...row, text } : row)));
   }
 
   function addStep() {
-    setSteps((rows) => [...rows, { key: crypto.randomUUID(), order: rows.length, text: "" }]);
+    changeSteps((rows) => [...rows, { key: crypto.randomUUID(), order: rows.length, text: "" }]);
   }
 
   function removeStep(key: string) {
-    setSteps((rows) => rows.filter((row) => row.key !== key));
+    changeSteps((rows) => {
+      const next = rows.filter((row) => row.key !== key);
+      return next.length === 0 ? toStepRows([]) : next;
+    });
   }
 
   function moveStep(key: string, direction: -1 | 1) {
-    setSteps((rows) => {
+    changeSteps((rows) => {
       const index = rows.findIndex((row) => row.key === key);
       const target = index + direction;
       if (index === -1 || target < 0 || target >= rows.length) return rows;
@@ -121,14 +349,32 @@ export function RecipeForm({
       return trimmedNotes ? { ...rest, notes: trimmedNotes } : rest;
     });
 
+  // Only while nothing has been typed below, so importing can't throw work away.
+  const offerImport =
+    Boolean(importLinkAction) &&
+    isImportableLink(link) &&
+    cleanIngredients.length === 0 &&
+    steps.every((row) => row.text.trim().length === 0);
+
   const cleanSteps: RecipeStep[] = steps
     .filter((row) => row.text.trim().length > 0)
     .map((row, order) => ({ order, text: row.text }));
 
   return (
-    <Form className="flex flex-col gap-6" method="post">
+    <Form
+      className="flex flex-col gap-6"
+      method="post"
+      onInput={() => reportValues()}
+      onSubmit={() => onSubmit?.()}
+      ref={formRef}
+    >
+      {notice}
       {error ? (
-        <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p
+          className="rounded-md border border-destructive/40 bg-card px-3 py-2 text-sm text-destructive"
+          ref={errorRef}
+          role="alert"
+        >
           {error}
         </p>
       ) : null}
@@ -154,7 +400,7 @@ export function RecipeForm({
               defaultValue={defaultValues.description}
               id={`${formId}-description`}
               name="description"
-              placeholder="Weeknight chili mac with a crispy cheddar top."
+              placeholder="A quick weeknight curry with spinach and chickpeas."
               rows={3}
             />
           </div>
@@ -165,6 +411,7 @@ export function RecipeForm({
                 defaultValue={defaultValues.link}
                 id={`${formId}-link`}
                 name="link"
+                onChange={(event) => setLink(event.target.value)}
                 placeholder="https://..."
                 type="url"
               />
@@ -177,10 +424,29 @@ export function RecipeForm({
                 inputMode="numeric"
                 min={1}
                 name="servings"
+                placeholder="4"
                 type="number"
               />
             </div>
           </div>
+          {offerImport ? (
+            <div className="flex flex-col gap-2 rounded-md border border-primary/20 bg-primary/5 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <p>Read the ingredients and steps from this link?</p>
+              <Button
+                className="shrink-0"
+                disabled={posting}
+                formAction={importLinkAction}
+                formNoValidate
+                name="intent"
+                size="sm"
+                type="submit"
+                value="extract-url"
+              >
+                {importing ? <Loader2 className="animate-spin" /> : <Link2 />}
+                {importing ? "Reading…" : "Import from link"}
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -199,6 +465,7 @@ export function RecipeForm({
                 nameId={`${formId}-ingredient-${row.key}-name`}
                 notes={row.notes ?? ""}
                 onKeyDown={(event) => onIngredientKeyDown(event, row.key)}
+                onPaste={(event) => onIngredientPaste(event, row.key)}
                 onNameChange={(name) => updateIngredient(row.key, { name })}
                 onNotesChange={(notes) => updateIngredient(row.key, { notes })}
                 onQuantityChange={({ amount, unit }) => updateIngredient(row.key, { amount, unit })}
@@ -208,9 +475,16 @@ export function RecipeForm({
               />
             ))}
           </div>
-          <Button onClick={() => addIngredient()} size="sm" type="button" variant="outline">
-            <Plus className="size-4" /> Add ingredient
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button onClick={() => addIngredient()} size="sm" type="button" variant="outline">
+              <Plus className="size-4" /> Add ingredient
+            </Button>
+            <p aria-live="polite" className="text-xs text-muted-foreground">
+              {pasteNote?.section === "ingredients"
+                ? pasteNote.text
+                : "Tip: paste a whole list to add it in one go."}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -251,7 +525,8 @@ export function RecipeForm({
                   <Textarea
                     aria-label={`Step ${index + 1}`}
                     onChange={(event) => updateStep(row.key, event.target.value)}
-                    placeholder="Step"
+                    onPaste={(event) => onStepPaste(event, row.key)}
+                    placeholder={index === 0 ? "Heat the oil in a large pan…" : "Next step"}
                     rows={2}
                     value={row.text}
                   />
@@ -268,18 +543,28 @@ export function RecipeForm({
               ))}
             </div>
           )}
-          <Button onClick={addStep} size="sm" type="button" variant="outline">
-            <Plus className="size-4" /> Add step
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button onClick={addStep} size="sm" type="button" variant="outline">
+              <Plus className="size-4" /> Add step
+            </Button>
+            <p aria-live="polite" className="text-xs text-muted-foreground">
+              {pasteNote?.section === "steps"
+                ? pasteNote.text
+                : "Tip: paste the whole method to add every step."}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
       <input name="ingredientsJson" type="hidden" value={JSON.stringify(cleanIngredients)} />
       <input name="stepsJson" type="hidden" value={JSON.stringify(cleanSteps)} />
 
-      <Button className="self-start" type="submit">
-        {submitLabel}
-      </Button>
+      {/* Pinned to the bottom of the page, so Save is always in reach on a phone. */}
+      <div className="sticky bottom-0 z-20 -mx-1 border-t border-border bg-background px-1 py-3">
+        <Button className="h-11 w-full sm:w-auto" disabled={posting} type="submit">
+          {saving ? "Saving…" : submitLabel}
+        </Button>
+      </div>
     </Form>
   );
 }

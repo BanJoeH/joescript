@@ -5,6 +5,7 @@ import { redirect } from "react-router";
 import { pantries } from "~/db/schema";
 import { getPantriEnv } from "~/lib/context.server";
 import type { Database } from "~/lib/db.server";
+import { deviceIdFromCookies } from "~/lib/device-id";
 import type { PantriEnv } from "~/lib/env.server";
 import { assertPantryMember, getPantryIdFromRequest } from "~/lib/pantry-path.server";
 import { getCachedPantriService, getCachedSessionContext } from "~/lib/request-context.server";
@@ -71,6 +72,7 @@ async function loadPantriService(request: Request, env: PantriEnv, pantryId?: st
   const context: PantriContext = {
     db: sessionContext.db,
     userId: sessionContext.userId,
+    deviceId: deviceIdFromCookies(request.headers.get("Cookie")),
     pantryId: resolvedPantryId,
     photosBucket: workerEnv.PHOTOS,
     recipeShares: workerEnv.RECIPE_SHARES,
