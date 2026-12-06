@@ -1,4 +1,5 @@
 import {
+  CircleAlert,
   LayoutDashboard,
   List,
   ListFilter,
@@ -7,7 +8,7 @@ import {
   Repeat,
   Settings,
 } from "lucide-react";
-import { Form, NavLink } from "react-router";
+import { Form, Link, NavLink } from "react-router";
 
 import { LedgerBrand } from "~/components/ledger-brand";
 import { ThemeToggle } from "~/components/theme-toggle";
@@ -26,13 +27,42 @@ export const navItems: NavItem[] = [
 type AppShellProps = {
   children: React.ReactNode;
   user: { name: string; email: string };
+  sync: { label: string; stale: boolean; canOpen: boolean };
 };
+
+/** Last sync, quiet when fresh and red with an icon once a daily run is missed. */
+function SyncStatus({ sync }: { sync: AppShellProps["sync"] }) {
+  const content = (
+    <>
+      {sync.stale ? (
+        <CircleAlert aria-hidden="true" size={14} strokeWidth={2.25} />
+      ) : (
+        <span aria-hidden="true" className="size-2 rounded-full bg-[var(--delta-good)]" />
+      )}
+      <span>
+        {sync.label}
+        {sync.stale ? " · overdue" : ""}
+      </span>
+    </>
+  );
+  const className = cn(
+    "flex items-center gap-2 rounded-full px-1 text-xs",
+    sync.stale ? "font-semibold text-[var(--delta-bad)]" : "text-muted-foreground",
+  );
+  return sync.canOpen ? (
+    <Link className={cn(className, "hover:underline")} to="/sync">
+      {content}
+    </Link>
+  ) : (
+    <p className={className}>{content}</p>
+  );
+}
 
 function initialOf(user: AppShellProps["user"]) {
   return (user.name || user.email).trim().charAt(0).toUpperCase() || "?";
 }
 
-export function AppShell({ children, user }: AppShellProps) {
+export function AppShell({ children, user, sync }: AppShellProps) {
   return (
     <div className="min-h-dvh bg-background md:flex">
       <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
@@ -59,6 +89,7 @@ export function AppShell({ children, user }: AppShellProps) {
           </nav>
         </div>
         <div className="flex flex-col gap-3 border-t border-border p-4">
+          <SyncStatus sync={sync} />
           <div className="flex items-center gap-3">
             <span
               aria-hidden="true"

@@ -94,3 +94,33 @@ export function formatCalendarDate(date: string) {
   const [year, month, day] = date.split("-").map(Number) as [number, number, number];
   return formatDate(new Date(Date.UTC(year, month - 1, day, 12)), "UTC");
 }
+
+/** The sync runs daily; past this, a run has been missed. */
+export const SYNC_STALE_MS = 26 * 60 * 60 * 1000;
+
+function ukDayNumber(date: Date) {
+  const { year, month, day } = getZonedParts(date);
+  return Date.UTC(year, month - 1, day) / 86_400_000;
+}
+
+/** "Synced today, 09:43", "Synced yesterday, 04:17" or "Synced 3 Dec", and whether it is overdue. */
+export function describeSync(last: Date | null, now: Date) {
+  if (!last) return { label: "Not synced yet", stale: true };
+  const time = new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: LEDGER_TIME_ZONE,
+  }).format(last);
+  const daysAgo = ukDayNumber(now) - ukDayNumber(last);
+  const when =
+    daysAgo <= 0
+      ? `today, ${time}`
+      : daysAgo === 1
+        ? `yesterday, ${time}`
+        : new Intl.DateTimeFormat("en-GB", {
+            day: "numeric",
+            month: "short",
+            timeZone: LEDGER_TIME_ZONE,
+          }).format(last);
+  return { label: `Synced ${when}`, stale: now.getTime() - last.getTime() > SYNC_STALE_MS };
+}

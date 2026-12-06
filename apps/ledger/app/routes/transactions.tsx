@@ -1,15 +1,14 @@
-import { Search } from "lucide-react";
-import { Form, Link, useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import { FilterBar } from "~/components/dashboard/filter-bar";
-import { Input } from "~/components/ui/input";
+import { TransactionFilters } from "~/components/transactions/transaction-filters";
 import { formatDate } from "~/lib/dates";
 import { formatPence } from "~/lib/money";
 import { cn } from "~/lib/utils";
 import { ukToday } from "~/services/ledger-data.service";
 import { readScope, requireLedger } from "~/services/request.server";
 import { buildRuleSet, classify, OTHER_FLEXIBLE } from "~/services/rules";
-import { resolveRange, spendingExclusion } from "~/services/spending.engine";
+import { RANGE_PRESETS, resolveRange, spendingExclusion } from "~/services/spending.engine";
 
 import type { Route } from "./+types/transactions";
 
@@ -119,16 +118,13 @@ export function meta(_args: Route.MetaArgs) {
   return [{ title: "Transactions · Ledger" }];
 }
 
-const KIND_LABEL = {
-  commitment: "Commitments",
-  group: "Flexible groups",
-  watch: "Watch list",
-} as const;
-
 export default function TransactionsPage({ loaderData }: Route.ComponentProps) {
   const { scope, accounts, filters, categories, rules, count, totalPence, page, pageCount, rows } =
     loaderData;
   const [searchParams] = useSearchParams();
+  const rangeLabel = RANGE_PRESETS.find((preset) => preset.value === scope.range)?.label ?? "";
+  const accountLabel =
+    accounts.find((account) => account.id === scope.account)?.name ?? "Both accounts";
   const pageHref = (target: number) => {
     const next = new URLSearchParams(searchParams);
     next.set("page", String(target));
@@ -140,85 +136,24 @@ export default function TransactionsPage({ loaderData }: Route.ComponentProps) {
       <header>
         <h1 className="text-2xl font-bold tracking-tight">Transactions</h1>
         <p className="text-xs text-muted-foreground">
+          <span className="sm:hidden">
+            {rangeLabel} · {accountLabel} ·{" "}
+          </span>
           {count.toLocaleString("en-GB")} matching · net {formatPence(totalPence)}
         </p>
       </header>
 
-      <FilterBar account={scope.account} accounts={accounts} range={scope.range} />
+      <div className="hidden sm:block">
+        <FilterBar account={scope.account} accounts={accounts} range={scope.range} />
+      </div>
 
-      <Form className="grid gap-2 sm:grid-cols-[1fr_auto_auto_auto]" method="get" replace>
-        <input name="range" type="hidden" value={scope.range} />
-        <input name="account" type="hidden" value={scope.account} />
-        <div className="relative">
-          <label className="sr-only" htmlFor="q">
-            Search
-          </label>
-          <Search
-            aria-hidden
-            className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground"
-            size={16}
-          />
-          <Input
-            className="pl-9"
-            defaultValue={filters.q}
-            id="q"
-            maxLength={100}
-            name="q"
-            placeholder="Search payee, notes…"
-            type="search"
-          />
-        </div>
-        <select
-          aria-label="Category"
-          className="h-9 rounded-md border border-input bg-card px-2 text-sm"
-          defaultValue={filters.category}
-          name="category"
-        >
-          <option value="">All categories</option>
-          {categories.map((category) => (
-            <option key={category} value={category}>
-              {category}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Rule"
-          className="h-9 rounded-md border border-input bg-card px-2 text-sm"
-          defaultValue={filters.rule}
-          name="rule"
-        >
-          <option value="">Any rule</option>
-          {(["commitment", "group", "watch"] as const).map((kind) => (
-            <optgroup key={kind} label={KIND_LABEL[kind]}>
-              {rules
-                .filter((rule) => rule.kind === kind)
-                .map((rule) => (
-                  <option key={rule.id} value={rule.id}>
-                    {rule.name}
-                  </option>
-                ))}
-              {kind === "group" ? <option value="other">{OTHER_FLEXIBLE}</option> : null}
-            </optgroup>
-          ))}
-        </select>
-        <div className="flex items-center gap-3">
-          <label className="flex items-center gap-1.5 text-sm">
-            <input
-              defaultChecked={filters.spendingOnly}
-              name="spending"
-              type="checkbox"
-              value="1"
-            />
-            Spending only
-          </label>
-          <button
-            className="h-9 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground"
-            type="submit"
-          >
-            Filter
-          </button>
-        </div>
-      </Form>
+      <TransactionFilters
+        accounts={accounts}
+        categories={categories}
+        filters={filters}
+        rules={rules}
+        scope={scope}
+      />
 
       {rows.length === 0 ? (
         <p className="rounded-[20px] border border-border bg-card p-5 text-sm text-muted-foreground shadow-soft">
