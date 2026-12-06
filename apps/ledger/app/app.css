@@ -68,6 +68,16 @@
   --purple: #7864b8;
   --purple-soft: #eee9fa;
   --primary-soft: #e2ecf3;
+  /* Charts: categorical slots validated (CVD + normal vision) on --card. */
+  --series-personal: #257de0;
+  --series-joint: #f47230;
+  --series-commitment: #6a4ce2;
+  --series-flexible: #00b894;
+  --series-muted: #b9c2c9;
+  --chart-grid: #ebe6dd;
+  --chart-axis: #c9c2b6;
+  --delta-good: #006c10;
+  --delta-bad: #c0392b;
 }
 
 .dark {
@@ -96,6 +106,15 @@
   --purple: #a18adb;
   --purple-soft: #29243e;
   --primary-soft: #1c3242;
+  --series-personal: #338ced;
+  --series-joint: #e76624;
+  --series-commitment: #9887ef;
+  --series-flexible: #00a888;
+  --series-muted: #3a4c52;
+  --chart-grid: #22323a;
+  --chart-axis: #3b4b50;
+  --delta-good: #53c556;
+  --delta-bad: #eb6263;
 }
 
 @layer base {
