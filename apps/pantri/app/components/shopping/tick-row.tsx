@@ -5,7 +5,7 @@ import { Pill } from "~/components/ui/pill";
 import { cn } from "~/lib/utils";
 
 /** How long a tick shows before it is saved, so the row doesn't vanish mid-animation. */
-const TICK_SETTLE_MS = 420;
+const TICK_SETTLE_MS = 250;
 
 function prefersReducedMotion() {
   return (

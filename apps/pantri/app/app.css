@@ -160,11 +160,11 @@
 
   @media (prefers-reduced-motion: no-preference) {
     .tick-strike {
-      transition: background-size 280ms ease-out;
+      transition: background-size 160ms ease-out;
     }
 
     .tick-pop {
-      animation: tick-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+      animation: tick-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     .badge-pop {
