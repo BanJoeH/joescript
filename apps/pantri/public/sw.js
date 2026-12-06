@@ -20,7 +20,7 @@ function isOfflineShellPath(pathname) {
   const detail = pathname.match(/^\/[^/]+\/recipes\/([^/]+)\/?$/);
   if (!detail) return false;
   const segment = detail[1] || "";
-  return segment !== "new" && segment !== "import-photos";
+  return segment !== "new" && segment !== "add" && segment !== "import-photos";
 }
 
 function isDocumentRequest(request) {

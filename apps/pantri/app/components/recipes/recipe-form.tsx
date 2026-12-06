@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Link2, Loader2, Plus, Trash2 } from "lucide-react";
 import { type ClipboardEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Form, useNavigation } from "react-router";
 
@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
+import { isImportableLink } from "~/lib/importable-link";
 import { ingredientsFromPaste, stepsFromPaste } from "~/lib/paste-list";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 
@@ -51,10 +52,13 @@ export function RecipeForm({
   defaultValues,
   submitLabel,
   error,
+  importLinkAction,
 }: {
   defaultValues: RecipeFormDefaultValues;
   submitLabel: string;
   error?: string;
+  /** Where to post the Link field to read the recipe from it (new recipes only). */
+  importLinkAction?: string;
 }) {
   const [ingredients, setIngredients] = useState<IngredientRow[]>(() =>
     toIngredientRows(defaultValues.ingredients),
@@ -63,8 +67,11 @@ export function RecipeForm({
   const [focusIngredientKey, setFocusIngredientKey] = useState<string | null>(null);
   const formId = useId();
   const navigation = useNavigation();
-  const saving =
+  const posting =
     navigation.state === "submitting" && navigation.formMethod?.toLowerCase() === "post";
+  const importing = posting && navigation.formData?.get("intent") === "extract-url";
+  const saving = posting && !importing;
+  const [link, setLink] = useState(defaultValues.link);
   const errorRef = useRef<HTMLParagraphElement>(null);
 
   // The save bar is at the bottom; bring a save error into view so it isn't missed.
@@ -188,6 +195,13 @@ export function RecipeForm({
       return trimmedNotes ? { ...rest, notes: trimmedNotes } : rest;
     });
 
+  // Only while nothing has been typed below, so importing can't throw work away.
+  const offerImport =
+    Boolean(importLinkAction) &&
+    isImportableLink(link) &&
+    cleanIngredients.length === 0 &&
+    steps.every((row) => row.text.trim().length === 0);
+
   const cleanSteps: RecipeStep[] = steps
     .filter((row) => row.text.trim().length > 0)
     .map((row, order) => ({ order, text: row.text }));
@@ -196,7 +210,7 @@ export function RecipeForm({
     <Form className="flex flex-col gap-6" method="post">
       {error ? (
         <p
-          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          className="rounded-md border border-destructive/40 bg-card px-3 py-2 text-sm text-destructive"
           ref={errorRef}
           role="alert"
         >
@@ -236,6 +250,7 @@ export function RecipeForm({
                 defaultValue={defaultValues.link}
                 id={`${formId}-link`}
                 name="link"
+                onChange={(event) => setLink(event.target.value)}
                 placeholder="https://..."
                 type="url"
               />
@@ -253,6 +268,24 @@ export function RecipeForm({
               />
             </div>
           </div>
+          {offerImport ? (
+            <div className="flex flex-col gap-2 rounded-md border border-primary/20 bg-primary/5 px-3 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between">
+              <p>Read the ingredients and steps from this link?</p>
+              <Button
+                className="shrink-0"
+                disabled={posting}
+                formAction={importLinkAction}
+                formNoValidate
+                name="intent"
+                size="sm"
+                type="submit"
+                value="extract-url"
+              >
+                {importing ? <Loader2 className="animate-spin" /> : <Link2 />}
+                {importing ? "Reading…" : "Import from link"}
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -367,7 +400,7 @@ export function RecipeForm({
 
       {/* Pinned to the bottom of the page, so Save is always in reach on a phone. */}
       <div className="sticky bottom-0 z-20 -mx-1 border-t border-border bg-background px-1 py-3">
-        <Button className="h-11 w-full sm:w-auto" disabled={saving} type="submit">
+        <Button className="h-11 w-full sm:w-auto" disabled={posting} type="submit">
           {saving ? "Saving…" : submitLabel}
         </Button>
       </div>

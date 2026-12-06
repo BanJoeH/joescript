@@ -13,6 +13,7 @@ describe("usesWideLayout", () => {
     expect(usesWideLayout("/p/shopping/sorted", "p")).toBe(false);
     expect(usesWideLayout("/p/recipes/new", "p")).toBe(false);
     expect(usesWideLayout("/p/recipes/import-photos", "p")).toBe(false);
+    expect(usesWideLayout("/p/recipes/add", "p")).toBe(false);
     expect(usesWideLayout("/p/recipes/abc/edit", "p")).toBe(false);
     expect(usesWideLayout("/p/settings", "p")).toBe(false);
     expect(usesWideLayout("/p", "p")).toBe(false);

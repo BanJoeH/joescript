@@ -7,11 +7,11 @@ import { pantryPath } from "~/lib/pantry-path";
 export function isOfflineShellPath(pathname: string): boolean {
   if (/^\/[^/]+\/shopping(?:\/sorted)?\/?$/.test(pathname)) return true;
   if (/^\/[^/]+\/recipes\/?$/.test(pathname)) return true;
-  // Recipe cook/detail — not new, import-photos, or :id/edit.
+  // Recipe cook/detail — not new, add, import-photos, or :id/edit.
   const detail = pathname.match(/^\/[^/]+\/recipes\/([^/]+)\/?$/);
   if (!detail) return false;
   const segment = detail[1] ?? "";
-  return segment !== "new" && segment !== "import-photos";
+  return segment !== "new" && segment !== "add" && segment !== "import-photos";
 }
 
 /** @deprecated Prefer `isOfflineShellPath`. */

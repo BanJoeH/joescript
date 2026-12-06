@@ -15,6 +15,7 @@ describe("isOfflineShellPath", () => {
   it("rejects recipe edit/new/import and unrelated routes", () => {
     expect(isOfflineShellPath("/p1/recipes/new")).toBe(false);
     expect(isOfflineShellPath("/p1/recipes/import-photos")).toBe(false);
+    expect(isOfflineShellPath("/p1/recipes/add")).toBe(false);
     expect(isOfflineShellPath("/p1/recipes/abc/edit")).toBe(false);
     expect(isOfflineShellPath("/p1/photos/abc")).toBe(false);
     expect(isOfflineShellPath("/p1/settings")).toBe(false);

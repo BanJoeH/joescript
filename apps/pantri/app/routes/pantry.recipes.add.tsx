@@ -1,4 +1,13 @@
-import { Camera, ImagePlus, Link2, Loader2, Sparkles, Trash2 } from "lucide-react";
+import {
+  Camera,
+  ChevronRight,
+  ImagePlus,
+  Link2,
+  Loader2,
+  PenLine,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Form, useNavigation, useSubmit } from "react-router";
 import { BackHeader } from "~/components/back-header";
@@ -11,12 +20,12 @@ import { MAX_PHOTOS_PER_IMPORT } from "~/lib/photos";
 import { resizeImageFiles } from "~/lib/resize-image";
 import { cn } from "~/lib/utils";
 
-import type { Route } from "./+types/pantry.recipes.import-photos";
+import type { Route } from "./+types/pantry.recipes.add";
 
-export { action, loader } from "./pantry.recipes.import-photos.server";
+export { action, loader } from "./pantry.recipes.add.server";
 
 export function meta(_args: Route.MetaArgs) {
-  return [{ title: "Import recipe · Pantri" }];
+  return [{ title: "Add recipe · Pantri" }];
 }
 
 type StagingPhoto = {
@@ -48,7 +57,7 @@ function StatusBanner({
   );
 }
 
-export default function ImportPhotosPage({ loaderData, actionData }: Route.ComponentProps) {
+export default function AddRecipePage({ loaderData, actionData }: Route.ComponentProps) {
   const { pendingPhotos, pantryId } = loaderData;
   const navigation = useNavigation();
   const submit = useSubmit();
@@ -151,11 +160,11 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
     <div className="flex flex-col gap-6">
       <BackHeader
         back={{ to: pantryPath(pantryId, "recipes"), label: "Recipes" }}
-        title="Import recipe"
+        title="Add recipe"
       />
 
       {errorMessage ? (
-        <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p className="rounded-md border border-destructive/40 bg-card px-3 py-2 text-sm text-destructive">
           {errorMessage}
         </p>
       ) : null}
@@ -171,12 +180,24 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
       {extracting ? <StatusBanner tone="accent">Reading recipe…</StatusBanner> : null}
       {removing ? <StatusBanner>Removing photo…</StatusBanner> : null}
 
+      <Link
+        className="flex items-center gap-3 rounded-md border-[1.5px] border-border bg-card px-4 py-3 text-card-foreground shadow-[4px_4px_8px_0_rgba(0,0,0,0.2)] transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        to={pantryPath(pantryId, "recipes/new")}
+      >
+        <PenLine aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Type it in</span>
+          <span className="block text-sm text-muted-foreground">
+            Add the ingredients and steps yourself.
+          </span>
+        </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
+
       <Card>
         <CardHeader>
           <CardTitle>From a link</CardTitle>
-          <CardDescription>
-            Paste a recipe webpage. Structured recipe data is used when the site provides it.
-          </CardDescription>
+          <CardDescription>Paste the address of a recipe page to read it in.</CardDescription>
         </CardHeader>
         <CardContent>
           <Form className="flex flex-col gap-3 sm:flex-row" method="post">
@@ -185,6 +206,7 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
               aria-label="Recipe link"
               autoComplete="url"
               className="sm:flex-1"
+              defaultValue={actionData && "url" in actionData ? actionData.url : undefined}
               disabled={busy}
               inputMode="url"
               name="url"
@@ -210,7 +232,7 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
 
       <Card>
         <CardHeader>
-          <CardTitle>Upload photos</CardTitle>
+          <CardTitle>From photos</CardTitle>
           <CardDescription>
             A recipe card, a cookbook page or a screenshot. Several photos make one recipe.
           </CardDescription>

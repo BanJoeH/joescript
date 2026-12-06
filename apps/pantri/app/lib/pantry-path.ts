@@ -18,7 +18,7 @@ export function getPantryIdFromPath(pathname: string) {
   return segment;
 }
 
-const WIDE_RECIPE_EXCLUDED = new Set(["new", "import-photos"]);
+const WIDE_RECIPE_EXCLUDED = new Set(["new", "add", "import-photos"]);
 
 /**
  * Pages that use the wider desktop layout: the planning page (Menu and Recipes side

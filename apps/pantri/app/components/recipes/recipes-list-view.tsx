@@ -1,4 +1,4 @@
-import { Camera, ChevronDown, Pin, Plus, Search, ShoppingCart } from "lucide-react";
+import { ChevronDown, Pin, Plus, Search, ShoppingCart } from "lucide-react";
 import { matchSorter } from "match-sorter";
 import { useDeferredValue, useMemo, useState } from "react";
 
@@ -223,19 +223,9 @@ export function RecipesListView({
           </div>
         ) : null}
         <div className="flex shrink-0 items-center gap-2">
-          <Button
-            aria-label="Import from photos"
-            asChild
-            className="size-11 [&_svg]:size-5"
-            variant="outline"
-          >
-            <Link to={pantryPath(pantryId, "recipes/import-photos")}>
-              <Camera className="size-5" />
-            </Link>
-          </Button>
           <Button asChild className="h-11 rounded-xl px-4">
-            <Link to={pantryPath(pantryId, "recipes/new")}>
-              <Plus className="size-4" /> New
+            <Link to={pantryPath(pantryId, "recipes/add")}>
+              <Plus className="size-4" /> Add
             </Link>
           </Button>
         </div>

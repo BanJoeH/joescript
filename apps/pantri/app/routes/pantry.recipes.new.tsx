@@ -14,13 +14,14 @@ export default function NewRecipePage({ params, actionData }: Route.ComponentPro
   return (
     <div className="flex flex-col gap-6">
       <BackHeader
-        back={{ to: pantryPath(params.pantryId, "recipes"), label: "Recipes" }}
+        back={{ to: pantryPath(params.pantryId, "recipes/add"), label: "Add recipe" }}
         title="New recipe"
       />
 
       <RecipeForm
         defaultValues={emptyRecipeFormDefaultValues}
         error={actionData?.error}
+        importLinkAction={pantryPath(params.pantryId, "recipes/add")}
         submitLabel="Create recipe"
       />
     </div>
