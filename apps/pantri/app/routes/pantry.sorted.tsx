@@ -113,6 +113,12 @@ const ROW_FADE_MS = 320;
 const REMOTE_HOLD_MS = 2000;
 /** Gap between rows when several leave together. */
 const REMOTE_STAGGER_MS = 140;
+/**
+ * Your own ticks stay yours this long, even after they leave the list: while the
+ * phone syncs, a tick can briefly come back and leave again, and mustn't then be
+ * taken for someone else's.
+ */
+const MINE_FOR_MS = 30_000;
 
 type HeldRow = { section: string; leaving: { delay: number } | null };
 
@@ -318,7 +324,7 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
 
   // Someone else's ticks: hold their rows in place (ticked) while you're touching the
   // list, then puff and fade them out, so the list never moves under your finger.
-  const mineRef = useRef(new Set<string>());
+  const mineRef = useRef(new Map<string, number>());
   const lastTouchRef = useRef(0);
   const previousToBuyRef = useRef<Map<string, string> | null>(null);
   const [held, setHeld] = useState<Map<string, HeldRow>>(() => new Map());
@@ -332,19 +338,18 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
     const tickedNames = new Set(ticked.map((item) => item.canonicalName));
     const previous = previousToBuyRef.current;
     previousToBuyRef.current = current;
+    const now = Date.now();
+    for (const [name, at] of mineRef.current) {
+      if (now - at > MINE_FOR_MS) mineRef.current.delete(name);
+    }
     const arrivals = previous
       ? remoteTicks({
           previousToBuy: previous,
           toBuy: new Set(current.keys()),
           ticked: tickedNames,
-          mine: mineRef.current,
+          mine: new Set(mineRef.current.keys()),
         })
       : [];
-    if (previous) {
-      for (const name of previous.keys()) {
-        if (!current.has(name)) mineRef.current.delete(name);
-      }
-    }
     setHeld((existing) => {
       let changed = false;
       const next = new Map(existing);
@@ -408,7 +413,8 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
   const tickedShown = ticked.filter((item) => !held.has(item.canonicalName));
 
   function noteLocalToggle(canonicalName: string, next: boolean) {
-    if (next) mineRef.current.add(canonicalName);
+    if (next) mineRef.current.set(canonicalName, Date.now());
+    else mineRef.current.delete(canonicalName);
     lastTouchRef.current = Date.now();
   }
 
