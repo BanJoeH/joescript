@@ -1,4 +1,4 @@
-import { ChevronLeft, ExternalLink, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
+import { ChevronLeft, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useFetcher, useLocation, useNavigate } from "react-router";
 
@@ -12,7 +12,6 @@ import { useToast } from "~/components/toast";
 import { Button } from "~/components/ui/button";
 import { CountBadge } from "~/components/ui/count-badge";
 import { Menu, type MenuItem } from "~/components/ui/menu";
-import { useCookFocus } from "~/lib/cook-focus";
 import { capitalizeFirst } from "~/lib/display-case";
 import { enqueueAddRecipeToShopping } from "~/lib/offline/add-recipe-to-shopping";
 import {
@@ -83,8 +82,6 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const back = recipeBackLink(location.state, pantryId);
-  const cookFocus = useCookFocus();
-  const focused = cookFocus?.focused ?? false;
   const [adding, setAdding] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const pinFetcher = useFetcher<{ pinned?: boolean; error?: string }>();
@@ -149,72 +146,67 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
       icon: <Pencil />,
       onSelect: () => navigate(pantryPath(pantryId, `recipes/${recipe.id}/edit`)),
     },
-    ...(recipe.link
-      ? [{ label: "Open source", icon: <ExternalLink />, href: recipe.link, external: true }]
-      : []),
     { label: "Delete…", icon: <Trash2 />, destructive: true, onSelect: () => setDeleteOpen(true) },
   ];
 
   return (
-    <div className={cn("flex flex-col", focused ? "h-full min-h-0 gap-0" : "gap-4")}>
-      {!focused ? <ShoppingOfflineBanner pantryId={pantryId} /> : null}
-      {!focused ? (
-        <header className="flex flex-col gap-3 pt-1">
-          <Link
-            className="-ml-1 inline-flex w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            to={back.to}
-          >
-            <ChevronLeft aria-hidden className="size-4" />
-            {back.label}
-          </Link>
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6">
-            <h1 className="flex items-start gap-2 text-2xl font-extrabold leading-tight tracking-tight lg:flex-1 lg:text-3xl">
-              {pinned ? (
-                <Pin
-                  aria-label="Pinned"
-                  className="mt-1.5 size-5 shrink-0 fill-current text-primary"
-                  role="img"
-                />
-              ) : null}
-              <span className="min-w-0 break-words">{displayName}</span>
-            </h1>
-            <div className="flex items-center gap-2 lg:shrink-0">
-              <Button
-                aria-busy={adding || undefined}
-                aria-label={
-                  copyCount > 0
-                    ? `Add to shopping list again, ${copyCount} already on the list`
-                    : "Add to shopping list"
-                }
-                className="relative h-11 min-w-0 flex-1 rounded-xl lg:flex-none lg:px-5"
-                disabled={adding}
-                onClick={addToShopping}
-                type="button"
-              >
-                Add to list
-                <CountBadge
-                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary"
-                  count={copyCount}
-                />
-              </Button>
-              <ShareRecipeButton
-                className="h-11 rounded-xl px-4"
-                isShared={Boolean(recipe.shareToken)}
-                recipeId={recipe.id}
-                recipeName={recipe.name}
-                shareToken={recipe.shareToken}
-                shareUpdatedAt={recipe.updatedAt}
+    <div className="flex flex-col gap-4">
+      <ShoppingOfflineBanner pantryId={pantryId} />
+      <header className="flex flex-col gap-3 pt-1">
+        <Link
+          className="-ml-1 inline-flex w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          to={back.to}
+        >
+          <ChevronLeft aria-hidden className="size-4" />
+          {back.label}
+        </Link>
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6">
+          <h1 className="flex items-start gap-2 text-2xl font-extrabold leading-tight tracking-tight lg:flex-1 lg:text-3xl">
+            {pinned ? (
+              <Pin
+                aria-label="Pinned"
+                className="mt-1.5 size-5 shrink-0 fill-current text-primary"
+                role="img"
               />
-              <Menu
-                items={menuItems}
-                label="More recipe actions"
-                trigger={<MoreHorizontal aria-hidden className="size-5" />}
-                triggerClassName="flex size-11 shrink-0 items-center justify-center rounded-xl border border-input bg-background hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            ) : null}
+            <span className="min-w-0 break-words">{displayName}</span>
+          </h1>
+          <div className="flex items-center gap-2 lg:shrink-0">
+            <Button
+              aria-busy={adding || undefined}
+              aria-label={
+                copyCount > 0
+                  ? `Add to shopping list again, ${copyCount} already on the list`
+                  : "Add to shopping list"
+              }
+              className="relative h-11 min-w-0 flex-1 rounded-xl lg:flex-none lg:px-5"
+              disabled={adding}
+              onClick={addToShopping}
+              type="button"
+            >
+              Add to list
+              <CountBadge
+                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary"
+                count={copyCount}
               />
-            </div>
+            </Button>
+            <ShareRecipeButton
+              className="h-11 rounded-xl px-4"
+              isShared={Boolean(recipe.shareToken)}
+              recipeId={recipe.id}
+              recipeName={recipe.name}
+              shareToken={recipe.shareToken}
+              shareUpdatedAt={recipe.updatedAt}
+            />
+            <Menu
+              items={menuItems}
+              label="More recipe actions"
+              trigger={<MoreHorizontal aria-hidden className="size-5" />}
+              triggerClassName="flex size-11 shrink-0 items-center justify-center rounded-xl border border-input bg-background hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
           </div>
-        </header>
-      ) : null}
+        </div>
+      </header>
 
       <ConfirmSheet
         confirmLabel="Delete recipe"
@@ -226,10 +218,9 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
       />
 
       <RecipeCookView
-        className={focused ? "min-h-0 flex-1" : undefined}
-        original={<RecipeOriginalPhotos pantryId={pantryId} photos={photos} />}
+        key={recipe.id}
+        original={<RecipeOriginalPhotos link={recipe.link} pantryId={pantryId} photos={photos} />}
         recipe={recipe}
-        wideLayout
       />
     </div>
   );

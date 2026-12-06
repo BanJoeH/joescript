@@ -4,7 +4,6 @@ import {
   COOK_INGREDIENT_TEXT_CLASS,
   COOK_STEP_TEXT_CLASS,
   isCookTextSize,
-  nextCookTextSize,
 } from "./cook-preferences";
 
 describe("cook-preferences", () => {
@@ -13,12 +12,6 @@ describe("cook-preferences", () => {
     expect(isCookTextSize(2)).toBe(true);
     expect(isCookTextSize(3)).toBe(false);
     expect(isCookTextSize("1")).toBe(false);
-  });
-
-  it("cycles text sizes", () => {
-    expect(nextCookTextSize(0)).toBe(1);
-    expect(nextCookTextSize(1)).toBe(2);
-    expect(nextCookTextSize(2)).toBe(0);
   });
 
   it("maps sizes to text classes", () => {

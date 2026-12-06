@@ -251,16 +251,6 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  .cook-swiper {
-    width: 100%;
-    overflow: hidden;
-  }
-
-  .cook-swiper .swiper-slide {
-    box-sizing: border-box;
-    height: auto;
-  }
-
   /* Ingredient names in a step, marked like a highlighter pen: a band behind the
      lower part of the text. Tapped (tooltip open), the whole word goes solid saffron. */
   .step-ingredient {

@@ -1,13 +1,14 @@
 import { ArrowRight, BookPlus } from "lucide-react";
+import { useCallback } from "react";
 import { Form } from "react-router";
 
 import { Link } from "~/components/link";
 import { PantriBrand } from "~/components/pantri-brand";
 import { type CookViewRecipe, RecipeCookView } from "~/components/recipes/recipe-cook-view";
+import { OriginalRecipeLabel } from "~/components/recipes/recipe-original-photos";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Select } from "~/components/ui/select";
-import { CookFocusProvider } from "~/lib/cook-focus";
 import { pantryPath } from "~/lib/pantry-path";
 import {
   SHARE_OG_IMAGE_HEIGHT,
@@ -79,8 +80,8 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
   const defaultPantryId = homePantryId ?? pantries[0]?.id ?? "";
 
   return (
-    <CookFocusProvider>
-      <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6">
+    <>
+      <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col px-4 pb-[calc(var(--fixed-bottom-bar,calc(5.5rem+env(safe-area-inset-bottom)))+1rem)] pt-5 sm:px-6">
         <header className="mb-6 flex flex-col gap-5">
           <PantriBrand iconClassName="size-7" titleClassName="text-base tracking-[0.16em]" />
           <div className="space-y-2">
@@ -94,16 +95,10 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
           </div>
         </header>
 
-        <RecipeCookView readOnly recipe={cookRecipe} />
-
-        {recipe.link ? (
-          <p className="mt-6 text-sm text-muted-foreground">
-            Source:{" "}
-            <a className="underline underline-offset-2" href={recipe.link} rel="noreferrer">
-              {recipe.link}
-            </a>
-          </p>
-        ) : null}
+        <RecipeCookView
+          original={recipe.link ? <OriginalRecipeLabel link={recipe.link} /> : undefined}
+          recipe={cookRecipe}
+        />
       </main>
 
       <ShareImportDock
@@ -114,8 +109,27 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
         sharePath={sharePath}
         signedIn={signedIn}
       />
-    </CookFocusProvider>
+    </>
   );
+}
+
+/**
+ * Publishes the fixed dock's height as --fixed-bottom-bar, so the page's padding and the
+ * cook view's sticky step bar clear it whatever the dock is showing.
+ */
+function useFixedBottomBarHeight() {
+  return useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty("--fixed-bottom-bar", `${node.offsetHeight}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--fixed-bottom-bar");
+    };
+  }, []);
 }
 
 function ShareImportDock({
@@ -133,8 +147,13 @@ function ShareImportDock({
   sharePath: string;
   error?: string;
 }) {
+  const dockRef = useFixedBottomBarHeight();
+
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md">
+    <div
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+      ref={dockRef}
+    >
       <div className="mx-auto flex w-full max-w-xl flex-col gap-2 px-4 py-3 sm:px-6">
         {existing ? (
           <>

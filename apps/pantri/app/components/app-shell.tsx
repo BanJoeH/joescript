@@ -11,7 +11,6 @@ import { useLocation, useParams, useRouteLoaderData } from "react-router";
 import { Link } from "~/components/link";
 import { PantriBrand } from "~/components/pantri-brand";
 import { SettingsSheet } from "~/components/settings-sheet";
-import { CookFocusProvider, useCookFocus } from "~/lib/cook-focus";
 import {
   type HomeTab,
   HomeTabScrollProvider,
@@ -166,15 +165,10 @@ function MainScrollPane({ children }: { children: React.ReactNode }) {
     },
     [registerPane, rememberScroll],
   );
-  const cookFocus = useCookFocus();
-  const focused = cookFocus?.focused ?? false;
 
   return (
     <div
-      className={cn(
-        "pantri-page flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden",
-        focused ? "overflow-hidden" : "gap-4 overflow-y-auto md:gap-6",
-      )}
+      className="pantri-page flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto md:gap-6"
       ref={paneRef}
     >
       {children}
@@ -186,14 +180,12 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const pantryData = useRouteLoaderData<PantryRoute.ComponentProps["loaderData"]>("routes/pantry");
   const params = useParams();
   const location = useLocation();
-  const cookFocus = useCookFocus();
-  const focused = cookFocus?.focused ?? false;
   const pantryId = params.pantryId ?? pantryData?.pantryId;
   // The in-the-shop list is a focused, full-screen page with its own back link.
   const inShop = pantryId
     ? location.pathname.replace(/\/$/, "") === pantryPath(pantryId, "shopping/sorted")
     : false;
-  const navItems = pantryId && !focused && !inShop ? getPantryNavItems(pantryId) : null;
+  const navItems = pantryId && !inShop ? getPantryNavItems(pantryId) : null;
   // Planning and recipe pages widen on desktop; everything else keeps the phone column.
   const wide = pantryId ? usesWideLayout(location.pathname, pantryId) : false;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -208,52 +200,49 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         // (focus, scrollIntoView), which slid the whole page out of view after a tick.
         "fixed inset-0 mx-auto flex w-full max-w-180 flex-col overflow-clip px-[2.5%] pt-0",
         wide && "lg:max-w-295 lg:px-8",
-        focused ? "gap-0 pb-[env(safe-area-inset-bottom)]" : "gap-4 md:gap-6",
-        !focused &&
-          (navItems ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6" : "pb-4 md:pb-6"),
+        "gap-4 md:gap-6",
+        navItems ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6" : "pb-4 md:pb-6",
       )}
     >
-      {!focused ? (
-        <header
-          className={cn(
-            "z-30 mx-[-2.5%] flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-[2.5%] py-3 backdrop-blur-sm md:h-15 md:py-0",
-            wide && "lg:-mx-8 lg:px-8",
-          )}
-        >
-          <h1>
-            <Link to={pantryId ? pantryPath(pantryId, "shopping") : "/pantries"}>
-              <PantriBrand titleClassName="text-base" />
-            </Link>
-          </h1>
-          {navItems ? (
-            <nav
-              aria-label="Pantry"
-              className="hidden min-w-0 items-center gap-6 self-stretch md:ml-8 md:flex"
+      <header
+        className={cn(
+          "z-30 mx-[-2.5%] flex shrink-0 items-center justify-between gap-3 border-b border-border bg-background/95 px-[2.5%] py-3 backdrop-blur-sm md:h-15 md:py-0",
+          wide && "lg:-mx-8 lg:px-8",
+        )}
+      >
+        <h1>
+          <Link to={pantryId ? pantryPath(pantryId, "shopping") : "/pantries"}>
+            <PantriBrand titleClassName="text-base" />
+          </Link>
+        </h1>
+        {navItems ? (
+          <nav
+            aria-label="Pantry"
+            className="hidden min-w-0 items-center gap-6 self-stretch md:ml-8 md:flex"
+          >
+            {navItems.map((item) => (
+              <TopNavLink key={item.href} {...item} />
+            ))}
+            <button
+              className={topNavClassName(settingsActive)}
+              onClick={() => setSettingsOpen(true)}
+              type="button"
             >
-              {navItems.map((item) => (
-                <TopNavLink key={item.href} {...item} />
-              ))}
-              <button
-                className={topNavClassName(settingsActive)}
-                onClick={() => setSettingsOpen(true)}
-                type="button"
-              >
-                Settings
-              </button>
-            </nav>
-          ) : null}
-          {pantryData?.pantryName ? (
-            <Link
-              aria-label={`${pantryData.pantryName}, switch pantry`}
-              className="ml-auto inline-flex h-9 min-w-0 max-w-[55%] shrink-0 items-center md:max-w-60 gap-1.5 rounded-full border border-border bg-card pl-3 pr-2.5 text-sm font-medium text-foreground hover:border-muted-foreground"
-              to="/pantries"
-            >
-              <span className="truncate">{pantryData.pantryName}</span>
-              <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            </Link>
-          ) : null}
-        </header>
-      ) : null}
+              Settings
+            </button>
+          </nav>
+        ) : null}
+        {pantryData?.pantryName ? (
+          <Link
+            aria-label={`${pantryData.pantryName}, switch pantry`}
+            className="ml-auto inline-flex h-9 min-w-0 max-w-[55%] shrink-0 items-center md:max-w-60 gap-1.5 rounded-full border border-border bg-card pl-3 pr-2.5 text-sm font-medium text-foreground hover:border-muted-foreground"
+            to="/pantries"
+          >
+            <span className="truncate">{pantryData.pantryName}</span>
+            <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+        ) : null}
+      </header>
 
       <MainScrollPane>{children}</MainScrollPane>
 
@@ -291,9 +280,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <HomeTabScrollProvider>
-      <CookFocusProvider>
-        <AppShellContent>{children}</AppShellContent>
-      </CookFocusProvider>
+      <AppShellContent>{children}</AppShellContent>
     </HomeTabScrollProvider>
   );
 }

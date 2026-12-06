@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 
 export const COOK_TEXT_SIZE_KEY = "pantri.cookTextSize";
 
@@ -49,12 +49,6 @@ export function writeCookTextSize(size: CookTextSize) {
   emitCookTextSizeChange();
 }
 
-export function nextCookTextSize(size: CookTextSize): CookTextSize {
-  const currentIndex = COOK_TEXT_SIZES.indexOf(size);
-  const nextIndex = (currentIndex + 1) % COOK_TEXT_SIZES.length;
-  return COOK_TEXT_SIZES[nextIndex] ?? 0;
-}
-
 export function subscribeCookTextSize(onStoreChange: () => void) {
   listeners.add(onStoreChange);
 
@@ -78,9 +72,5 @@ export function useCookTextSize() {
     (): CookTextSize => 0,
   );
 
-  const cycleTextSize = useCallback(() => {
-    writeCookTextSize(nextCookTextSize(textSize));
-  }, [textSize]);
-
-  return { textSize, cycleTextSize };
+  return { textSize, setTextSize: writeCookTextSize };
 }
