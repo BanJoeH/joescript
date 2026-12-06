@@ -1,9 +1,8 @@
 import { redirect } from "react-router";
 
 import { getPantriEnv, getWorkerEnv } from "~/lib/context.server";
-import { getOptionalString, getString } from "~/lib/forms.server";
+import { getString } from "~/lib/forms.server";
 import { pantryPath } from "~/lib/pantry-path";
-import { parseRecipeIngredients, parseRecipeSteps } from "~/lib/recipe-schema";
 import { requirePantriService } from "~/services";
 import { notifyPantryMutation } from "~/services/realtime.server";
 
@@ -113,39 +112,6 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { error: error instanceof Error ? error.message : "Could not delete recipe." };
     }
     throw redirect(pantryPath(context.pantryId, "recipes"));
-  }
-
-  if (intent === "update") {
-    try {
-      const servingsRaw = getOptionalString(formData, "servings");
-      await pantri.recipes.update(params.recipeId, {
-        name: getString(formData, "name"),
-        description: getOptionalString(formData, "description"),
-        link: getOptionalString(formData, "link"),
-        servings: servingsRaw ? Number(servingsRaw) : undefined,
-        ingredients: parseRecipeIngredients(
-          JSON.parse(getString(formData, "ingredientsJson") || "[]"),
-        ),
-        steps: parseRecipeSteps(JSON.parse(getString(formData, "stepsJson") || "[]")),
-      });
-      const shoppingCopyCount = await pantri.shopping.countBySourceRecipe(params.recipeId);
-      await notifyPantryMutation(context, getWorkerEnv());
-      return { saved: true as const, shoppingCopyCount };
-    } catch (error) {
-      return { error: error instanceof Error ? error.message : "Could not update recipe." };
-    }
-  }
-
-  if (intent === "sync-to-shopping") {
-    try {
-      const synced = await pantri.shopping.syncFromRecipe(params.recipeId);
-      await notifyPantryMutation(context, getWorkerEnv());
-      return { synced };
-    } catch (error) {
-      return {
-        error: error instanceof Error ? error.message : "Could not update shopping list copies.",
-      };
-    }
   }
 
   return { error: "Unknown action." };

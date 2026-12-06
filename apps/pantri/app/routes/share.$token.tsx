@@ -7,7 +7,6 @@ import { type CookViewRecipe, RecipeCookView } from "~/components/recipes/recipe
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Select } from "~/components/ui/select";
-import { CookFocusProvider } from "~/lib/cook-focus";
 import { pantryPath } from "~/lib/pantry-path";
 import {
   SHARE_OG_IMAGE_HEIGHT,
@@ -79,7 +78,7 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
   const defaultPantryId = homePantryId ?? pantries[0]?.id ?? "";
 
   return (
-    <CookFocusProvider>
+    <>
       <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6">
         <header className="mb-6 flex flex-col gap-5">
           <PantriBrand iconClassName="size-7" titleClassName="text-base tracking-[0.16em]" />
@@ -94,7 +93,7 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
           </div>
         </header>
 
-        <RecipeCookView readOnly recipe={cookRecipe} />
+        <RecipeCookView recipe={cookRecipe} showStepBar={false} />
 
         {recipe.link ? (
           <p className="mt-6 text-sm text-muted-foreground">
@@ -114,7 +113,7 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
         sharePath={sharePath}
         signedIn={signedIn}
       />
-    </CookFocusProvider>
+    </>
   );
 }
 
