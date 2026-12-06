@@ -1,5 +1,13 @@
 import { ChevronDown, ChevronUp, Link2, Loader2, Plus, Trash2 } from "lucide-react";
-import { type ClipboardEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { Form, useNavigation } from "react-router";
 
 import { IngredientEditorRow } from "~/components/recipes/ingredient-editor-row";
@@ -10,19 +18,19 @@ import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { isImportableLink } from "~/lib/importable-link";
 import { ingredientsFromPaste, stepsFromPaste } from "~/lib/paste-list";
+import {
+  clearRecipeDraft,
+  loadRecipeDraft,
+  type RecipeFormValues,
+  recipeValuesFingerprint,
+  saveRecipeDraft,
+} from "~/lib/recipe-draft";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 
 type IngredientRow = RecipeIngredient & { key: string };
 type StepRow = RecipeStep & { key: string };
 
-export type RecipeFormDefaultValues = {
-  name: string;
-  description: string;
-  link: string;
-  servings: string;
-  ingredients: RecipeIngredient[];
-  steps: RecipeStep[];
-};
+export type RecipeFormDefaultValues = RecipeFormValues;
 
 export const emptyRecipeFormDefaultValues: RecipeFormDefaultValues = {
   name: "",
@@ -48,17 +56,112 @@ function toStepRows(steps: RecipeStep[]): StepRow[] {
   return steps.map((step) => ({ ...step, key: crypto.randomUUID() }));
 }
 
-export function RecipeForm({
-  defaultValues,
-  submitLabel,
-  error,
-  importLinkAction,
-}: {
+type RecipeFormProps = {
   defaultValues: RecipeFormDefaultValues;
   submitLabel: string;
   error?: string;
   /** Where to post the Link field to read the recipe from it (new recipes only). */
   importLinkAction?: string;
+  /**
+   * Keeps unsaved work on this device under this key, so it survives the tab
+   * being closed or reloaded (Android drops background tabs), until it's saved.
+   */
+  draftKey?: string;
+};
+
+export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProps) {
+  const [values, setValues] = useState(defaultValues);
+  const [formVersion, setFormVersion] = useState(0);
+  const [restored, setRestored] = useState(false);
+  // Changes reported before the saved draft has been read must not overwrite it.
+  const draftReadRef = useRef(false);
+  const defaultValuesRef = useRef(defaultValues);
+  defaultValuesRef.current = defaultValues;
+  const latestValuesRef = useRef<RecipeFormValues | null>(null);
+  // Set by a submit; a save that works either leaves the page or, for an edit,
+  // reloads it with the saved values, so the draft is only cleared then.
+  const submittedRef = useRef(false);
+
+  useEffect(() => {
+    if (props.error) submittedRef.current = false;
+  }, [props.error]);
+
+  useEffect(() => {
+    return () => {
+      if (draftKey && submittedRef.current) clearRecipeDraft(draftKey);
+    };
+  }, [draftKey]);
+
+  // An edit saved in place: compare what's on screen with the newly saved recipe.
+  const baseFingerprint = recipeValuesFingerprint(defaultValues);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: run when the saved recipe changes
+  useEffect(() => {
+    if (!draftKey || !draftReadRef.current || !latestValuesRef.current) return;
+    submittedRef.current = false;
+    saveRecipeDraft(draftKey, defaultValuesRef.current, latestValuesRef.current);
+  }, [baseFingerprint]);
+
+  // Read the draft after hydration: the server can't see this device's storage.
+  useEffect(() => {
+    draftReadRef.current = true;
+    if (!draftKey) return;
+    const draft = loadRecipeDraft(draftKey, defaultValuesRef.current);
+    if (!draft) return;
+    setValues(draft.values);
+    setFormVersion((version) => version + 1);
+    setRestored(true);
+  }, [draftKey]);
+
+  function discardDraft() {
+    if (draftKey) clearRecipeDraft(draftKey);
+    setValues(defaultValuesRef.current);
+    setFormVersion((version) => version + 1);
+    setRestored(false);
+  }
+
+  return (
+    <RecipeFormFields
+      {...props}
+      defaultValues={values}
+      key={formVersion}
+      notice={
+        restored ? (
+          <div
+            className="flex items-center justify-between gap-3 rounded-md border border-primary/30 bg-card px-3 py-2 text-sm"
+            role="status"
+          >
+            <p>Your unsaved changes were kept.</p>
+            <Button onClick={discardDraft} size="sm" type="button" variant="ghost">
+              Discard
+            </Button>
+          </div>
+        ) : null
+      }
+      onSubmit={() => {
+        submittedRef.current = true;
+      }}
+      onValuesChange={(next) => {
+        latestValuesRef.current = next;
+        submittedRef.current = false;
+        if (!draftKey || !draftReadRef.current) return;
+        saveRecipeDraft(draftKey, defaultValuesRef.current, next);
+      }}
+    />
+  );
+}
+
+function RecipeFormFields({
+  defaultValues,
+  submitLabel,
+  error,
+  importLinkAction,
+  notice,
+  onSubmit,
+  onValuesChange,
+}: Omit<RecipeFormProps, "draftKey"> & {
+  notice?: ReactNode;
+  onSubmit?: () => void;
+  onValuesChange?: (values: RecipeFormValues) => void;
 }) {
   const [ingredients, setIngredients] = useState<IngredientRow[]>(() =>
     toIngredientRows(defaultValues.ingredients),
@@ -73,6 +176,30 @@ export function RecipeForm({
   const saving = posting && !importing;
   const [link, setLink] = useState(defaultValues.link);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const onValuesChangeRef = useRef(onValuesChange);
+  onValuesChangeRef.current = onValuesChange;
+
+  function reportValues(rows = { ingredients, steps }) {
+    const form = formRef.current;
+    if (!form || !onValuesChangeRef.current) return;
+    const data = new FormData(form);
+    const text = (name: string) => String(data.get(name) ?? "");
+    onValuesChangeRef.current({
+      name: text("name"),
+      description: text("description"),
+      link: text("link"),
+      servings: text("servings"),
+      ingredients: rows.ingredients.map(({ key: _key, ...ingredient }) => ingredient),
+      steps: rows.steps.map((row, order) => ({ order, text: row.text })),
+    });
+  }
+
+  // Ingredient and step edits live in state; the text fields report on input.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: report when the rows change
+  useEffect(() => {
+    reportValues({ ingredients, steps });
+  }, [ingredients, steps]);
 
   // The save bar is at the bottom; bring a save error into view so it isn't missed.
   useEffect(() => {
@@ -207,7 +334,14 @@ export function RecipeForm({
     .map((row, order) => ({ order, text: row.text }));
 
   return (
-    <Form className="flex flex-col gap-6" method="post">
+    <Form
+      className="flex flex-col gap-6"
+      method="post"
+      onInput={() => reportValues()}
+      onSubmit={() => onSubmit?.()}
+      ref={formRef}
+    >
+      {notice}
       {error ? (
         <p
           className="rounded-md border border-destructive/40 bg-card px-3 py-2 text-sm text-destructive"

@@ -4,6 +4,7 @@ import { ConfirmSheet } from "~/components/confirm-sheet";
 import { DeleteForm } from "~/components/delete-form";
 import { RecipeForm } from "~/components/recipes/recipe-form";
 import { pantryPath } from "~/lib/pantry-path";
+import { recipeDraftKey } from "~/lib/recipe-draft";
 
 import type { Route } from "./+types/pantry.recipes.$recipeId.edit";
 
@@ -54,6 +55,7 @@ export default function EditRecipePage({ loaderData, actionData }: Route.Compone
           ingredients: recipe.ingredients,
           steps: recipe.steps,
         }}
+        draftKey={recipeDraftKey(pantryId, recipe.id)}
         error={actionData?.error}
         submitLabel="Save recipe"
       />

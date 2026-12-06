@@ -1,6 +1,7 @@
 import { BackHeader } from "~/components/back-header";
 import { emptyRecipeFormDefaultValues, RecipeForm } from "~/components/recipes/recipe-form";
 import { pantryPath } from "~/lib/pantry-path";
+import { recipeDraftKey } from "~/lib/recipe-draft";
 
 import type { Route } from "./+types/pantry.recipes.new";
 
@@ -20,6 +21,7 @@ export default function NewRecipePage({ params, actionData }: Route.ComponentPro
 
       <RecipeForm
         defaultValues={emptyRecipeFormDefaultValues}
+        draftKey={recipeDraftKey(params.pantryId)}
         error={actionData?.error}
         importLinkAction={pantryPath(params.pantryId, "recipes/add")}
         submitLabel="Create recipe"
