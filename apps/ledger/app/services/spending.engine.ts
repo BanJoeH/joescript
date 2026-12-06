@@ -44,6 +44,16 @@ export function isSpending(tx: Pick<EngineTransaction, "amountPence" | "type" | 
   );
 }
 
+/** Why a row is not counted as spending, or null when it is. */
+export function spendingExclusion(
+  tx: Pick<EngineTransaction, "amountPence" | "type" | "category">,
+): string | null {
+  if (tx.amountPence >= 0) return "Money in";
+  if (EXCLUDED_TYPES.has(tx.type)) return tx.type;
+  if (EXCLUDED_CATEGORIES.has(tx.category)) return tx.category;
+  return null;
+}
+
 export function isPotTransfer(tx: Pick<EngineTransaction, "type">) {
   return tx.type === "Pot transfer";
 }
