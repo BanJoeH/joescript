@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
-import { type KeyboardEvent, useId, useState } from "react";
-import { Form } from "react-router";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { Form, useNavigation } from "react-router";
 
 import { IngredientEditorRow } from "~/components/recipes/ingredient-editor-row";
 import { Button } from "~/components/ui/button";
@@ -59,6 +59,16 @@ export function RecipeForm({
   const [steps, setSteps] = useState<StepRow[]>(() => toStepRows(defaultValues.steps));
   const [focusIngredientKey, setFocusIngredientKey] = useState<string | null>(null);
   const formId = useId();
+  const navigation = useNavigation();
+  const saving =
+    navigation.state === "submitting" && navigation.formMethod?.toLowerCase() === "post";
+  const errorRef = useRef<HTMLParagraphElement>(null);
+
+  // The save bar is at the bottom; bring a save error into view so it isn't missed.
+  useEffect(() => {
+    if (!error) return;
+    errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [error]);
 
   function updateIngredient(key: string, patch: Partial<RecipeIngredient>) {
     setIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -128,7 +138,11 @@ export function RecipeForm({
   return (
     <Form className="flex flex-col gap-6" method="post">
       {error ? (
-        <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p
+          className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          ref={errorRef}
+          role="alert"
+        >
           {error}
         </p>
       ) : null}
@@ -154,7 +168,7 @@ export function RecipeForm({
               defaultValue={defaultValues.description}
               id={`${formId}-description`}
               name="description"
-              placeholder="Weeknight chili mac with a crispy cheddar top."
+              placeholder="A quick weeknight curry with spinach and chickpeas."
               rows={3}
             />
           </div>
@@ -177,6 +191,7 @@ export function RecipeForm({
                 inputMode="numeric"
                 min={1}
                 name="servings"
+                placeholder="4"
                 type="number"
               />
             </div>
@@ -277,9 +292,12 @@ export function RecipeForm({
       <input name="ingredientsJson" type="hidden" value={JSON.stringify(cleanIngredients)} />
       <input name="stepsJson" type="hidden" value={JSON.stringify(cleanSteps)} />
 
-      <Button className="self-start" type="submit">
-        {submitLabel}
-      </Button>
+      {/* Pinned to the bottom of the page, so Save is always in reach on a phone. */}
+      <div className="sticky bottom-0 z-20 -mx-1 border-t border-border bg-background px-1 py-3">
+        <Button className="h-11 w-full sm:w-auto" disabled={saving} type="submit">
+          {saving ? "Saving…" : submitLabel}
+        </Button>
+      </div>
     </Form>
   );
 }
