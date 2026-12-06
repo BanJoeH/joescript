@@ -14,6 +14,12 @@ const envSchema = z.object({
     .transform((value) => value === "true"),
   ACCESS_TEAM_DOMAIN: z.string().optional(),
   ACCESS_AUD: z.string().optional(),
+  /** 32 random bytes, base64. Encrypts payees and other identifying fields. */
+  LEDGER_ENCRYPTION_KEY: z.string().min(1),
+  /** Monzo export spreadsheet id; only used to create the default sources. */
+  MONZO_SHEET_ID: z.string().min(1).optional(),
+  /** Service account key JSON (Viewer on the Monzo sheet). */
+  GOOGLE_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
 });
 
 export type LedgerEnv = z.infer<typeof envSchema>;

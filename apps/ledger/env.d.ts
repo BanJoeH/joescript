@@ -9,6 +9,9 @@ declare global {
     ENFORCE_ACCESS?: string;
     ACCESS_TEAM_DOMAIN?: string;
     ACCESS_AUD?: string;
+    LEDGER_ENCRYPTION_KEY: string;
+    MONZO_SHEET_ID?: string;
+    GOOGLE_SERVICE_ACCOUNT_JSON?: string;
   }
 }
 
