@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import { type ClipboardEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { Form, useNavigation } from "react-router";
 
 import { IngredientEditorRow } from "~/components/recipes/ingredient-editor-row";
@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
+import { ingredientsFromPaste, stepsFromPaste } from "~/lib/paste-list";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 
 type IngredientRow = RecipeIngredient & { key: string };
@@ -41,6 +42,8 @@ function toIngredientRows(ingredients: RecipeIngredient[]): IngredientRow[] {
 }
 
 function toStepRows(steps: RecipeStep[]): StepRow[] {
+  // Always one box to type or paste the method into; blank steps aren't saved.
+  if (steps.length === 0) return [{ key: crypto.randomUUID(), order: 0, text: "" }];
   return steps.map((step) => ({ ...step, key: crypto.randomUUID() }));
 }
 
@@ -101,6 +104,57 @@ export function RecipeForm({
     addIngredient(key);
   }
 
+  const [pasteNote, setPasteNote] = useState<{
+    section: "ingredients" | "steps";
+    text: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!pasteNote) return;
+    const timer = window.setTimeout(() => setPasteNote(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [pasteNote]);
+
+  /** Pasting several lines into an ingredient adds one row per line. */
+  function onIngredientPaste(event: ClipboardEvent<HTMLDivElement>, key: string) {
+    const pasted = ingredientsFromPaste(event.clipboardData.getData("text"));
+    if (!pasted) return;
+    event.preventDefault();
+    setIngredients((rows) => {
+      const index = rows.findIndex((row) => row.key === key);
+      const current = rows[index];
+      const added = pasted.map((ingredient) => ({
+        ...ingredient,
+        notes: ingredient.notes ?? "",
+        key: crypto.randomUUID(),
+      }));
+      if (!current) return [...rows, ...added];
+      // Fill the row pasted into when it's still empty, otherwise add below it.
+      const empty = !current.name.trim() && current.amount == null && !current.unit;
+      const next = [...rows];
+      next.splice(empty ? index : index + 1, empty ? 1 : 0, ...added);
+      return next;
+    });
+    setPasteNote({ section: "ingredients", text: `Added ${pasted.length} ingredients` });
+  }
+
+  /** Pasting several steps into a step adds one step each. */
+  function onStepPaste(event: ClipboardEvent<HTMLTextAreaElement>, key: string) {
+    const pasted = stepsFromPaste(event.clipboardData.getData("text"));
+    if (!pasted) return;
+    event.preventDefault();
+    setSteps((rows) => {
+      const index = rows.findIndex((row) => row.key === key);
+      const current = rows[index];
+      const added = pasted.map((text) => ({ key: crypto.randomUUID(), order: 0, text }));
+      if (!current) return [...rows, ...added];
+      const empty = !current.text.trim();
+      const next = [...rows];
+      next.splice(empty ? index : index + 1, empty ? 1 : 0, ...added);
+      return next;
+    });
+    setPasteNote({ section: "steps", text: `Added ${pasted.length} steps` });
+  }
+
   function updateStep(key: string, text: string) {
     setSteps((rows) => rows.map((row) => (row.key === key ? { ...row, text } : row)));
   }
@@ -110,7 +164,10 @@ export function RecipeForm({
   }
 
   function removeStep(key: string) {
-    setSteps((rows) => rows.filter((row) => row.key !== key));
+    setSteps((rows) => {
+      const next = rows.filter((row) => row.key !== key);
+      return next.length === 0 ? toStepRows([]) : next;
+    });
   }
 
   function moveStep(key: string, direction: -1 | 1) {
@@ -214,6 +271,7 @@ export function RecipeForm({
                 nameId={`${formId}-ingredient-${row.key}-name`}
                 notes={row.notes ?? ""}
                 onKeyDown={(event) => onIngredientKeyDown(event, row.key)}
+                onPaste={(event) => onIngredientPaste(event, row.key)}
                 onNameChange={(name) => updateIngredient(row.key, { name })}
                 onNotesChange={(notes) => updateIngredient(row.key, { notes })}
                 onQuantityChange={({ amount, unit }) => updateIngredient(row.key, { amount, unit })}
@@ -223,9 +281,16 @@ export function RecipeForm({
               />
             ))}
           </div>
-          <Button onClick={() => addIngredient()} size="sm" type="button" variant="outline">
-            <Plus className="size-4" /> Add ingredient
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button onClick={() => addIngredient()} size="sm" type="button" variant="outline">
+              <Plus className="size-4" /> Add ingredient
+            </Button>
+            <p aria-live="polite" className="text-xs text-muted-foreground">
+              {pasteNote?.section === "ingredients"
+                ? pasteNote.text
+                : "Tip: paste a whole list to add it in one go."}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
@@ -266,7 +331,8 @@ export function RecipeForm({
                   <Textarea
                     aria-label={`Step ${index + 1}`}
                     onChange={(event) => updateStep(row.key, event.target.value)}
-                    placeholder="Step"
+                    onPaste={(event) => onStepPaste(event, row.key)}
+                    placeholder={index === 0 ? "Heat the oil in a large pan…" : "Next step"}
                     rows={2}
                     value={row.text}
                   />
@@ -283,9 +349,16 @@ export function RecipeForm({
               ))}
             </div>
           )}
-          <Button onClick={addStep} size="sm" type="button" variant="outline">
-            <Plus className="size-4" /> Add step
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button onClick={addStep} size="sm" type="button" variant="outline">
+              <Plus className="size-4" /> Add step
+            </Button>
+            <p aria-live="polite" className="text-xs text-muted-foreground">
+              {pasteNote?.section === "steps"
+                ? pasteNote.text
+                : "Tip: paste the whole method to add every step."}
+            </p>
+          </div>
         </CardContent>
       </Card>
 
