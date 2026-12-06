@@ -447,9 +447,28 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
 
   const tickedPanelId = "sorted-ticked-off";
 
+  // The progress bar sticks to the top; aisle headings stick just below it.
+  const hasItems = total > 0;
+  const progressRef = useRef<HTMLDivElement>(null);
+  const [progressHeight, setProgressHeight] = useState(0);
+  useEffect(() => {
+    const element = hasItems ? progressRef.current : null;
+    if (!element) {
+      setProgressHeight(0);
+      return;
+    }
+    const measure = () => setProgressHeight(element.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasItems]);
+
   return (
     <div
       className="flex flex-col gap-3 pb-4"
+      style={{ "--sorted-sticky-top": `${progressHeight}px` } as React.CSSProperties}
       onPointerDown={() => {
         lastTouchRef.current = Date.now();
       }}
@@ -467,27 +486,30 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
           <h1 className="text-xl font-extrabold uppercase tracking-[0.08em]">In the shop</h1>
           <KeepScreenOnToggle />
         </div>
-        {total > 0 ? (
-          <div className="flex flex-col gap-2">
-            <p className="text-sm font-semibold text-foreground/85" id="sorted-progress">
-              {ticked.length} of {total} ticked
-            </p>
-            <div
-              aria-labelledby="sorted-progress"
-              aria-valuemax={total}
-              aria-valuemin={0}
-              aria-valuenow={ticked.length}
-              className="h-1.5 overflow-hidden rounded-full bg-secondary"
-              role="progressbar"
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-300"
-                style={{ width: `${Math.round((ticked.length / total) * 100)}%` }}
-              />
-            </div>
-          </div>
-        ) : null}
       </header>
+      {hasItems ? (
+        <div
+          className="sticky top-0 z-20 -mx-1 -mt-1 flex flex-col gap-2 bg-background px-1 pt-1 pb-2"
+          ref={progressRef}
+        >
+          <p className="text-sm font-semibold text-foreground/85" id="sorted-progress">
+            {ticked.length} of {total} ticked
+          </p>
+          <div
+            aria-labelledby="sorted-progress"
+            aria-valuemax={total}
+            aria-valuemin={0}
+            aria-valuenow={ticked.length}
+            className="h-1.5 overflow-hidden rounded-full bg-secondary"
+            role="progressbar"
+          >
+            <div
+              className="h-full rounded-full bg-primary transition-[width] duration-300"
+              style={{ width: `${Math.round((ticked.length / total) * 100)}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {total === 0 ? (
         <CardList className="rounded-xl">
@@ -514,7 +536,7 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
 
       {displaySections.map(({ section, items }) => (
         <section aria-label={section} key={section}>
-          <h2 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 bg-background px-1 pt-2 pb-1.5 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
+          <h2 className="sticky top-(--sorted-sticky-top) z-10 -mx-1 flex items-center gap-2 bg-background px-1 pt-2 pb-1.5 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
             <SectionSwatch section={section} />
             {section}
           </h2>
