@@ -97,3 +97,27 @@ export const syncRuns = sqliteTable(
     index("sync_runs_running_idx").on(table.status).where(sql`${table.status} = 'running'`),
   ],
 );
+
+/**
+ * Editable classification rules. A rule matches a spending row when its
+ * category list contains the row's category OR its pattern matches the payee,
+ * AND its exclude pattern does not match the payee.
+ */
+export const rules = sqliteTable(
+  "rules",
+  {
+    id: idColumn(),
+    kind: text("kind", { enum: ["commitment", "group", "watch"] }).notNull(),
+    name: text("name").notNull(),
+    sortOrder: integer("sort_order").notNull().default(0),
+    enabled: integer("enabled", { mode: "boolean" }).notNull().default(true),
+    /** JSON array of category names. */
+    categories: text("categories", { mode: "json" }).$type<string[]>().notNull().default([]),
+    pattern: text("pattern"),
+    excludePattern: text("exclude_pattern"),
+    caseInsensitive: integer("case_insensitive", { mode: "boolean" }).notNull().default(false),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [index("rules_kind_order_idx").on(table.kind, table.sortOrder)],
+);
