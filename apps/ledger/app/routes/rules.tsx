@@ -1,7 +1,8 @@
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
-import { Form, Link } from "react-router";
+import { Form, Link, type ShouldRevalidateFunctionArgs, useOutlet } from "react-router";
 
 import { RuleSummary } from "~/components/rules/rule-summary";
+import { SidePanel } from "~/components/side-panel";
 import { Button } from "~/components/ui/button";
 import { formatPounds } from "~/lib/money";
 import { monthLabel } from "~/lib/months";
@@ -13,6 +14,25 @@ import { OTHER_FLEXIBLE, type RuleDefinition, type RuleKind } from "~/services/r
 import type { Route } from "./+types/rules";
 
 export { action, loader } from "./rules.server";
+
+/**
+ * Opening or closing the editor panel leaves the list as it was; saving,
+ * deleting or reordering (any submission bar a preview) reloads it.
+ */
+export function shouldRevalidate({
+  formMethod,
+  formData,
+  currentUrl,
+  nextUrl,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  if (formMethod && formMethod !== "GET") {
+    return formData?.get("intent") === "preview" ? false : defaultShouldRevalidate;
+  }
+  const withinRules = (url: URL) => url.pathname === "/rules" || url.pathname.startsWith("/rules/");
+  if (withinRules(currentUrl) && withinRules(nextUrl)) return false;
+  return defaultShouldRevalidate;
+}
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: "Rules · Ledger" }];
@@ -73,7 +93,11 @@ function RuleRow({
         </span>
       ) : null}
       <div className={cn("min-w-0 flex-1", !rule.enabled && "opacity-60")}>
-        <Link className="font-medium hover:underline" to={`/rules/${encodeURIComponent(rule.id)}`}>
+        <Link
+          className="font-medium hover:underline"
+          preventScrollReset
+          to={`/rules/${encodeURIComponent(rule.id)}`}
+        >
           {rule.name}
         </Link>
         <RuleSummary rule={rule} />
@@ -108,7 +132,9 @@ function RuleRow({
             </Button>
           </Form>
           <Button asChild size="sm" variant="ghost">
-            <Link to={`/rules/${encodeURIComponent(rule.id)}`}>Edit</Link>
+            <Link preventScrollReset to={`/rules/${encodeURIComponent(rule.id)}`}>
+              Edit
+            </Link>
           </Button>
         </div>
       </div>
@@ -149,6 +175,7 @@ function MoveButton({
 
 export default function RulesPage({ loaderData, actionData }: Route.ComponentProps) {
   const { rules, range, overview } = loaderData;
+  const editor = useOutlet();
 
   return (
     <div className="flex flex-col gap-6">
@@ -179,7 +206,7 @@ export default function RulesPage({ loaderData, actionData }: Route.ComponentPro
                 <p className="text-xs text-muted-foreground">{KIND_HELP[kind]}</p>
               </div>
               <Button asChild size="sm" variant="outline">
-                <Link to={`/rules/new?kind=${kind}`}>
+                <Link preventScrollReset to={`/rules/new?kind=${kind}`}>
                   <Plus /> Add
                 </Link>
               </Button>
@@ -224,6 +251,11 @@ export default function RulesPage({ loaderData, actionData }: Route.ComponentPro
           </section>
         );
       })}
+      {editor ? (
+        <SidePanel closeTo="/rules" label="Rule editor">
+          {editor}
+        </SidePanel>
+      ) : null}
     </div>
   );
 }

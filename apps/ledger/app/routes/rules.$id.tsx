@@ -111,7 +111,7 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
     <div className="flex flex-col gap-6">
       <div>
         <p className="text-sm text-muted-foreground">
-          <Link className="hover:underline" to="/rules">
+          <Link className="hover:underline" preventScrollReset to="/rules">
             Rules
           </Link>{" "}
           / {isNew ? "New" : loaderData.rule.name}
@@ -122,10 +122,11 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
         {!isNew ? <RuleSummary rule={loaderData.rule} /> : null}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start">
+      <div className="flex flex-col gap-6">
         <Form
           className="flex flex-col gap-5 rounded-[20px] border border-border bg-card p-4 shadow-soft sm:p-5"
           method="post"
+          preventScrollReset
         >
           {errors.form ? (
             <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -286,7 +287,9 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
               Preview matches
             </Button>
             <Button asChild variant="ghost">
-              <Link to="/rules">Cancel</Link>
+              <Link preventScrollReset to="/rules">
+                Cancel
+              </Link>
             </Button>
           </div>
         </Form>

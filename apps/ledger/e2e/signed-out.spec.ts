@@ -7,6 +7,7 @@ const PROTECTED_PATHS = [
   "/rules",
   "/rules/seed-group-fuel",
   "/export",
+  "/search",
   "/settings",
   "/sync",
   "/admin/allowed-emails",
