@@ -6,7 +6,6 @@
 export const DEVICE_COOKIE = "pantri_device";
 
 const DEVICE_ID = /^[A-Za-z0-9_-]{8,64}$/;
-const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 /** The device id from a Cookie header (or `document.cookie`), if there is a valid one. */
 export function deviceIdFromCookies(cookies: string | null | undefined): string | null {
@@ -21,14 +20,17 @@ export function deviceIdFromCookies(cookies: string | null | undefined): string 
   return null;
 }
 
-/** This browser's device id, creating and storing one the first time. Browser only. */
+/**
+ * This browser's device id, creating and storing one the first time. A session
+ * cookie: it only needs to stay the same while the app is open. Browser only.
+ */
 export function getOrCreateDeviceId(): string {
   const existing = deviceIdFromCookies(document.cookie);
   if (existing) return existing;
   const id = crypto.randomUUID();
   const secure = window.location.protocol === "https:" ? "; Secure" : "";
   // biome-ignore lint/suspicious/noDocumentCookie: a plain first-party cookie is all this needs.
-  document.cookie = `${DEVICE_COOKIE}=${id}; Path=/; Max-Age=${ONE_YEAR_SECONDS}; SameSite=Lax${secure}`;
+  document.cookie = `${DEVICE_COOKIE}=${id}; Path=/; SameSite=Lax${secure}`;
   return id;
 }
 
