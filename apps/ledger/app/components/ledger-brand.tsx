@@ -1,7 +1,24 @@
-import { PoundSterling } from "lucide-react";
 import { Link } from "react-router";
 
 import { cn } from "~/lib/utils";
+
+/** The mark: a geometric coral L on near-black. Same shape as the app icons. */
+export function LedgerMark({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" className={className} viewBox="0 0 64 64">
+      <rect
+        className="dark:stroke-[#2a2d33]"
+        fill="#14161a"
+        height="62"
+        rx="14"
+        width="62"
+        x="1"
+        y="1"
+      />
+      <path d="M21 15h9v26h17v9H21z" fill="var(--brand)" />
+    </svg>
+  );
+}
 
 type LedgerBrandProps = {
   className?: string;
@@ -12,13 +29,8 @@ type LedgerBrandProps = {
 export function LedgerBrand({ className, titleClassName, to = "/" }: LedgerBrandProps) {
   const content = (
     <span className={cn("flex items-center gap-2", className)}>
-      <span
-        aria-hidden
-        className="flex size-8 items-center justify-center rounded-[22%] bg-primary text-primary-foreground"
-      >
-        <PoundSterling size={18} strokeWidth={2.25} />
-      </span>
-      <span className={cn("text-lg font-bold tracking-tight text-foreground", titleClassName)}>
+      <LedgerMark className="size-8" />
+      <span className={cn("text-lg font-extrabold tracking-tight text-foreground", titleClassName)}>
         Ledger
       </span>
     </span>
