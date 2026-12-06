@@ -15,7 +15,7 @@ export function remoteTicks({
   previousToBuy: Map<string, string>;
   toBuy: Set<string>;
   ticked: Set<string>;
-  /** Names ticked on this phone that haven't left the list yet. */
+  /** Names ticked on this phone recently. */
   mine: Set<string>;
 }): Array<{ name: string; section: string }> {
   const arrivals: Array<{ name: string; section: string }> = [];

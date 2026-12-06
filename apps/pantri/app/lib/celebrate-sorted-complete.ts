@@ -42,6 +42,44 @@ const SEASONS: Record<CelebrationSeason, { emoji: string[]; colors: string[] }> 
   },
 };
 
+type Confetti = typeof import("canvas-confetti");
+type ConfettiShape = ReturnType<Confetti["shapeFromText"]>;
+
+const shapeCache = new Map<string, ConfettiShape[] | null>();
+
+/**
+ * The season's emoji as confetti shapes, drawn once and reused. Each draw makes
+ * offscreen canvases, so doing it on every tick piles them up; null where the
+ * browser can't draw them (no OffscreenCanvas, or it throws).
+ */
+function seasonalShapes(
+  confetti: Confetti,
+  season: CelebrationSeason,
+  scalar: number,
+): ConfettiShape[] | null {
+  const key = `${season}:${scalar}`;
+  if (shapeCache.has(key)) return shapeCache.get(key) ?? null;
+  let shapes: ConfettiShape[] | null = null;
+  if (typeof OffscreenCanvas === "function") {
+    try {
+      shapes = SEASONS[season].emoji.map((text) => confetti.shapeFromText({ text, scalar }));
+    } catch {
+      shapes = null;
+    }
+  }
+  shapeCache.set(key, shapes);
+  return shapes;
+}
+
+/** Confetti is decoration: never let it break the page. */
+async function safely(fire: () => Promise<void>): Promise<void> {
+  try {
+    await fire();
+  } catch {
+    // No confetti this time.
+  }
+}
+
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
@@ -50,13 +88,18 @@ function prefersReducedMotion(): boolean {
 }
 
 /** Firework-like confetti bursts when the sorted shopping list hits zero remaining. */
-export async function celebrateSortedComplete(now = new Date()): Promise<void> {
+export function celebrateSortedComplete(now = new Date()): Promise<void> {
+  return safely(() => fireSortedComplete(now));
+}
+
+async function fireSortedComplete(now: Date): Promise<void> {
   if (typeof window === "undefined") return;
   if (prefersReducedMotion()) return;
 
   const confetti = (await import("canvas-confetti")).default;
   const season = celebrationSeason(now);
   const theme = season ? SEASONS[season] : null;
+  const shapes = season ? seasonalShapes(confetti, season, 2) : null;
   const defaults = {
     zIndex: 100,
     colors: theme?.colors ?? CELEBRATION_COLORS,
@@ -79,7 +122,7 @@ export async function celebrateSortedComplete(now = new Date()): Promise<void> {
     origin: { x: 1, y: 0.7 },
     startVelocity: 45,
   });
-  if (theme) {
+  if (shapes) {
     // The seasonal shapes drift down from the middle, a little bigger and slower.
     confetti({
       ...defaults,
@@ -90,7 +133,7 @@ export async function celebrateSortedComplete(now = new Date()): Promise<void> {
       gravity: 0.6,
       scalar: 2,
       flat: true,
-      shapes: theme.emoji.map((text) => confetti.shapeFromText({ text, scalar: 2 })),
+      shapes,
     });
   } else {
     confetti({
@@ -105,13 +148,15 @@ export async function celebrateSortedComplete(now = new Date()): Promise<void> {
 
 /** A few of the season's emoji (snowflakes, hearts, pumpkins), drifting a little. */
 function seasonalSprinkle(
-  confetti: typeof import("canvas-confetti"),
+  confetti: Confetti,
   origin: { x: number; y: number },
   count: number,
   now: Date,
 ) {
   const season = celebrationSeason(now);
   if (!season) return;
+  const shapes = seasonalShapes(confetti, season, 1.1);
+  if (!shapes) return;
   confetti({
     zIndex: 100,
     disableForReducedMotion: true,
@@ -123,7 +168,7 @@ function seasonalSprinkle(
     ticks: 70,
     scalar: 1.1,
     flat: true,
-    shapes: SEASONS[season].emoji.map((text) => confetti.shapeFromText({ text, scalar: 1.1 })),
+    shapes,
     origin,
   });
 }
@@ -132,10 +177,18 @@ function seasonalSprinkle(
  * A small burst in an aisle's colour when its last item is ticked, from where the
  * tick was. `origin` is in viewport pixels.
  */
-export async function celebrateAisleCleared(
+export function celebrateAisleCleared(
   colour: string,
   origin: { x: number; y: number },
   now = new Date(),
+): Promise<void> {
+  return safely(() => fireAisleCleared(colour, origin, now));
+}
+
+async function fireAisleCleared(
+  colour: string,
+  origin: { x: number; y: number },
+  now: Date,
 ): Promise<void> {
   if (typeof window === "undefined") return;
   if (prefersReducedMotion()) return;
@@ -162,12 +215,13 @@ export async function celebrateAisleCleared(
 
 /**
  * A tiny puff from a tick circle, in the season's colours (saffron otherwise).
- * `origin` is in viewport pixels.
+ * Colours only: no emoji on every tick. `origin` is in viewport pixels.
  */
-export async function celebrateTick(
-  origin: { x: number; y: number },
-  now = new Date(),
-): Promise<void> {
+export function celebrateTick(origin: { x: number; y: number }, now = new Date()): Promise<void> {
+  return safely(() => fireTick(origin, now));
+}
+
+async function fireTick(origin: { x: number; y: number }, now: Date): Promise<void> {
   if (typeof window === "undefined") return;
   if (prefersReducedMotion()) return;
 
@@ -189,5 +243,4 @@ export async function celebrateTick(
     scalar: 0.6,
     origin: at,
   });
-  seasonalSprinkle(confetti, at, 2, now);
 }

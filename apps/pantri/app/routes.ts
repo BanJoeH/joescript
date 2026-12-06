@@ -4,6 +4,7 @@ export default [
   route("login", "routes/login.tsx"),
   route("logout", "routes/logout.tsx"),
   route("api/auth/*", "routes/api.auth.$.tsx"),
+  route("api/client-errors", "routes/api.client-errors.ts"),
   route("r/:token", "routes/share.$token.tsx"),
   route("r/:token/og.png", "routes/share.$token.og.png.tsx"),
   layout("routes/app.tsx", [
