@@ -108,6 +108,13 @@ describe("parseMonzoRows", () => {
     expect(payeeOf(first.private)).toBe("Flex payment");
   });
 
+  it("names pot transfers after the pot", () => {
+    const fields = { name: "", potName: "Holiday", description: "pot_0000abc" };
+    expect(payeeOf(fields)).toBe("Holiday");
+    expect(payeeOf({ ...fields, potName: "" })).toBe("pot_0000abc");
+    expect(payeeOf({ name: "", potName: "", description: "" })).toBe("Unknown");
+  });
+
   it("changes the fingerprint when a row is recategorised", () => {
     const before = parseMonzoRows([row({ category: "General" })], columns, 2).transactions[0];
     const after = parseMonzoRows([row({ category: "Groceries" })], columns, 2).transactions[0];

@@ -246,6 +246,7 @@ export function parseMonzoRows(
 }
 
 /** Display payee: Name, or Description when Monzo leaves Name empty (Flex, overdraft, fees). */
-export function payeeOf(fields: Pick<PrivateFields, "name" | "description">) {
-  return fields.name || fields.description || "Unknown";
+/** Name, else the pot for pot transfers (their Name is blank), else Description. */
+export function payeeOf(fields: Pick<PrivateFields, "name" | "description" | "potName">) {
+  return fields.name || fields.potName || fields.description || "Unknown";
 }
