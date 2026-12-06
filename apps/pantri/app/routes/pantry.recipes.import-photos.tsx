@@ -1,8 +1,8 @@
-import { ImagePlus, Link2, Loader2, Sparkles, Trash2, Upload } from "lucide-react";
+import { Camera, ImagePlus, Link2, Loader2, Sparkles, Trash2 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Form, useNavigation, useSubmit } from "react-router";
+import { BackHeader } from "~/components/back-header";
 import { Link } from "~/components/link";
-import { PageHeader } from "~/components/page-header";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 import { Input } from "~/components/ui/input";
@@ -53,6 +53,7 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
   const navigation = useNavigation();
   const submit = useSubmit();
   const inputId = useId();
+  const cameraInputId = useId();
 
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -135,7 +136,7 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
     if (files.length > 0) void uploadFiles(files);
   }
 
-  function handleDrop(event: React.DragEvent<HTMLLabelElement>) {
+  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
     event.preventDefault();
     setDragOver(false);
     if (busy) return;
@@ -148,15 +149,8 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        description={
-          <>
-            <Link className="hover:underline" to={pantryPath(pantryId, "recipes")}>
-              Recipes
-            </Link>{" "}
-            / Import
-          </>
-        }
+      <BackHeader
+        back={{ to: pantryPath(pantryId, "recipes"), label: "Recipes" }}
         title="Import recipe"
       />
 
@@ -218,18 +212,17 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
         <CardHeader>
           <CardTitle>Upload photos</CardTitle>
           <CardDescription>
-            Photos of a recipe card, cookbook page, or screenshot. Large images are resized
-            automatically.
+            A recipe card, a cookbook page or a screenshot. Several photos make one recipe.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <label
+          <div
+            aria-label="Add photos"
             className={cn(
-              "relative block rounded-xl border border-dashed px-4 py-8 text-center transition-colors",
+              "relative rounded-xl border border-dashed px-4 py-6 text-center transition-colors",
               dragOver ? "border-primary bg-primary/5" : "border-border bg-muted/20",
-              busy || slotsLeft === 0 ? "pointer-events-none opacity-60" : "cursor-pointer",
+              busy || slotsLeft === 0 ? "pointer-events-none opacity-60" : null,
             )}
-            htmlFor={inputId}
             onDragEnter={(event) => {
               event.preventDefault();
               setDragOver(true);
@@ -241,6 +234,7 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
             }}
             onDragOver={(event) => event.preventDefault()}
             onDrop={handleDrop}
+            role="group"
           >
             <input
               accept="image/jpeg,image/png,image/webp"
@@ -251,42 +245,60 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
               onChange={handleInputChange}
               type="file"
             />
+            {/* Opens the camera straight away on phones. */}
+            <input
+              accept="image/jpeg,image/png,image/webp"
+              capture="environment"
+              className="sr-only"
+              disabled={busy || slotsLeft === 0}
+              id={cameraInputId}
+              onChange={handleInputChange}
+              type="file"
+            />
             <div className="mx-auto flex max-w-sm flex-col items-center gap-3">
-              <div className="flex size-12 items-center justify-center rounded-full border bg-background">
-                <Upload className="size-5 text-muted-foreground" />
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium">
-                  {slotsLeft === 0
-                    ? "Photo limit reached"
-                    : dragOver
-                      ? "Drop to upload"
-                      : "Drag photos here"}
+              {uploading ? (
+                <p className="flex items-center gap-2 text-sm font-medium">
+                  <Loader2 className="size-4 animate-spin" />
+                  Uploading…
                 </p>
-                <p className="text-xs text-muted-foreground">
-                  JPEG, PNG, or WebP · up to {slotsLeft} more · max {MAX_PHOTOS_PER_IMPORT} total
-                </p>
-              </div>
-              <span
-                className={cn(
-                  buttonVariants({ size: "sm", variant: "outline" }),
-                  "pointer-events-none",
-                )}
-              >
-                {uploading ? (
-                  <>
-                    <Loader2 className="animate-spin" />
-                    Uploading…
-                  </>
-                ) : (
-                  <>
-                    <ImagePlus />
-                    Choose photos
-                  </>
-                )}
-              </span>
+              ) : slotsLeft === 0 ? (
+                <p className="text-sm font-medium">Photo limit reached</p>
+              ) : (
+                <>
+                  <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
+                    <label
+                      className={cn(
+                        buttonVariants(),
+                        "h-11 cursor-pointer sm:flex-1 [@media(pointer:fine)]:hidden",
+                      )}
+                      htmlFor={cameraInputId}
+                    >
+                      <Camera />
+                      Take photo
+                    </label>
+                    <label
+                      className={cn(
+                        buttonVariants({ variant: "outline" }),
+                        "h-11 cursor-pointer sm:flex-1",
+                      )}
+                      htmlFor={inputId}
+                    >
+                      <ImagePlus />
+                      Choose photos
+                    </label>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    <span className="hidden [@media(pointer:fine)]:inline">
+                      {dragOver ? "Drop to upload · " : "Or drag photos here · "}
+                    </span>
+                    {pendingPhotos.length === 0
+                      ? `Up to ${MAX_PHOTOS_PER_IMPORT} photos`
+                      : `Room for ${slotsLeft} more`}
+                  </p>
+                </>
+              )}
             </div>
-          </label>
+          </div>
 
           {staging.length > 0 ? (
             <div className="space-y-2">

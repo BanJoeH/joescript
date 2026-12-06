@@ -1,5 +1,4 @@
-import { Link } from "~/components/link";
-import { PageHeader } from "~/components/page-header";
+import { BackHeader } from "~/components/back-header";
 import { emptyRecipeFormDefaultValues, RecipeForm } from "~/components/recipes/recipe-form";
 import { pantryPath } from "~/lib/pantry-path";
 
@@ -14,15 +13,8 @@ export function meta(_args: Route.MetaArgs) {
 export default function NewRecipePage({ params, actionData }: Route.ComponentProps) {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        description={
-          <>
-            <Link className="hover:underline" to={pantryPath(params.pantryId, "recipes")}>
-              Recipes
-            </Link>{" "}
-            / New recipe
-          </>
-        }
+      <BackHeader
+        back={{ to: pantryPath(params.pantryId, "recipes"), label: "Recipes" }}
         title="New recipe"
       />
 
