@@ -1,4 +1,4 @@
-import { LayoutDashboard, List, type LucideIcon, Settings } from "lucide-react";
+import { LayoutDashboard, List, ListFilter, type LucideIcon, Settings } from "lucide-react";
 import { NavLink } from "react-router";
 
 import { LedgerBrand } from "~/components/ledger-brand";
@@ -9,6 +9,7 @@ type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean };
 export const navItems: NavItem[] = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/transactions", label: "Transactions", icon: List },
+  { to: "/rules", label: "Rules", icon: ListFilter },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 

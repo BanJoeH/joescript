@@ -2,8 +2,17 @@ import { isLedgerAdmin } from "~/lib/admin";
 import { getLedgerEnv } from "~/lib/context.server";
 import { loadLedgerKeys } from "~/lib/crypto.server";
 import { requireLedgerSession } from "~/lib/session.server";
-import { createLedgerDataService } from "~/services/ledger-data.service";
-import { isRangePreset, type RangePreset } from "~/services/spending.engine";
+import {
+  createLedgerDataService,
+  type LedgerDataService,
+  ukToday,
+} from "~/services/ledger-data.service";
+import {
+  isRangePreset,
+  isSpending,
+  type RangePreset,
+  resolveRange,
+} from "~/services/spending.engine";
 
 export const DEFAULT_RANGE: RangePreset = "12m";
 
@@ -29,4 +38,16 @@ export function readScope(url: URL, defaultRange: RangePreset = DEFAULT_RANGE) {
     range: isRangePreset(rawRange) ? rawRange : defaultRange,
     account: url.searchParams.get("account") || "all",
   };
+}
+
+/**
+ * Spending rows behind rule match counts: the last 12 months, every account.
+ * Only spending rows are decrypted.
+ */
+export async function loadRuleWindow(data: LedgerDataService) {
+  const { selected } = await data.resolveAccountIds("all");
+  const bounds = await data.bounds(selected);
+  const range = resolveRange("12m", ukToday(), bounds);
+  const rows = await data.load(selected, range.from, range.to);
+  return { range, rows: rows.filter(isSpending) };
 }

@@ -7,6 +7,8 @@ export default [
   layout("routes/app.tsx", [
     index("routes/home.tsx"),
     route("transactions", "routes/transactions.tsx"),
+    route("rules", "routes/rules.tsx"),
+    route("rules/:id", "routes/rules.$id.tsx"),
     route("settings", "routes/settings.tsx"),
     route("sync", "routes/sync.tsx"),
     route("admin/allowed-emails", "routes/admin.allowed-emails.tsx"),
