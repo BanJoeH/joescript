@@ -136,7 +136,7 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
     if (files.length > 0) void uploadFiles(files);
   }
 
-  function handleDrop(event: React.DragEvent<HTMLDivElement>) {
+  function handleDrop(event: React.DragEvent<HTMLFieldSetElement>) {
     event.preventDefault();
     setDragOver(false);
     if (busy) return;
@@ -216,10 +216,10 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
-          <div
+          <fieldset
             aria-label="Add photos"
             className={cn(
-              "relative rounded-xl border border-dashed px-4 py-6 text-center transition-colors",
+              "relative min-w-0 rounded-xl border border-dashed px-4 py-6 text-center transition-colors",
               dragOver ? "border-primary bg-primary/5" : "border-border bg-muted/20",
               busy || slotsLeft === 0 ? "pointer-events-none opacity-60" : null,
             )}
@@ -234,7 +234,6 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
             }}
             onDragOver={(event) => event.preventDefault()}
             onDrop={handleDrop}
-            role="group"
           >
             <input
               accept="image/jpeg,image/png,image/webp"
@@ -298,7 +297,7 @@ export default function ImportPhotosPage({ loaderData, actionData }: Route.Compo
                 </>
               )}
             </div>
-          </div>
+          </fieldset>
 
           {staging.length > 0 ? (
             <div className="space-y-2">
