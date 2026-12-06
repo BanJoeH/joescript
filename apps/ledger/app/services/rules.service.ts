@@ -1,4 +1,4 @@
-import { and, asc, eq, max } from "drizzle-orm";
+import { and, asc, eq, max, ne } from "drizzle-orm";
 
 import { rules } from "~/db/schema";
 import type { Database } from "~/lib/db.server";
@@ -70,6 +70,16 @@ export function createRulesService(db: Database) {
         .update(rules)
         .set({ enabled, updatedAt: new Date() })
         .where(eq(rules.id, id))
+        .returning({ id: rules.id });
+      return updated.length > 0;
+    },
+
+    /** Sets or clears a monthly target. Commitments take none. */
+    async setTarget(id: string, pence: number | null) {
+      const updated = await db
+        .update(rules)
+        .set({ monthlyTargetPence: pence, updatedAt: new Date() })
+        .where(and(eq(rules.id, id), ne(rules.kind, "commitment")))
         .returning({ id: rules.id });
       return updated.length > 0;
     },

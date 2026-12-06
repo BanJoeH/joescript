@@ -9,7 +9,10 @@ import { TargetPacing } from "~/components/dashboard/target-pacing";
 import { TrendCards } from "~/components/dashboard/trend-cards";
 import { accountColor } from "~/lib/chart-colors";
 import { formatDateTime } from "~/lib/dates";
+import { getString } from "~/lib/forms.server";
 import { loadDashboardView, loadPacing, readScope, requireLedger } from "~/services/request.server";
+import { MAX_TARGET_POUNDS, parseTargetPence } from "~/services/rule-form";
+import { createRulesService } from "~/services/rules.service";
 import { createSyncStatusService } from "~/services/sync-status.service";
 
 import type { Route } from "./+types/home";
@@ -31,6 +34,29 @@ export async function loader({ request }: Route.LoaderArgs) {
     dashboard: view.dashboard,
     pacing,
   };
+}
+
+/** One-tap targets from the dashboard: accept a suggestion or clear a target. */
+export async function action({ request }: Route.ActionArgs) {
+  const { db } = await requireLedger(request);
+  const formData = await request.formData();
+  const intent = getString(formData, "intent");
+  const id = getString(formData, "ruleId");
+  if (intent !== "set-target" && intent !== "clear-target") return { ok: false };
+
+  let pence: number | null = null;
+  if (intent === "set-target") {
+    pence = parseTargetPence(getString(formData, "target"));
+    if (
+      pence === null ||
+      !Number.isFinite(pence) ||
+      pence <= 0 ||
+      pence > MAX_TARGET_POUNDS * 100
+    ) {
+      return { ok: false };
+    }
+  }
+  return { ok: await createRulesService(db).setTarget(id, pence) };
 }
 
 export function meta(_args: Route.MetaArgs) {

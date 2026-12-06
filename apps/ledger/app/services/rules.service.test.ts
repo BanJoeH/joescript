@@ -66,6 +66,15 @@ describe("rules service", () => {
     expect((await names("watch")).at(-1)).toBe("Deliveroo");
   });
 
+  it("sets and clears targets, but not on commitments", async () => {
+    expect(await service.setTarget("seed-group-groceries", 40_000)).toBe(true);
+    expect((await service.get("seed-group-groceries"))?.monthlyTargetPence).toBe(40_000);
+    expect(await service.setTarget("seed-group-groceries", null)).toBe(true);
+    expect((await service.get("seed-group-groceries"))?.monthlyTargetPence).toBeNull();
+    expect(await service.setTarget("seed-commit-bills", 5000)).toBe(false);
+    expect((await service.get("seed-commit-bills"))?.monthlyTargetPence).toBeNull();
+  });
+
   it("toggles and deletes", async () => {
     expect(await service.setEnabled("seed-watch-energy", false)).toBe(true);
     expect((await service.get("seed-watch-energy"))?.enabled).toBe(false);

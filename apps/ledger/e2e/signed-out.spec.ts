@@ -54,6 +54,16 @@ test.describe("signed out", () => {
     expect(response.headers().location).toMatch(/\/login$/);
   });
 
+  test("setting a target is refused without a session", async ({ request, baseURL }) => {
+    const response = await request.post("/?index", {
+      headers: { origin: baseURL ?? "" },
+      form: { intent: "set-target", ruleId: "seed-group-groceries", target: "1" },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toMatch(/\/login$/);
+  });
+
   test("cross-site form posts are refused", async ({ request }) => {
     const response = await request.post("/logout", {
       headers: { origin: "https://evil.example" },

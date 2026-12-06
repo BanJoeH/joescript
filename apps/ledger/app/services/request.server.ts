@@ -1,14 +1,14 @@
 import { isLedgerAdmin } from "~/lib/admin";
 import { getLedgerEnv } from "~/lib/context.server";
 import { loadLedgerKeys } from "~/lib/crypto.server";
-import { addMonths, monthOf } from "~/lib/months";
+import { monthOf } from "~/lib/months";
 import { requireLedgerSession } from "~/lib/session.server";
 import {
   createLedgerDataService,
   type LedgerDataService,
   ukToday,
 } from "~/services/ledger-data.service";
-import { buildPacing } from "~/services/pacing";
+import { buildPacing, pacingWindowStart } from "~/services/pacing";
 import { buildRuleSet, type RuleDefinition } from "~/services/rules";
 import {
   buildDashboard,
@@ -90,20 +90,14 @@ export async function loadDashboardView(
   };
 }
 
-/** This month's targets against both accounts' spending (this month and last). */
+/** This month's pace per group, against targets or the usual month. Both accounts. */
 export async function loadPacing(
   data: LedgerDataService,
   definitions: RuleDefinition[],
   today: string,
 ) {
-  const month = monthOf(today);
-  const hasTargets = definitions.some((rule) => (rule.monthlyTargetPence ?? 0) > 0);
-  const rows = hasTargets
-    ? await data.load(
-        (await data.accounts()).map((account) => account.id),
-        addMonths(month, -1),
-        month,
-      )
-    : [];
-  return buildPacing({ transactions: rows, definitions, today });
+  const accountIds = (await data.accounts()).map((account) => account.id);
+  const bounds = await data.bounds(accountIds);
+  const rows = await data.load(accountIds, pacingWindowStart(today), monthOf(today));
+  return buildPacing({ transactions: rows, definitions, bounds, today });
 }
