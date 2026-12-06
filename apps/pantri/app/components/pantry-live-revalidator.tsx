@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useRevalidator } from "react-router";
 
+import { getOrCreateDeviceId, isOwnChange } from "~/lib/device-id";
 import { canUseNetwork, useNetworkOnline } from "~/lib/offline/connectivity";
 import { pantryPath } from "~/lib/pantry-path";
 
@@ -9,13 +10,13 @@ const FOCUS_REVALIDATE_COOLDOWN_MS = 750;
 
 /**
  * Keeps pantry loaders fresh while the tab is in use:
- * - SSE invalidate from other members
+ * - SSE invalidate from other devices (other members, or your own other devices)
  * - refetch when reachability becomes online (probe settle / reconnect)
  * - refetch when the tab becomes visible again (TanStack Query-style)
  *
  * Mount once per pantry layout.
  */
-export function PantryLiveRevalidator({ pantryId, userId }: { pantryId: string; userId: string }) {
+export function PantryLiveRevalidator({ pantryId }: { pantryId: string }) {
   const revalidator = useRevalidator();
   const online = useNetworkOnline();
   const revalidatorRef = useRef(revalidator);
@@ -25,15 +26,16 @@ export function PantryLiveRevalidator({ pantryId, userId }: { pantryId: string; 
   useEffect(() => {
     if (!online) return;
 
+    // Set the device cookie before any save, so this device's changes carry its id.
+    const deviceId = getOrCreateDeviceId();
     const source = new EventSource(pantryPath(pantryId, "api/events"));
 
     const handleInvalidate = (event: Event) => {
       try {
         const message = event as MessageEvent<string>;
         const data = JSON.parse(message.data) as { actorId?: string | null };
-        if (data.actorId && data.actorId === userId) {
-          return;
-        }
+        // This device made the change and already shows it: no refetch.
+        if (isOwnChange(data.actorId, deviceId)) return;
       } catch {
         // Ignore malformed payloads; still revalidate other clients.
       }
@@ -47,7 +49,7 @@ export function PantryLiveRevalidator({ pantryId, userId }: { pantryId: string; 
       source.removeEventListener("pantry:invalidate", handleInvalidate);
       source.close();
     };
-  }, [online, pantryId, userId]);
+  }, [online, pantryId]);
 
   useEffect(() => {
     if (!online) return;
