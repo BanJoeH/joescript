@@ -6,6 +6,7 @@ import { Link } from "~/components/link";
 import { useToast } from "~/components/toast";
 import { Button } from "~/components/ui/button";
 import { CardList, CardListItem } from "~/components/ui/card-list";
+import { CountBadge } from "~/components/ui/count-badge";
 import { Input } from "~/components/ui/input";
 import { capitalizeFirst } from "~/lib/display-case";
 import { enqueueAddRecipeToShopping } from "~/lib/offline/add-recipe-to-shopping";
@@ -162,14 +163,10 @@ export function RecipesListView({
             variant="outline"
           >
             <ShoppingCart className="size-5" />
-            {count > 0 ? (
-              <span
-                aria-hidden
-                className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground"
-              >
-                {count}
-              </span>
-            ) : null}
+            <CountBadge
+              className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground"
+              count={count}
+            />
           </Button>
         </div>
         {expanded ? (

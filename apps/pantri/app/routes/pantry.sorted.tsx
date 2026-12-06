@@ -9,6 +9,7 @@ import { TickRow } from "~/components/shopping/tick-row";
 import { CardList, CardListItem } from "~/components/ui/card-list";
 import { Menu } from "~/components/ui/menu";
 import {
+  celebrateAisleCleared,
   celebrateSortedComplete,
   shouldCelebrateSortedComplete,
 } from "~/lib/celebrate-sorted-complete";
@@ -104,18 +105,31 @@ function SortedItemRow({
   pantryId,
   item,
   section,
+  clearsAisle = false,
 }: {
   action: string;
   pantryId: string;
   item: AggregatedIngredient;
   section: string;
+  /** Ticking this empties its aisle while other aisles still have items. */
+  clearsAisle?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const rowRef = useRef<HTMLDivElement>(null);
   const name = capitalizeFirst(item.name);
   const panelId = `sorted-item-${item.canonicalName.replace(/\s+/g, "-")}-sources`;
   const sources = open ? itemSources(item) : [];
 
   function toggle(next: boolean) {
+    const row = rowRef.current;
+    if (next && clearsAisle && row) {
+      const rect = row.getBoundingClientRect();
+      const colour = getComputedStyle(row).getPropertyValue(sectionColourVar(section)).trim();
+      void celebrateAisleCleared(colour || "#f2b544", {
+        x: rect.left + 30,
+        y: rect.top + rect.height / 2,
+      });
+    }
     void submitShoppingMutation({
       pantryId,
       action,
@@ -134,7 +148,7 @@ function SortedItemRow({
 
   return (
     <CardListItem>
-      <div className="flex items-center py-1 pr-1.5 pl-1.5">
+      <div className="flex items-center py-1 pr-1.5 pl-1.5" ref={rowRef}>
         <TickRow
           checked={item.purchased}
           name={name}
@@ -336,6 +350,8 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
             {items.map((item) => (
               <SortedItemRow
                 action={action}
+                // The whole-list confetti covers the very last item.
+                clearsAisle={items.length === 1 && remainingCount > 1}
                 item={item}
                 key={item.canonicalName}
                 pantryId={pantryId}
