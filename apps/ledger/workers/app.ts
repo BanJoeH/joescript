@@ -65,14 +65,13 @@ export default {
       return withSecurityHeaders(plain(403, "Cross-site request blocked."), null);
     }
 
-    const nonce = createNonce();
+    // CSP (and so the nonce) only applies to production builds; Vite dev needs inline scripts.
+    const nonce = import.meta.env.DEV ? "" : createNonce();
     const context = new RouterContextProvider();
     context.set(cspNonceContext, nonce);
 
     const response = await requestHandler(request, context);
-    const csp = import.meta.env.DEV
-      ? null
-      : buildContentSecurityPolicy(nonce, await getThemeScriptHash());
+    const csp = nonce ? buildContentSecurityPolicy(nonce, await getThemeScriptHash()) : null;
     return withSecurityHeaders(response, csp);
   },
 
