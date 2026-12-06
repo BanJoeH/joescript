@@ -116,6 +116,8 @@ export const rules = sqliteTable(
     pattern: text("pattern"),
     excludePattern: text("exclude_pattern"),
     caseInsensitive: integer("case_insensitive", { mode: "boolean" }).notNull().default(false),
+    /** Optional monthly target for flexible groups and watch-list items, in pence. */
+    monthlyTargetPence: integer("monthly_target_pence"),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
   },

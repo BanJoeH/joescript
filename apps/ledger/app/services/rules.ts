@@ -15,6 +15,8 @@ export type RuleDefinition = {
   pattern: string | null;
   excludePattern: string | null;
   caseInsensitive: boolean;
+  /** Monthly target for flexible groups and watch-list items, in pence. */
+  monthlyTargetPence: number | null;
 };
 
 export type CompiledRule = RuleDefinition & {

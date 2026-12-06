@@ -13,6 +13,7 @@ function rule(overrides: Partial<RuleDefinition> & Pick<RuleDefinition, "id">): 
     pattern: null,
     excludePattern: null,
     caseInsensitive: false,
+    monthlyTargetPence: null,
     ...overrides,
   };
 }

@@ -39,6 +39,7 @@ function rule(
     pattern: null,
     excludePattern: null,
     caseInsensitive: false,
+    monthlyTargetPence: null,
     ...overrides,
   };
 }

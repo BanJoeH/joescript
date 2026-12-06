@@ -77,6 +77,12 @@ function RuleRow({
           {rule.name}
         </Link>
         <RuleSummary rule={rule} />
+        {rule.monthlyTargetPence ? (
+          <p className="text-xs text-muted-foreground">
+            Target <span className="text-foreground">{formatPounds(rule.monthlyTargetPence)}</span>{" "}
+            a month
+          </p>
+        ) : null}
         <div className="mt-2 flex flex-wrap items-center gap-1">
           {ordered ? (
             <>

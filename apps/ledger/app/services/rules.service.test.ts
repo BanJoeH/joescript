@@ -18,6 +18,7 @@ const input: RuleInput = {
   pattern: "Just Eat",
   excludePattern: null,
   caseInsensitive: true,
+  monthlyTargetPence: 8000,
 };
 
 async function names(kind: string) {
@@ -34,7 +35,7 @@ describe("rules service", () => {
   it("adds new rules at the end of their list", async () => {
     const id = await service.create(input);
     expect((await names("group")).at(-1)).toBe("Takeaways");
-    expect((await service.get(id))?.sortOrder).toBe(7);
+    expect(await service.get(id)).toMatchObject({ sortOrder: 7, monthlyTargetPence: 8000 });
   });
 
   it("moves a rule up and down, renumbering its list", async () => {

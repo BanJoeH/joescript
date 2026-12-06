@@ -33,6 +33,7 @@ describe("parseRuleForm", () => {
         pattern: "Deliveroo|Just Eat",
         excludePattern: null,
         caseInsensitive: true,
+        monthlyTargetPence: null,
       },
     });
   });
@@ -70,5 +71,27 @@ describe("parseRuleForm", () => {
     if (result.ok) return;
     expect(result.errors.name).toMatch(/under 60/);
     expect(result.errors.categories).toMatch(/at most 30/);
+  });
+
+  it("parses monthly targets for groups and the watch list only", () => {
+    const base = { name: "Takeaway", pattern: "Deliveroo" };
+    const target = (kind: string, monthlyTarget: string) =>
+      parseRuleForm(form({ ...base, kind, monthlyTarget }));
+    expect(target("group", "£1,200.50")).toMatchObject({
+      ok: true,
+      value: { monthlyTargetPence: 120050 },
+    });
+    expect(target("watch", "85")).toMatchObject({ ok: true, value: { monthlyTargetPence: 8500 } });
+    expect(target("group", "")).toMatchObject({ ok: true, value: { monthlyTargetPence: null } });
+    // Commitments ignore the field.
+    expect(target("commitment", "50")).toMatchObject({
+      ok: true,
+      value: { monthlyTargetPence: null },
+    });
+    for (const bad of ["abc", "0", "-5", "1.234"]) {
+      const result = target("group", bad);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.errors.monthlyTargetPence).toBeDefined();
+    }
   });
 });

@@ -20,6 +20,7 @@ function blankRule(kind: string | null): RuleInput {
     pattern: null,
     excludePattern: null,
     caseInsensitive: true,
+    monthlyTargetPence: null,
   };
 }
 

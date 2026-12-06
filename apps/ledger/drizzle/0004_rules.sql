@@ -8,6 +8,7 @@ CREATE TABLE `rules` (
 	`pattern` text,
 	`exclude_pattern` text,
 	`case_insensitive` integer DEFAULT false NOT NULL,
+	`monthly_target_pence` integer,
 	`created_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL,
 	`updated_at` integer DEFAULT (cast(unixepoch('subsecond') * 1000 as integer)) NOT NULL
 );

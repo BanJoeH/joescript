@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Form, Link, useNavigation } from "react-router";
 
 import { DeleteForm } from "~/components/delete-form";
@@ -12,6 +13,7 @@ import {
   RULE_KIND_LABELS,
   RULE_KINDS,
   type RuleFormErrors,
+  takesTarget,
 } from "~/services/rule-form";
 import type { RulePreview } from "~/services/rule-preview";
 import { MAX_PATTERN_LENGTH, type RuleKind } from "~/services/rules";
@@ -100,6 +102,8 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
   const preview = actionData ? actionData.preview : loaderData.preview;
   const navigation = useNavigation();
   const busy = navigation.state !== "idle";
+  const [kind, setKind] = useState<RuleKind>(values.kind);
+  useEffect(() => setKind(values.kind), [values.kind]);
   const describedBy = (field: keyof RuleFormErrors) =>
     errors[field] ? `${field}-error` : undefined;
 
@@ -113,7 +117,7 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
           / {isNew ? "New" : loaderData.rule.name}
         </p>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {isNew ? `New ${RULE_KIND_LABELS[values.kind].singular.toLowerCase()}` : "Edit rule"}
+          {isNew ? `New ${RULE_KIND_LABELS[kind].singular.toLowerCase()}` : "Edit rule"}
         </h1>
         {!isNew ? <RuleSummary rule={loaderData.rule} /> : null}
       </div>
@@ -145,7 +149,12 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
 
           <div className="space-y-2">
             <Label htmlFor="kind">Kind</Label>
-            <Select defaultValue={values.kind} id="kind" name="kind">
+            <Select
+              id="kind"
+              name="kind"
+              onChange={(event) => setKind(event.target.value as RuleKind)}
+              value={kind}
+            >
               {RULE_KINDS.map((kind) => (
                 <option key={kind} value={kind}>
                   {RULE_KIND_LABELS[kind].singular}
@@ -217,6 +226,37 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
             <FieldError id="excludePattern-error" message={errors.excludePattern} />
           </div>
 
+          {takesTarget(kind) ? (
+            <div className="space-y-2">
+              <Label htmlFor="monthlyTarget">Monthly target</Label>
+              <div className="relative max-w-48">
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-muted-foreground">
+                  £
+                </span>
+                <Input
+                  aria-describedby={
+                    errors.monthlyTargetPence ? "monthlyTarget-error" : "monthlyTarget-help"
+                  }
+                  aria-invalid={Boolean(errors.monthlyTargetPence)}
+                  className="pl-7 tabular-nums"
+                  defaultValue={
+                    values.monthlyTargetPence === null
+                      ? ""
+                      : String(values.monthlyTargetPence / 100)
+                  }
+                  id="monthlyTarget"
+                  inputMode="decimal"
+                  name="monthlyTarget"
+                  placeholder="Optional"
+                />
+              </div>
+              <p className="text-xs text-muted-foreground" id="monthlyTarget-help">
+                The dashboard shows how this month is pacing against it.
+              </p>
+              <FieldError id="monthlyTarget-error" message={errors.monthlyTargetPence} />
+            </div>
+          ) : null}
+
           <div className="flex flex-col gap-2">
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -253,7 +293,7 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
 
         <div className="flex flex-col gap-4">
           {preview ? (
-            <PreviewPanel kind={values.kind} preview={preview} />
+            <PreviewPanel kind={kind} preview={preview} />
           ) : (
             <p className="rounded-[20px] border border-dashed border-border p-4 text-sm text-muted-foreground">
               Use “Preview matches” to see what this rule would count before saving.

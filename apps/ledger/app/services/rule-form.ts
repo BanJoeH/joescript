@@ -16,6 +16,21 @@ export const RULE_KIND_LABELS: Record<RuleKind, { title: string; singular: strin
   watch: { title: "Watch list", singular: "Watch-list item" },
 };
 
+/** Commitments are fixed, so only flexible groups and watch-list items take a target. */
+export function takesTarget(kind: RuleKind) {
+  return kind !== "commitment";
+}
+
+export const MAX_TARGET_POUNDS = 100_000;
+
+/** "£120", "120.50" or "1,200" → pence. Empty → null. Invalid → NaN. */
+export function parseTargetPence(raw: string) {
+  const cleaned = raw.replace(/[£,\s]/g, "");
+  if (!cleaned) return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return Number.NaN;
+  return Math.round(Number(cleaned) * 100);
+}
+
 export function isRuleKind(value: unknown): value is RuleKind {
   return typeof value === "string" && (RULE_KINDS as string[]).includes(value);
 }
@@ -28,6 +43,7 @@ export type RuleInput = {
   pattern: string | null;
   excludePattern: string | null;
   caseInsensitive: boolean;
+  monthlyTargetPence: number | null;
 };
 
 export type RuleFormErrors = Partial<Record<keyof RuleInput | "form", string>>;
@@ -52,14 +68,17 @@ export function parseRuleForm(formData: FormData): RuleFormResult {
         .filter(Boolean),
     ),
   ];
+  const kind = isRuleKind(rawKind) ? rawKind : "group";
+  const target = takesTarget(kind) ? parseTargetPence(text(formData, "monthlyTarget")) : null;
   const value: RuleInput = {
-    kind: isRuleKind(rawKind) ? rawKind : "group",
+    kind,
     name: text(formData, "name"),
     enabled: formData.get("enabled") === "on",
     categories,
     pattern: text(formData, "pattern") || null,
     excludePattern: text(formData, "excludePattern") || null,
     caseInsensitive: formData.get("caseInsensitive") === "on",
+    monthlyTargetPence: target !== null && Number.isFinite(target) ? target : null,
   };
 
   const errors: RuleFormErrors = {};
@@ -79,6 +98,11 @@ export function parseRuleForm(formData: FormData): RuleFormResult {
   if (value.excludePattern) {
     const problem = validatePattern(value.excludePattern);
     if (problem) errors.excludePattern = problem;
+  }
+  if (target !== null && (!Number.isFinite(target) || target <= 0)) {
+    errors.monthlyTargetPence = "Enter a target in pounds, like 120 or 85.50.";
+  } else if (target !== null && target > MAX_TARGET_POUNDS * 100) {
+    errors.monthlyTargetPence = "That target is too large.";
   }
   if (categories.length === 0 && !value.pattern && !errors.pattern) {
     errors.form = "Pick at least one category or enter a payee pattern.";
