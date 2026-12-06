@@ -1,7 +1,16 @@
-import { LayoutDashboard, List, ListFilter, type LucideIcon, Repeat, Settings } from "lucide-react";
-import { NavLink } from "react-router";
+import {
+  LayoutDashboard,
+  List,
+  ListFilter,
+  LogOut,
+  type LucideIcon,
+  Repeat,
+  Settings,
+} from "lucide-react";
+import { Form, NavLink } from "react-router";
 
 import { LedgerBrand } from "~/components/ledger-brand";
+import { ThemeToggle } from "~/components/theme-toggle";
 import { cn } from "~/lib/utils";
 
 type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean };
@@ -16,56 +25,97 @@ export const navItems: NavItem[] = [
 
 type AppShellProps = {
   children: React.ReactNode;
+  user: { name: string; email: string };
 };
 
-export function AppShell({ children }: AppShellProps) {
+function initialOf(user: AppShellProps["user"]) {
+  return (user.name || user.email).trim().charAt(0).toUpperCase() || "?";
+}
+
+export function AppShell({ children, user }: AppShellProps) {
   return (
     <div className="min-h-dvh bg-background md:flex">
-      <aside className="hidden md:flex md:w-56 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
+      <aside className="hidden md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
         <div className="flex flex-1 flex-col gap-8 p-5">
           <LedgerBrand />
-          <nav className="flex flex-col gap-1">
+          <nav aria-label="Main" className="flex flex-col gap-1">
             {navItems.map((item) => (
               <NavLink
                 className={({ isActive }) =>
                   cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
-                    isActive && "bg-primary-soft text-primary",
+                    "flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground",
+                    isActive &&
+                      "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
                   )
                 }
                 end={item.end ?? false}
                 key={item.to}
                 to={item.to}
               >
-                <item.icon absoluteStrokeWidth size={20} strokeWidth={1.75} />
+                <item.icon absoluteStrokeWidth size={18} strokeWidth={1.75} />
                 {item.label}
               </NavLink>
             ))}
           </nav>
         </div>
+        <div className="flex flex-col gap-3 border-t border-border p-4">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-sm font-bold"
+            >
+              {initialOf(user)}
+            </span>
+            <span className="min-w-0 flex-1">
+              {user.name ? (
+                <span className="block truncate text-sm font-semibold">{user.name}</span>
+              ) : null}
+              <span className="block truncate text-xs text-muted-foreground">{user.email}</span>
+            </span>
+            <Form action="/logout" method="post">
+              <button
+                aria-label="Sign out"
+                className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                title="Sign out"
+                type="submit"
+              >
+                <LogOut size={16} strokeWidth={1.75} />
+              </button>
+            </Form>
+          </div>
+          <ThemeToggle className="self-start rounded-full" />
+        </div>
       </aside>
 
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-28 pt-5 sm:px-5 md:pb-10 md:pt-8">
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-32 pt-5 sm:px-5 md:pb-10 md:pt-8">
           {children}
         </main>
 
-        <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur md:hidden">
-          <ul className="mx-auto flex max-w-xl items-stretch justify-around px-2 pb-[env(safe-area-inset-bottom)]">
+        <nav
+          aria-label="Main"
+          className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
+        >
+          <ul className="mx-auto flex max-w-md items-center justify-between gap-1 rounded-full border border-border bg-card/90 p-1.5 shadow-[0_8px_30px_rgba(20,22,26,0.18)] backdrop-blur-xl">
             {navItems.map((item) => (
-              <li className="flex-1" key={item.to}>
+              <li className="flex min-w-0 justify-center" key={item.to}>
                 <NavLink
+                  aria-label={item.label}
                   className={({ isActive }) =>
                     cn(
-                      "flex flex-col items-center gap-1 px-2 py-3 text-[11px] font-medium text-muted-foreground",
-                      isActive && "text-primary",
+                      "flex h-11 items-center justify-center gap-2 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-all",
+                      isActive && "bg-primary px-4 text-primary-foreground",
                     )
                   }
                   end={item.end ?? false}
                   to={item.to}
                 >
-                  <item.icon absoluteStrokeWidth size={20} strokeWidth={1.75} />
-                  {item.label}
+                  {({ isActive }) => (
+                    <>
+                      <item.icon absoluteStrokeWidth size={20} strokeWidth={1.75} />
+                      {isActive ? <span className="truncate">{item.label}</span> : null}
+                    </>
+                  )}
                 </NavLink>
               </li>
             ))}

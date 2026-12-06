@@ -21,19 +21,27 @@ export function ThemeToggle({ className }: { className?: string }) {
   return (
     <fieldset
       aria-label="Theme"
-      className={cn("inline-flex rounded-md border border-border bg-card p-0.5", className)}
+      className={cn(
+        "inline-flex gap-0.5 rounded-full bg-muted p-1 ring-1 ring-border ring-inset",
+        className,
+      )}
     >
       {options.map(({ value, label, icon: Icon }) => (
         <Button
           aria-label={label}
           aria-pressed={theme === value}
-          className="h-8 w-8"
+          className={cn(
+            "h-7 w-8 rounded-full",
+            theme === value
+              ? "bg-card text-foreground shadow-[0_1px_3px_rgba(20,22,26,0.14)] hover:bg-card dark:bg-accent"
+              : "text-muted-foreground",
+          )}
           key={value}
           onClick={() => setTheme(value)}
           size="icon"
           title={label}
           type="button"
-          variant={theme === value ? "default" : "ghost"}
+          variant="ghost"
         >
           <Icon className="size-4" />
         </Button>

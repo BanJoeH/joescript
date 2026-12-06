@@ -7,13 +7,13 @@ import { requireLedgerSession } from "~/lib/session.server";
 import type { Route } from "./+types/app";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await requireLedgerSession(request, getLedgerEnv());
-  return null;
+  const { session } = await requireLedgerSession(request, getLedgerEnv());
+  return { user: { name: session.user.name, email: session.user.email } };
 }
 
-export default function AppLayout() {
+export default function AppLayout({ loaderData }: Route.ComponentProps) {
   return (
-    <AppShell>
+    <AppShell user={loaderData.user}>
       <Outlet />
     </AppShell>
   );
