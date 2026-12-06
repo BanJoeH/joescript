@@ -7,10 +7,13 @@ import {
   type LedgerDataService,
   ukToday,
 } from "~/services/ledger-data.service";
+import { buildRuleSet } from "~/services/rules";
 import {
+  buildDashboard,
   isRangePreset,
   isSpending,
   type RangePreset,
+  requiredWindowStart,
   resolveRange,
 } from "~/services/spending.engine";
 
@@ -50,4 +53,35 @@ export async function loadRuleWindow(data: LedgerDataService) {
   const range = resolveRange("12m", ukToday(), bounds);
   const rows = await data.load(selected, range.from, range.to);
   return { range, rows: rows.filter(isSpending) };
+}
+
+/** Everything the dashboard (and its export) shows for a range and account filter. */
+export async function loadDashboardView(
+  data: LedgerDataService,
+  scope: { range: RangePreset; account: string },
+) {
+  const { all, selected } = await data.resolveAccountIds(scope.account);
+  const bounds = await data.bounds(selected);
+  const today = ukToday();
+  const range = resolveRange(scope.range, today, bounds);
+  // libsql's HTTP client is not safe for concurrent queries on one connection: run sequentially.
+  const rows = await data.load(selected, requiredWindowStart(range, bounds), range.to);
+  const rules = buildRuleSet(await data.rules());
+  return {
+    accounts: all.map((account) => ({ id: account.id, name: account.name })),
+    selected,
+    bounds,
+    today,
+    range,
+    rows,
+    rules,
+    dashboard: buildDashboard({
+      transactions: rows,
+      rules,
+      range,
+      bounds,
+      accountIds: selected,
+      today,
+    }),
+  };
 }

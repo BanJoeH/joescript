@@ -1,16 +1,14 @@
 import { Link } from "react-router";
 
 import { StackedMonthChart } from "~/components/charts/stacked-month-chart";
+import { ExportMenu } from "~/components/dashboard/export-menu";
 import { FilterBar } from "~/components/dashboard/filter-bar";
 import { AmountTable, RankedBars } from "~/components/dashboard/ranked-list";
 import { StatTiles } from "~/components/dashboard/stat-tiles";
 import { TrendCards } from "~/components/dashboard/trend-cards";
 import { accountColor } from "~/lib/chart-colors";
 import { formatDateTime } from "~/lib/dates";
-import { ukToday } from "~/services/ledger-data.service";
-import { readScope, requireLedger } from "~/services/request.server";
-import { buildRuleSet } from "~/services/rules";
-import { buildDashboard, requiredWindowStart, resolveRange } from "~/services/spending.engine";
+import { loadDashboardView, readScope, requireLedger } from "~/services/request.server";
 import { createSyncStatusService } from "~/services/sync-status.service";
 
 import type { Route } from "./+types/home";
@@ -18,31 +16,17 @@ import type { Route } from "./+types/home";
 export async function loader({ request }: Route.LoaderArgs) {
   const { db, data } = await requireLedger(request);
   const scope = readScope(new URL(request.url));
-
-  const { all, selected } = await data.resolveAccountIds(scope.account);
-  const bounds = await data.bounds(selected);
-  const today = ukToday();
-  const range = resolveRange(scope.range, today, bounds);
-  // libsql's HTTP client is not safe for concurrent queries on one connection: run sequentially.
-  const rows = await data.load(selected, requiredWindowStart(range, bounds), range.to);
-  const rules = buildRuleSet(await data.rules());
+  const view = await loadDashboardView(data, scope);
   const lastSync = await createSyncStatusService(db).lastSuccessfulSync();
 
   return {
     scope,
-    accounts: all.map((account) => ({ id: account.id, name: account.name })),
-    selected,
-    hasData: bounds.latestDate !== null,
-    latestDate: bounds.latestDate,
+    accounts: view.accounts,
+    selected: view.selected,
+    hasData: view.bounds.latestDate !== null,
+    latestDate: view.bounds.latestDate,
     lastSync,
-    dashboard: buildDashboard({
-      transactions: rows,
-      rules,
-      range,
-      bounds,
-      accountIds: selected,
-      today,
-    }),
+    dashboard: view.dashboard,
   };
 }
 
@@ -61,11 +45,14 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-xs text-muted-foreground">
-          {lastSync ? `Last synced ${formatDateTime(lastSync)}` : "Not synced yet"}
-        </p>
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-xs text-muted-foreground">
+            {lastSync ? `Last synced ${formatDateTime(lastSync)}` : "Not synced yet"}
+          </p>
+        </div>
+        {hasData ? <ExportMenu account={scope.account} range={scope.range} /> : null}
       </header>
 
       <FilterBar account={scope.account} accounts={accounts} range={scope.range} />

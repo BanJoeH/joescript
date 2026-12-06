@@ -4,6 +4,7 @@ export default [
   route("login", "routes/login.tsx"),
   route("logout", "routes/logout.tsx"),
   route("api/auth/*", "routes/api.auth.$.tsx"),
+  route("export", "routes/export.ts"),
   layout("routes/app.tsx", [
     index("routes/home.tsx"),
     route("transactions", "routes/transactions.tsx"),
