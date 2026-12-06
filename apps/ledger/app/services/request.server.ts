@@ -1,13 +1,15 @@
 import { isLedgerAdmin } from "~/lib/admin";
 import { getLedgerEnv } from "~/lib/context.server";
 import { loadLedgerKeys } from "~/lib/crypto.server";
+import { addMonths, monthOf } from "~/lib/months";
 import { requireLedgerSession } from "~/lib/session.server";
 import {
   createLedgerDataService,
   type LedgerDataService,
   ukToday,
 } from "~/services/ledger-data.service";
-import { buildRuleSet } from "~/services/rules";
+import { buildPacing } from "~/services/pacing";
+import { buildRuleSet, type RuleDefinition } from "~/services/rules";
 import {
   buildDashboard,
   isRangePreset,
@@ -66,8 +68,10 @@ export async function loadDashboardView(
   const range = resolveRange(scope.range, today, bounds);
   // libsql's HTTP client is not safe for concurrent queries on one connection: run sequentially.
   const rows = await data.load(selected, requiredWindowStart(range, bounds), range.to);
-  const rules = buildRuleSet(await data.rules());
+  const definitions = await data.rules();
+  const rules = buildRuleSet(definitions);
   return {
+    definitions,
     accounts: all.map((account) => ({ id: account.id, name: account.name })),
     selected,
     bounds,
@@ -84,4 +88,22 @@ export async function loadDashboardView(
       today,
     }),
   };
+}
+
+/** This month's targets against both accounts' spending (this month and last). */
+export async function loadPacing(
+  data: LedgerDataService,
+  definitions: RuleDefinition[],
+  today: string,
+) {
+  const month = monthOf(today);
+  const hasTargets = definitions.some((rule) => (rule.monthlyTargetPence ?? 0) > 0);
+  const rows = hasTargets
+    ? await data.load(
+        (await data.accounts()).map((account) => account.id),
+        addMonths(month, -1),
+        month,
+      )
+    : [];
+  return buildPacing({ transactions: rows, definitions, today });
 }

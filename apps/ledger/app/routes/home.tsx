@@ -5,10 +5,11 @@ import { ExportMenu } from "~/components/dashboard/export-menu";
 import { FilterBar } from "~/components/dashboard/filter-bar";
 import { AmountTable, RankedBars } from "~/components/dashboard/ranked-list";
 import { StatTiles } from "~/components/dashboard/stat-tiles";
+import { TargetPacing } from "~/components/dashboard/target-pacing";
 import { TrendCards } from "~/components/dashboard/trend-cards";
 import { accountColor } from "~/lib/chart-colors";
 import { formatDateTime } from "~/lib/dates";
-import { loadDashboardView, readScope, requireLedger } from "~/services/request.server";
+import { loadDashboardView, loadPacing, readScope, requireLedger } from "~/services/request.server";
 import { createSyncStatusService } from "~/services/sync-status.service";
 
 import type { Route } from "./+types/home";
@@ -17,6 +18,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { db, data } = await requireLedger(request);
   const scope = readScope(new URL(request.url));
   const view = await loadDashboardView(data, scope);
+  const pacing = await loadPacing(data, view.definitions, view.today);
   const lastSync = await createSyncStatusService(db).lastSuccessfulSync();
 
   return {
@@ -27,6 +29,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     latestDate: view.bounds.latestDate,
     lastSync,
     dashboard: view.dashboard,
+    pacing,
   };
 }
 
@@ -35,7 +38,7 @@ export function meta(_args: Route.MetaArgs) {
 }
 
 export default function Dashboard({ loaderData }: Route.ComponentProps) {
-  const { scope, accounts, selected, hasData, lastSync, dashboard } = loaderData;
+  const { scope, accounts, selected, hasData, lastSync, dashboard, pacing } = loaderData;
   const query = (extra: Record<string, string>) =>
     `/transactions?${new URLSearchParams({ range: scope.range, account: scope.account, ...extra })}`;
 
@@ -54,6 +57,8 @@ export default function Dashboard({ loaderData }: Route.ComponentProps) {
         </div>
         {hasData ? <ExportMenu account={scope.account} range={scope.range} /> : null}
       </header>
+
+      {hasData ? <TargetPacing pacing={pacing} /> : null}
 
       <FilterBar account={scope.account} accounts={accounts} range={scope.range} />
 
