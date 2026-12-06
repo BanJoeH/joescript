@@ -204,7 +204,9 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
       className={cn(
         // Pinned to the visible viewport, the same box the fixed dock uses. A full-height
         // (dvh) shell can extend under the system bars on some phones, hiding the last row.
-        "fixed inset-0 mx-auto flex w-full max-w-180 flex-col overflow-hidden px-[2.5%] pt-0",
+        // overflow-clip, not hidden: a hidden box can still be scrolled by the browser
+        // (focus, scrollIntoView), which slid the whole page out of view after a tick.
+        "fixed inset-0 mx-auto flex w-full max-w-180 flex-col overflow-clip px-[2.5%] pt-0",
         wide && "lg:max-w-295 lg:px-8",
         focused ? "gap-0 pb-[env(safe-area-inset-bottom)]" : "gap-4 md:gap-6",
         !focused &&

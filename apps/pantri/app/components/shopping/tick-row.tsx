@@ -51,7 +51,9 @@ export function TickRow({
   return (
     <label
       className={cn(
-        "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-lg",
+        // relative: the visually hidden checkbox is placed inside the row, so focusing
+        // it never makes the browser scroll an outer box to reach it.
+        "relative flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-lg",
         className,
       )}
     >
