@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const PROTECTED_PATHS = ["/", "/settings", "/sync", "/admin/allowed-emails"];
+const PROTECTED_PATHS = ["/", "/transactions", "/settings", "/sync", "/admin/allowed-emails"];
 
 test.describe("signed out", () => {
   for (const path of PROTECTED_PATHS) {

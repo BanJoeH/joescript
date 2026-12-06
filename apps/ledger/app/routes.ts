@@ -6,6 +6,7 @@ export default [
   route("api/auth/*", "routes/api.auth.$.tsx"),
   layout("routes/app.tsx", [
     index("routes/home.tsx"),
+    route("transactions", "routes/transactions.tsx"),
     route("settings", "routes/settings.tsx"),
     route("sync", "routes/sync.tsx"),
     route("admin/allowed-emails", "routes/admin.allowed-emails.tsx"),
