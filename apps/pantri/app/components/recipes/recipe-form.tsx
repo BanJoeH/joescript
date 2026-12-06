@@ -22,7 +22,6 @@ import {
   clearRecipeDraft,
   loadRecipeDraft,
   type RecipeFormValues,
-  recipeValuesFingerprint,
   saveRecipeDraft,
 } from "~/lib/recipe-draft";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
@@ -73,47 +72,34 @@ export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProp
   const [values, setValues] = useState(defaultValues);
   const [formVersion, setFormVersion] = useState(0);
   const [restored, setRestored] = useState(false);
-  // Changes reported before the saved draft has been read must not overwrite it.
-  const draftReadRef = useRef(false);
+  // The edit page builds a fresh object each render; read the latest without re-running.
   const defaultValuesRef = useRef(defaultValues);
   defaultValuesRef.current = defaultValues;
-  const latestValuesRef = useRef<RecipeFormValues | null>(null);
-  // Set by a submit; a save that works either leaves the page or, for an edit,
-  // reloads it with the saved values, so the draft is only cleared then.
-  const submittedRef = useRef(false);
+  const onScreenRef = useRef(defaultValues);
 
+  // Read the draft after hydration: the server can't see this device's storage,
+  // so reading it during render would make the first render differ.
   useEffect(() => {
-    if (props.error) submittedRef.current = false;
-  }, [props.error]);
-
-  useEffect(() => {
-    return () => {
-      if (draftKey && submittedRef.current) clearRecipeDraft(draftKey);
-    };
-  }, [draftKey]);
-
-  // An edit saved in place: compare what's on screen with the newly saved recipe.
-  const baseFingerprint = recipeValuesFingerprint(defaultValues);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: run when the saved recipe changes
-  useEffect(() => {
-    if (!draftKey || !draftReadRef.current || !latestValuesRef.current) return;
-    submittedRef.current = false;
-    saveRecipeDraft(draftKey, defaultValuesRef.current, latestValuesRef.current);
-  }, [baseFingerprint]);
-
-  // Read the draft after hydration: the server can't see this device's storage.
-  useEffect(() => {
-    draftReadRef.current = true;
     if (!draftKey) return;
     const draft = loadRecipeDraft(draftKey, defaultValuesRef.current);
     if (!draft) return;
+    onScreenRef.current = draft.values;
     setValues(draft.values);
     setFormVersion((version) => version + 1);
     setRestored(true);
   }, [draftKey]);
 
+  // Submitting clears the draft. A save that fails leaves the form on screen,
+  // so keep it again.
+  useEffect(() => {
+    if (props.error && draftKey) {
+      saveRecipeDraft(draftKey, defaultValuesRef.current, onScreenRef.current);
+    }
+  }, [props.error, draftKey]);
+
   function discardDraft() {
     if (draftKey) clearRecipeDraft(draftKey);
+    onScreenRef.current = defaultValuesRef.current;
     setValues(defaultValuesRef.current);
     setFormVersion((version) => version + 1);
     setRestored(false);
@@ -138,13 +124,11 @@ export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProp
         ) : null
       }
       onSubmit={() => {
-        submittedRef.current = true;
+        if (draftKey) clearRecipeDraft(draftKey);
       }}
       onValuesChange={(next) => {
-        latestValuesRef.current = next;
-        submittedRef.current = false;
-        if (!draftKey || !draftReadRef.current) return;
-        saveRecipeDraft(draftKey, defaultValuesRef.current, next);
+        onScreenRef.current = next;
+        if (draftKey) saveRecipeDraft(draftKey, defaultValuesRef.current, next);
       }}
     />
   );
@@ -177,15 +161,14 @@ function RecipeFormFields({
   const [link, setLink] = useState(defaultValues.link);
   const errorRef = useRef<HTMLParagraphElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const onValuesChangeRef = useRef(onValuesChange);
-  onValuesChangeRef.current = onValuesChange;
 
+  /** Tell the parent what the form holds now; called from the handlers that change it. */
   function reportValues(rows = { ingredients, steps }) {
     const form = formRef.current;
-    if (!form || !onValuesChangeRef.current) return;
+    if (!form || !onValuesChange) return;
     const data = new FormData(form);
     const text = (name: string) => String(data.get(name) ?? "");
-    onValuesChangeRef.current({
+    onValuesChange({
       name: text("name"),
       description: text("description"),
       link: text("link"),
@@ -195,11 +178,17 @@ function RecipeFormFields({
     });
   }
 
-  // Ingredient and step edits live in state; the text fields report on input.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: report when the rows change
-  useEffect(() => {
-    reportValues({ ingredients, steps });
-  }, [ingredients, steps]);
+  function changeIngredients(update: (rows: IngredientRow[]) => IngredientRow[]) {
+    const next = update(ingredients);
+    setIngredients(next);
+    reportValues({ ingredients: next, steps });
+  }
+
+  function changeSteps(update: (rows: StepRow[]) => StepRow[]) {
+    const next = update(steps);
+    setSteps(next);
+    reportValues({ ingredients, steps: next });
+  }
 
   // The save bar is at the bottom; bring a save error into view so it isn't missed.
   useEffect(() => {
@@ -208,12 +197,12 @@ function RecipeFormFields({
   }, [error]);
 
   function updateIngredient(key: string, patch: Partial<RecipeIngredient>) {
-    setIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+    changeIngredients((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
   }
 
   function addIngredient(afterKey?: string) {
     const key = crypto.randomUUID();
-    setIngredients((rows) => {
+    changeIngredients((rows) => {
       const row = emptyIngredientRow(key);
       if (!afterKey) return [...rows, row];
       const index = rows.findIndex((candidate) => candidate.key === afterKey);
@@ -226,7 +215,7 @@ function RecipeFormFields({
   }
 
   function removeIngredient(key: string) {
-    setIngredients((rows) => {
+    changeIngredients((rows) => {
       const next = rows.filter((row) => row.key !== key);
       return next.length === 0 ? [emptyIngredientRow()] : next;
     });
@@ -253,7 +242,7 @@ function RecipeFormFields({
     const pasted = ingredientsFromPaste(event.clipboardData.getData("text"));
     if (!pasted) return;
     event.preventDefault();
-    setIngredients((rows) => {
+    changeIngredients((rows) => {
       const index = rows.findIndex((row) => row.key === key);
       const current = rows[index];
       const added = pasted.map((ingredient) => ({
@@ -276,7 +265,7 @@ function RecipeFormFields({
     const pasted = stepsFromPaste(event.clipboardData.getData("text"));
     if (!pasted) return;
     event.preventDefault();
-    setSteps((rows) => {
+    changeSteps((rows) => {
       const index = rows.findIndex((row) => row.key === key);
       const current = rows[index];
       const added = pasted.map((text) => ({ key: crypto.randomUUID(), order: 0, text }));
@@ -290,22 +279,22 @@ function RecipeFormFields({
   }
 
   function updateStep(key: string, text: string) {
-    setSteps((rows) => rows.map((row) => (row.key === key ? { ...row, text } : row)));
+    changeSteps((rows) => rows.map((row) => (row.key === key ? { ...row, text } : row)));
   }
 
   function addStep() {
-    setSteps((rows) => [...rows, { key: crypto.randomUUID(), order: rows.length, text: "" }]);
+    changeSteps((rows) => [...rows, { key: crypto.randomUUID(), order: rows.length, text: "" }]);
   }
 
   function removeStep(key: string) {
-    setSteps((rows) => {
+    changeSteps((rows) => {
       const next = rows.filter((row) => row.key !== key);
       return next.length === 0 ? toStepRows([]) : next;
     });
   }
 
   function moveStep(key: string, direction: -1 | 1) {
-    setSteps((rows) => {
+    changeSteps((rows) => {
       const index = rows.findIndex((row) => row.key === key);
       const target = index + direction;
       if (index === -1 || target < 0 || target >= rows.length) return rows;
