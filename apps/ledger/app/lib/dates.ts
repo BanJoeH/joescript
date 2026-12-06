@@ -88,3 +88,9 @@ export function formatDateTime(date: Date, timeZone = LEDGER_TIME_ZONE) {
     timeZone,
   }).format(date);
 }
+
+/** A calendar date `YYYY-MM-DD` (already UK local), e.g. "5 Dec 2026". */
+export function formatCalendarDate(date: string) {
+  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
+  return formatDate(new Date(Date.UTC(year, month - 1, day, 12)), "UTC");
+}

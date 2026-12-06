@@ -8,6 +8,7 @@ export default [
   layout("routes/app.tsx", [
     index("routes/home.tsx"),
     route("transactions", "routes/transactions.tsx"),
+    route("recurring", "routes/recurring.tsx"),
     route("rules", "routes/rules.tsx"),
     route("rules/:id", "routes/rules.$id.tsx"),
     route("settings", "routes/settings.tsx"),

@@ -28,6 +28,8 @@ for charts. The Monzo sheet is read-only to Ledger: it never writes back.
 | Sheet row parsing | `app/services/monzo-rows.ts` |
 | Spending definitions and dashboard maths | `app/services/spending.engine.ts` |
 | Rules (commitments, groups, watch list) | `app/services/rules.ts`, `app/routes/rules*.tsx` |
+| Monthly targets and pacing | `app/services/pacing.ts`, `app/components/dashboard/target-pacing.tsx` |
+| Recurring payments and price changes | `app/services/recurring.ts`, `app/routes/recurring.tsx` |
 | Export for AI | `app/services/export.ts`, `app/routes/export.ts` |
 | Field encryption | `app/lib/crypto.server.ts` |
 | Cloudflare Access check | `app/lib/cf-access.server.ts`, `workers/app.ts` |
@@ -107,6 +109,16 @@ checked first, then groups top to bottom; the first match wins. The rules page
 shows how much each rule counts and how much earlier rules take, and the editor
 previews a change before it is saved. Patterns are length-capped and nested
 repeats are refused, so a rule can't stall the Worker.
+
+### Targets and recurring payments are for deciding, not just looking
+
+Ledger started from "where can we save?". Two features answer that directly.
+A monthly target on any flexible group or watch-list item shows on the
+dashboard as this month's pace, with a tick where spending would be if spread
+evenly. The Recurring page finds subscriptions and direct debits from payment
+history (regular gaps, steady amounts) with their yearly cost and recent price
+rises. Detection is deliberately cautious: a weekly shop with varying totals,
+or a café visited often, is not a subscription.
 
 ### Belt and braces on access
 

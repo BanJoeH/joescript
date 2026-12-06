@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 const PROTECTED_PATHS = [
   "/",
   "/transactions",
+  "/recurring",
   "/rules",
   "/rules/seed-group-fuel",
   "/export",
