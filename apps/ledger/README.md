@@ -178,79 +178,200 @@ already allows more:
 
 ## Setup
 
-**Requires:** Node 24+, pnpm 11.7, a Turso database, Google OAuth client, Cloudflare Zero Trust (free plan).
+**Requires:** Node 24+, pnpm 11.7, the Turso CLI, a Cloudflare account on the
+Workers Paid plan with `joescript.io` on it, Cloudflare Zero Trust (free plan),
+a Google Cloud project, and Monzo's Google Sheets export switched on.
+
+Nothing here costs extra: Turso's free tier, Zero Trust's free plan and Google
+Cloud's free quota cover it.
+
+### First deploy, in order
+
+Each step is explained in the sections below.
+
+1. **Turso:** create `ledger-dev` and `ledger-prod`, with a runtime token and a
+   migration token for each.
+2. **Google sign-in:** create the OAuth client and add the three redirect URIs.
+3. **Google Sheets:** create the read-only service account and share the Monzo
+   sheet with it.
+4. **Cloudflare Access:** create the application, then put the team domain and
+   AUD tag in `wrangler.jsonc` (both `vars` blocks) and commit. Until then the
+   deployed Worker answers every request with 503, which is deliberate.
+5. **Worker secrets:** `wrangler secret put` each one, for dev and production.
+6. **GitHub environments:** `ledger-dev` and `ledger-production`, with four
+   secrets each.
+7. **Merge to `dev`.** CI runs, then migrations, then the deploy to
+   `ledger-dev.joescript.io`.
+8. **First sync:** open the site, pass Access, sign in with Google, then
+   Settings → Sync → **Sync now**. The first run reads every row (about 15k rows
+   takes a few seconds). After that the cron runs daily at 04:17 UTC.
+9. Check the dashboard and "Other flexible" on the Rules page. Then merge
+   `dev` into `main` for production and repeat step 8 there.
+
+### Turso
 
 ```bash
-pnpm install
-cp apps/ledger/.dev.vars.example apps/ledger/.dev.vars   # fill in
-pnpm dev:ledger
+turso db create ledger-dev
+turso db create ledger-prod
+turso db show ledger-dev --url                  # TURSO_DATABASE_URL
+turso db tokens create ledger-dev               # runtime token → Worker secret
+turso db tokens create ledger-dev               # migration token → GitHub + .env.migrate.dev
+# …and the same for ledger-prod
 ```
 
-### `.dev.vars`
+Two tokens per database means either can be revoked without touching the
+other. The runtime token lives only in the Worker; the migration token lives
+only in GitHub and your local `.env.migrate.*` files.
 
-| Variable | Required |
-|----------|----------|
-| `TURSO_DATABASE_URL` | yes |
-| `TURSO_AUTH_TOKEN` | usually — the runtime token, not the migration token |
-| `BETTER_AUTH_SECRET` | yes (min 32 chars) |
-| `BETTER_AUTH_URL` | yes — local origin, e.g. `http://localhost:5173` |
-| `GOOGLE_CLIENT_ID` | yes |
-| `GOOGLE_CLIENT_SECRET` | yes |
-| `ENFORCE_ACCESS` | `false` locally |
-| `LEDGER_ENCRYPTION_KEY` | yes — `openssl rand -base64 32`; keep a copy in your password manager |
-| `MONZO_SHEET_ID` | for sync — the id in the sheet URL after `/d/` |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | for sync — the service account key, on one line |
+### Google sign-in (OAuth client)
+
+1. [console.cloud.google.com](https://console.cloud.google.com) → create a
+   project (e.g. `ledger-joescript`), or reuse the Sheets one below.
+2. Google Auth Platform (APIs & Services → OAuth consent screen) → **External**,
+   app name "Ledger", your email as support and developer contact. Scopes: none
+   beyond the defaults (`openid`, `email`, `profile`).
+3. Audience → leave it in **Testing** and add your Google account (and later a
+   partner's) as a **test user**. Basic scopes need no verification, and only
+   test users can get past Google.
+4. Clients → Create → **Web application**, with these redirect URIs:
+   - `http://localhost:5173/api/auth/callback/google`
+   - `https://ledger-dev.joescript.io/api/auth/callback/google`
+   - `https://ledger.joescript.io/api/auth/callback/google`
+5. The client id and secret become `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+
+Sign-in is also checked against Ledger's own allow list. The admin (the only
+account that can sync or invite) is `LEDGER_ADMIN_EMAIL` in `app/lib/admin.ts`,
+seeded into the allow list by `drizzle/0001_seed_admin_allowlist.sql`.
 
 ### Google Sheets access (read-only)
 
-1. [console.cloud.google.com](https://console.cloud.google.com) → create a project (e.g. `ledger-joescript`).
-2. APIs & Services → Library → enable **Google Sheets API** (nothing else).
-3. IAM & Admin → Service accounts → Create `ledger-sheets-reader`. Grant **no** roles.
-4. Open it → Keys → Add key → JSON. Download.
-5. Open the **current** "Monzo Transactions" sheet (not the older one with the same
-   name) → Share → paste the service account email → **Viewer**, untick "Notify".
-6. `wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON` (paste the whole file) and
-   `wrangler secret put MONZO_SHEET_ID`, for dev and with `--env production`. Then
-   delete the downloaded file, or keep it only in a password manager.
+1. In the Google Cloud project: APIs & Services → Library → enable **Google
+   Sheets API** (nothing else).
+2. IAM & Admin → Service accounts → Create `ledger-sheets-reader`. Grant **no**
+   roles.
+3. Open it → Keys → Add key → JSON. Download.
+4. Open the **current** "Monzo Transactions" sheet (not the older one with the
+   same name) → Share → paste the service account email → **Viewer**, untick
+   "Notify". The sheet id is the part of its URL after `/d/`.
+5. Store the key as `GOOGLE_SERVICE_ACCOUNT_JSON` (step 5 below), then delete
+   the downloaded file or keep it only in a password manager.
 
-The Sync page (Settings → Sync) shows the service account email and the sync log.
+Ledger asks Google for the `spreadsheets.readonly` scope only, and the service
+account can only see what is shared with it. The Sync page shows the service
+account email, in case the sheet needs sharing again.
 
 ### Cloudflare Access
 
-Deployed Workers refuse every request (503) until Access is configured, and 403
-any request without a valid Access token.
-
 1. Zero Trust dashboard → choose a team name → Free plan.
-2. Settings → Authentication → add **One-time PIN**.
-3. Access → Applications → Add → **Self-hosted**: hostnames `ledger.joescript.io`
-   and `ledger-dev.joescript.io`; policy **Allow** / Include / Emails /
-   your email; session duration 1 month.
-4. Put the team domain (`<team>.cloudflareaccess.com`) and the application's
-   **AUD tag** in `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` in `wrangler.jsonc`.
+2. Settings → Authentication → add **One-time PIN** (or Google as an identity
+   provider, if you prefer).
+3. Access → Applications → Add → **Self-hosted**: hostnames
+   `ledger.joescript.io` and `ledger-dev.joescript.io`, whole site (no path).
+   Policy **Allow** → Include → Emails → your email. Session duration: 1 month.
+4. Copy the team domain (`<team>.cloudflareaccess.com`) and the application's
+   **AUD tag** (Overview tab) into `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` in both
+   `vars` blocks of `wrangler.jsonc`. These are identifiers, not secrets.
 
-### Google OAuth redirect URIs
+The Worker checks the Access token itself (signature, audience, issuer, expiry)
+and the email against Ledger's allow list. Adding someone means adding them in
+three places: the Access policy, the Google test users, and Settings → Invited
+emails.
 
-- `http://localhost:5173/api/auth/callback/google`
-- `https://ledger-dev.joescript.io/api/auth/callback/google`
-- `https://ledger.joescript.io/api/auth/callback/google`
+### Worker secrets
 
-### Deployed secrets
+From `apps/ledger`, once for dev and again with `--env production`:
 
-Per Worker (`wrangler secret put <NAME>`, add `--env production` for prod):
-`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BETTER_AUTH_SECRET`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LEDGER_ENCRYPTION_KEY`,
-`MONZO_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`. Use a different
-`LEDGER_ENCRYPTION_KEY` for dev and production.
+```bash
+pnpm exec wrangler secret put TURSO_DATABASE_URL
+pnpm exec wrangler secret put TURSO_AUTH_TOKEN             # runtime token
+pnpm exec wrangler secret put BETTER_AUTH_SECRET           # openssl rand -base64 32
+pnpm exec wrangler secret put GOOGLE_CLIENT_ID
+pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET
+pnpm exec wrangler secret put LEDGER_ENCRYPTION_KEY        # openssl rand -base64 32
+pnpm exec wrangler secret put MONZO_SHEET_ID
+pnpm exec wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON  # paste the whole key file
+```
 
-GitHub environments `ledger-dev` / `ledger-production` (used by
-`deploy-ledger.yml`): `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (the **migration**
-token), `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
+- Use a **different** `BETTER_AUTH_SECRET` and `LEDGER_ENCRYPTION_KEY` for dev
+  and production.
+- Save both encryption keys in your password manager now. Backups and the
+  database are unreadable without them.
+- `BETTER_AUTH_URL`, `ENFORCE_ACCESS` and the Access ids are plain vars in
+  `wrangler.jsonc`, not secrets.
+
+### GitHub environments
+
+`deploy-ledger.yml` uses environments `ledger-dev` and `ledger-production`,
+each with:
+
+| Secret | Value |
+|--------|-------|
+| `TURSO_DATABASE_URL` | that environment's database URL |
+| `TURSO_AUTH_TOKEN` | its **migration** token |
+| `CLOUDFLARE_API_TOKEN` | "Edit Cloudflare Workers" template, scoped to your account and the `joescript.io` zone (the token the other apps use works) |
+| `CLOUDFLARE_ACCOUNT_ID` | your account id |
+
+Pushes to `dev` deploy `ledger-dev`; pushes to `main` deploy `ledger-prod`. CI
+runs first, then migrations, then the deploy, so a red commit never migrates.
+
+### Local development
+
+```bash
+pnpm install
+cd apps/ledger
+cp .dev.vars.example .dev.vars                # fill in; ENFORCE_ACCESS=false
+cp .env.migrate.dev.example .env.migrate.dev  # migration token for ledger-dev
+pnpm db:migrate                               # first time, and after pulling new migrations
+cd ../.. && pnpm dev:ledger                   # http://localhost:5173
+```
+
+Local development uses the `ledger-dev` database, so `.dev.vars` must hold
+**the same `LEDGER_ENCRYPTION_KEY` as the dev Worker**. Otherwise rows synced
+by one read as "Unreadable (run a full sync)" in the other. Cloudflare Access
+is skipped locally (`ENFORCE_ACCESS=false`); Google sign-in and the allow list
+still apply.
+
+| `.dev.vars` | Required |
+|-------------|----------|
+| `TURSO_DATABASE_URL` | yes, `ledger-dev` |
+| `TURSO_AUTH_TOKEN` | yes, the runtime token |
+| `BETTER_AUTH_SECRET` | yes (min 32 chars) |
+| `BETTER_AUTH_URL` | `http://localhost:5173` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | yes |
+| `ENFORCE_ACCESS` | `false` |
+| `LEDGER_ENCRYPTION_KEY` | yes, the dev Worker's key |
+| `MONZO_SHEET_ID` / `GOOGLE_SERVICE_ACCOUNT_JSON` | only to run a sync locally |
 
 ### Database
 
 ```bash
-pnpm db:generate
-pnpm db:migrate          # .env.migrate.dev / LEDGER_MIGRATE_ENV
-pnpm db:migrate:prod
-pnpm db:studio
+pnpm db:generate         # after changing app/db/schema
+pnpm db:migrate          # ledger-dev, via .env.migrate.dev
+pnpm db:migrate:prod     # ledger-prod, via .env.migrate.prod (CI normally does this)
+pnpm db:studio           # browse ledger-dev
 ```
+
+### Useful scripts
+
+| Script | Purpose |
+|--------|---------|
+| `dev` / `build` / `typecheck` / `test` | Day-to-day |
+| `test:e2e` | Signed-out smoke test against a production build |
+| `deploy` / `deploy:prod` | Manual deploys (CI normally does this) |
+
+### Troubleshooting
+
+| Symptom | Cause |
+|---------|-------|
+| 503 "Ledger is not configured" | `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` are empty in `wrangler.jsonc` |
+| 403 "Forbidden" | No valid Access token, the wrong AUD tag, or an email that is not on the allow list |
+| 500 on every page after a deploy | A Worker secret is missing; `wrangler tail` names it |
+| Google says "access blocked" | Your account is not a test user on the OAuth consent screen |
+| Sync fails with a sharing hint | The sheet is not shared with the service account email shown on the Sync page |
+| Payees show "Unreadable (run a full sync)" | The encryption key changed. Run **Full sync** to re-encrypt from the sheet |
+| Sync says "MONZO_SHEET_ID is not set" | The `MONZO_SHEET_ID` secret is missing on that Worker |
+| Full sync says it "skipped removals" | Over 10% of stored rows were missing from the sheet, so nothing was deleted. Check the sheet (a filter, a cleared tab) before anything else |
+
+To rotate the encryption key: set the new `LEDGER_ENCRYPTION_KEY`, then run
+**Full sync**. Every row is re-encrypted from the sheet; totals are unaffected
+in the meantime.
