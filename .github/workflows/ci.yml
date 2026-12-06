@@ -40,6 +40,7 @@ jobs:
       - name: Test
         run: |
           pnpm --filter @joescript/garden test
+          pnpm --filter @joescript/ledger test
           pnpm --filter @joescript/momentum test
           pnpm --filter @joescript/pantri test
           pnpm --filter @joescript/website test
@@ -53,6 +54,11 @@ jobs:
         run: |
           pnpm --filter @joescript/pantri exec playwright install --with-deps chromium
           pnpm --filter @joescript/pantri test:e2e
+
+      - name: Ledger signed-out smoke
+        run: |
+          pnpm --filter @joescript/ledger exec playwright install --with-deps chromium
+          pnpm --filter @joescript/ledger test:e2e
 
       - name: Build
         run: pnpm build

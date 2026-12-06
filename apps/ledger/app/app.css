@@ -1,0 +1,202 @@
+@import "tailwindcss" source(".");
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --breakpoint-xs: 30rem;
+  --font-sans:
+    ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
+    "Noto Color Emoji";
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-2xl: 28px;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-amber: var(--amber);
+  --color-amber-soft: var(--amber-soft);
+  --color-blue: var(--blue);
+  --color-blue-soft: var(--blue-soft);
+  --color-purple: var(--purple);
+  --color-purple-soft: var(--purple-soft);
+  --color-primary-soft: var(--primary-soft);
+  --color-brand: var(--brand);
+}
+
+:root {
+  --radius: 16px;
+  --background: #f4f4f1;
+  --foreground: #14161a;
+  --card: #ffffff;
+  --card-foreground: #14161a;
+  --popover: #ffffff;
+  --popover-foreground: #14161a;
+  --primary: #14161a;
+  --primary-foreground: #ffffff;
+  --secondary: #ededea;
+  --secondary-foreground: #14161a;
+  --muted: #efefec;
+  --muted-foreground: #5b5f68;
+  --accent: #ededea;
+  --accent-foreground: #14161a;
+  --destructive: #c0392b;
+  --border: #e3e3df;
+  --input: #e3e3df;
+  --ring: #e8411c;
+  --amber: #f0a13a;
+  --amber-soft: #fff0d7;
+  --blue: #4d86a8;
+  --blue-soft: #e3f0f6;
+  --purple: #7864b8;
+  --purple-soft: #eee9fa;
+  --primary-soft: #e9e9e5;
+  /* Charts: categorical slots validated (CVD + normal vision) on --card. */
+  --series-personal: #257de0;
+  --series-joint: #c08a00;
+  --series-commitment: #6a4ce2;
+  --series-flexible: #00b894;
+  --series-muted: #c4c7cc;
+  --chart-grid: #ececea;
+  --chart-axis: #cfcfcb;
+  --delta-good: #006c10;
+  --delta-bad: #c0392b;
+  /* Brand coral: the mark only, plus focus rings (#e8411c). Never for status. */
+  --brand: #ff5a36;
+}
+
+.dark {
+  --background: #0c0d10;
+  --foreground: #f4f4f1;
+  --card: #16181c;
+  --card-foreground: #f4f4f1;
+  --popover: #1c1f24;
+  --popover-foreground: #f4f4f1;
+  --primary: #f4f4f1;
+  --primary-foreground: #14161a;
+  --secondary: #1f2227;
+  --secondary-foreground: #f4f4f1;
+  --muted: #121418;
+  --muted-foreground: #a7abb3;
+  --accent: #23262c;
+  --accent-foreground: #f4f4f1;
+  --destructive: #eb6263;
+  --border: #2a2d33;
+  --input: #2a2d33;
+  --ring: #ff6a47;
+  --amber: #f2ad45;
+  --amber-soft: #3c2d19;
+  --blue: #6da5c5;
+  --blue-soft: #172c38;
+  --purple: #a18adb;
+  --purple-soft: #29243e;
+  --primary-soft: #23262c;
+  --series-personal: #338ced;
+  --series-joint: #b9870f;
+  --series-commitment: #9887ef;
+  --series-flexible: #00a888;
+  --series-muted: #3a3e45;
+  --chart-grid: #24272d;
+  --chart-axis: #3a3e45;
+  --delta-good: #53c556;
+  --delta-bad: #eb6263;
+  --brand: #ff6a47;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  dialog {
+    color: var(--foreground);
+    background-color: var(--popover);
+  }
+
+  dialog::backdrop {
+    background-color: rgb(0 0 0 / 0.5);
+  }
+}
+
+@layer utilities {
+  .btn-primary-gradient {
+    background: #14161a;
+    color: #ffffff;
+  }
+
+  .dark .btn-primary-gradient {
+    background: #f4f4f1;
+    color: #14161a;
+  }
+
+  .shadow-soft {
+    box-shadow:
+      0 1px 2px rgba(20, 22, 26, 0.04),
+      0 8px 24px rgba(20, 22, 26, 0.06);
+  }
+
+  .dark .shadow-soft {
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.025) inset,
+      0 12px 32px rgba(0, 0, 0, 0.18);
+  }
+}
+
+/* Motion: short, and none at all for people who ask for less. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+}
+
+@keyframes progress {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}

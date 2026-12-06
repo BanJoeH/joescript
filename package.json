@@ -7,6 +7,7 @@
     "check": "biome check .",
     "check:fix": "biome check --write .",
     "dev:garden": "pnpm --filter @joescript/garden dev",
+    "dev:ledger": "pnpm --filter @joescript/ledger dev",
     "dev:momentum": "pnpm --filter @joescript/momentum dev",
     "dev:pantri": "pnpm --filter @joescript/pantri dev",
     "dev:website": "pnpm --filter @joescript/website dev",
