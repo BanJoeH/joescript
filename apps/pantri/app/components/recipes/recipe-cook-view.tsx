@@ -339,26 +339,12 @@ function scrollBehavior(): ScrollBehavior {
 }
 
 /**
- * Every step at once. The current step is outlined and earlier ones fade; tap a step or use
- * the bar to move. `current` is null before you start and `steps.length` once you're done.
+ * Where you are in the recipe: null before you start, `count` once every step is done.
+ * Shared by the step list and the step bar, which live in different parts of the page.
  */
-function CookSteps({
-  steps,
-  ingredients,
-  textSize,
-}: {
-  steps: RecipeStep[];
-  ingredients: RecipeIngredient[];
-  textSize: CookTextSize;
-}) {
+function useCookProgress(count: number) {
   const [current, setCurrent] = useState<number | null>(null);
   const stepRefs = useRef<(HTMLLIElement | null)[]>([]);
-  const count = steps.length;
-  const finished = current === count;
-
-  if (count === 0) {
-    return <p className="py-3 text-sm text-muted-foreground">No steps yet.</p>;
-  }
 
   function scrollToStep(index: number) {
     stepRefs.current[index]?.scrollIntoView({ block: "center", behavior: scrollBehavior() });
@@ -370,9 +356,95 @@ function CookSteps({
     if (scroll && next < count) scrollToStep(next);
   }
 
-  const barLabel =
+  return { current, count, stepRefs, scrollToStep, goTo };
+}
+
+type CookProgress = ReturnType<typeof useCookProgress>;
+
+/** Every step at once. The current step is outlined and earlier ones fade; tap one to move. */
+function CookStepList({
+  steps,
+  ingredients,
+  textSize,
+  progress,
+}: {
+  steps: RecipeStep[];
+  ingredients: RecipeIngredient[];
+  textSize: CookTextSize;
+  progress: CookProgress;
+}) {
+  const { current, stepRefs, goTo } = progress;
+
+  if (steps.length === 0) {
+    return <p className="py-3 text-sm text-muted-foreground">No steps yet.</p>;
+  }
+
+  return (
+    <ol className="flex flex-col gap-1">
+      {steps.map((step, index) => {
+        const isCurrent = index === current;
+        const done = current != null && index < current;
+        return (
+          <li
+            className={cn(
+              "relative flex gap-3 rounded-2xl border px-3 py-3.5 transition-[opacity,background-color,border-color]",
+              isCurrent ? "border-primary bg-card" : "border-transparent",
+              done && "opacity-50",
+            )}
+            key={`step-${step.order}`}
+            ref={(node) => {
+              stepRefs.current[index] = node;
+            }}
+          >
+            <button
+              aria-current={isCurrent ? "step" : undefined}
+              aria-label={`Go to step ${index + 1}`}
+              className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => goTo(index, false)}
+              type="button"
+            />
+            <span
+              aria-hidden
+              className={cn(
+                "pointer-events-none relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[0.8125rem] font-bold",
+                isCurrent
+                  ? "bg-primary text-primary-foreground"
+                  : done
+                    ? "border-[1.5px] border-muted-foreground text-muted-foreground"
+                    : "bg-secondary text-secondary-foreground",
+              )}
+            >
+              {done ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
+            </span>
+            <div className="pointer-events-none relative min-w-0 flex-1">
+              <span className="sr-only">Step {index + 1}. </span>
+              <CookStepText ingredients={ingredients} step={step} textSize={textSize} />
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/**
+ * Back, where you are (tap to scroll back to it) and Next. Sticky to the bottom of the
+ * screen, lifted above a page's own fixed bottom bar via --fixed-bottom-bar.
+ */
+function CookStepBar({
+  steps,
+  progress,
+  className,
+}: {
+  steps: RecipeStep[];
+  progress: CookProgress;
+  className?: string;
+}) {
+  const { current, count, goTo, scrollToStep } = progress;
+  const finished = current === count;
+  const label =
     current == null ? "Ready to cook" : finished ? "All done" : `Step ${current + 1} of ${count}`;
-  const barText =
+  const text =
     current == null
       ? plainStepText(steps[0])
       : finished
@@ -388,86 +460,43 @@ function CookSteps({
           : "Next";
 
   return (
-    <>
-      <ol className="flex flex-col gap-1">
-        {steps.map((step, index) => {
-          const isCurrent = index === current;
-          const done = current != null && index < current;
-          return (
-            <li
-              className={cn(
-                "relative flex gap-3 rounded-2xl border px-3 py-3.5 transition-[opacity,background-color,border-color]",
-                isCurrent ? "border-primary bg-card" : "border-transparent",
-                done && "opacity-50",
-              )}
-              key={`step-${step.order}`}
-              ref={(node) => {
-                stepRefs.current[index] = node;
-              }}
-            >
-              <button
-                aria-current={isCurrent ? "step" : undefined}
-                aria-label={`Go to step ${index + 1}`}
-                className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onClick={() => goTo(index, false)}
-                type="button"
-              />
-              <span
-                aria-hidden
-                className={cn(
-                  "pointer-events-none relative mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full text-[0.8125rem] font-bold",
-                  isCurrent
-                    ? "bg-primary text-primary-foreground"
-                    : done
-                      ? "border-[1.5px] border-muted-foreground text-muted-foreground"
-                      : "bg-secondary text-secondary-foreground",
-                )}
-              >
-                {done ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
-              </span>
-              <div className="pointer-events-none relative min-w-0 flex-1">
-                <span className="sr-only">Step {index + 1}. </span>
-                <CookStepText ingredients={ingredients} step={step} textSize={textSize} />
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-
-      {/* Lifts above a page's own fixed bottom bar, which sets --fixed-bottom-bar. */}
-      <div className="sticky bottom-[calc(var(--fixed-bottom-bar,0px)+0.75rem)] z-10 mt-3 flex items-center gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md">
-        <Button
-          aria-label="Previous step"
-          className="size-11 shrink-0 rounded-xl"
-          disabled={current == null || current === 0}
-          onClick={() => current != null && goTo(current - 1, true)}
-          size="icon"
-          type="button"
-          variant="outline"
-        >
-          <ChevronLeft className="size-5" />
-        </Button>
-        <button
-          aria-label={`${barLabel}. Show this step`}
-          className="min-w-0 flex-1 rounded-lg px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => scrollToStep(current == null ? 0 : Math.min(current, count - 1))}
-          type="button"
-        >
-          <span className="block text-xs font-bold uppercase tracking-[0.08em] text-primary">
-            {barLabel}
-          </span>
-          <span className="block truncate text-sm text-muted-foreground">{barText}</span>
-        </button>
-        <Button
-          className="h-11 shrink-0 rounded-xl px-4"
-          onClick={() => goTo(current == null || finished ? 0 : current + 1, true)}
-          type="button"
-        >
-          {nextLabel}
-          {finished ? null : <ChevronRight className="size-4" />}
-        </Button>
-      </div>
-    </>
+    <div
+      className={cn(
+        "sticky bottom-[calc(var(--fixed-bottom-bar,0px)+0.75rem)] z-10 flex items-center gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md",
+        className,
+      )}
+    >
+      <Button
+        aria-label="Previous step"
+        className="size-11 shrink-0 rounded-xl"
+        disabled={current == null || current === 0}
+        onClick={() => current != null && goTo(current - 1, true)}
+        size="icon"
+        type="button"
+        variant="outline"
+      >
+        <ChevronLeft className="size-5" />
+      </Button>
+      <button
+        aria-label={`${label}. Show this step`}
+        className="min-w-0 flex-1 rounded-lg px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => scrollToStep(current == null ? 0 : Math.min(current, count - 1))}
+        type="button"
+      >
+        <span className="block text-xs font-bold uppercase tracking-[0.08em] text-primary">
+          {label}
+        </span>
+        <span className="block truncate text-sm text-muted-foreground">{text}</span>
+      </button>
+      <Button
+        className="h-11 shrink-0 rounded-xl px-4"
+        onClick={() => goTo(current == null || finished ? 0 : current + 1, true)}
+        type="button"
+      >
+        {nextLabel}
+        {finished ? null : <ChevronRight className="size-4" />}
+      </Button>
+    </div>
   );
 }
 
@@ -511,6 +540,9 @@ function RecipeDescription({ text }: { text: string }) {
  * the view is wide enough the ingredients sit in a sticky column beside the steps. Layout
  * is CSS only (container queries on the view's own width), so the server render is
  * already the right one wherever the view is placed.
+ *
+ * Before you start, the step bar sits under the steps. Once you've started it moves to the
+ * end of the whole view, so it stays on screen even when you scroll up to the ingredients.
  */
 export function RecipeCookView({
   recipe,
@@ -525,15 +557,18 @@ export function RecipeCookView({
   const { textSize } = useCookTextSize();
   const idPrefix = useId().replaceAll(":", "");
   const [scale, setScale] = useState<RecipeScale>(1);
+  const progress = useCookProgress(recipe.steps.length);
   const scaledIngredients = useMemo(
     () => scaleIngredients(recipe.ingredients, scale),
     [recipe.ingredients, scale],
   );
   const intro = recipe.description?.trim() ?? "";
   const canScale = recipe.ingredients.some((ingredient) => ingredient.amount != null);
+  const hasSteps = recipe.steps.length > 0;
+  const started = progress.current != null;
 
   return (
-    <div className={cn("flex flex-col gap-5", className)}>
+    <div className={cn("@container flex flex-col gap-5", className)}>
       {intro || original ? (
         <div className="flex flex-col gap-3">
           {intro ? <RecipeDescription text={intro} /> : null}
@@ -541,36 +576,51 @@ export function RecipeCookView({
         </div>
       ) : null}
 
-      <div className="@container">
-        <div className="grid gap-6 @2xl:grid-cols-[17.5rem_minmax(0,1fr)] @2xl:gap-8 @5xl:grid-cols-[21rem_minmax(0,1fr)]">
-          <section
-            aria-labelledby={`${idPrefix}-ingredients`}
-            className="flex flex-col gap-3 self-start rounded-2xl border border-border bg-card p-4 @2xl:sticky @2xl:top-0 @2xl:max-h-[calc(100dvh-8rem)] @2xl:overflow-y-auto"
-          >
-            <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-ingredients`}>
-              Ingredients
-            </h2>
-            {canScale ? (
-              <ScaleControl onChange={setScale} scale={scale} servings={recipe.servings} />
-            ) : null}
-            {scale !== 1 ? <ScaleNotice onReset={() => setScale(1)} scale={scale} /> : null}
-            <CookIngredientsList ingredients={scaledIngredients} textSize={textSize} />
-          </section>
+      <div className="grid gap-6 @2xl:grid-cols-[17.5rem_minmax(0,1fr)] @2xl:gap-8 @5xl:grid-cols-[21rem_minmax(0,1fr)]">
+        <section
+          aria-labelledby={`${idPrefix}-ingredients`}
+          className="flex flex-col gap-3 self-start rounded-2xl border border-border bg-card p-4 @2xl:sticky @2xl:top-0 @2xl:max-h-[calc(100dvh-8rem)] @2xl:overflow-y-auto"
+        >
+          <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-ingredients`}>
+            Ingredients
+          </h2>
+          {canScale ? (
+            <ScaleControl onChange={setScale} scale={scale} servings={recipe.servings} />
+          ) : null}
+          {scale !== 1 ? <ScaleNotice onReset={() => setScale(1)} scale={scale} /> : null}
+          <CookIngredientsList ingredients={scaledIngredients} textSize={textSize} />
+        </section>
 
-          <section aria-labelledby={`${idPrefix}-steps`} className="flex min-w-0 flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-steps`}>
-                Steps
-              </h2>
-              <div className="flex items-center gap-2">
-                <KeepScreenOnToggle labelled />
-                <TextSizeControl />
-              </div>
+        <section aria-labelledby={`${idPrefix}-steps`} className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-steps`}>
+              Steps
+            </h2>
+            <div className="flex items-center gap-2">
+              <KeepScreenOnToggle labelled />
+              <TextSizeControl />
             </div>
-            <CookSteps ingredients={scaledIngredients} steps={recipe.steps} textSize={textSize} />
-          </section>
-        </div>
+          </div>
+          <CookStepList
+            ingredients={scaledIngredients}
+            progress={progress}
+            steps={recipe.steps}
+            textSize={textSize}
+          />
+          {hasSteps && !started ? (
+            <CookStepBar className="mt-3" progress={progress} steps={recipe.steps} />
+          ) : null}
+        </section>
       </div>
+
+      {hasSteps && started ? (
+        // Lined up under the steps column when the ingredients sit beside it.
+        <CookStepBar
+          className="@2xl:ml-[19.5rem] @5xl:ml-[23rem]"
+          progress={progress}
+          steps={recipe.steps}
+        />
+      ) : null}
     </div>
   );
 }
