@@ -14,6 +14,18 @@ import { registerPantriServiceWorker } from "~/lib/offline/register-sw";
 import { themeInitScript } from "~/lib/theme";
 
 import type { Route } from "./+types/root";
+// Poppins served from our own /assets (no request to Google): the weights the app
+// uses, Latin and Latin Extended only.
+import "@fontsource/poppins/latin-400.css";
+import "@fontsource/poppins/latin-ext-400.css";
+import "@fontsource/poppins/latin-400-italic.css";
+import "@fontsource/poppins/latin-ext-400-italic.css";
+import "@fontsource/poppins/latin-500.css";
+import "@fontsource/poppins/latin-ext-500.css";
+import "@fontsource/poppins/latin-600.css";
+import "@fontsource/poppins/latin-ext-600.css";
+import "@fontsource/poppins/latin-800.css";
+import "@fontsource/poppins/latin-ext-800.css";
 import "./app.css";
 
 export const links: Route.LinksFunction = () => [
@@ -22,16 +34,6 @@ export const links: Route.LinksFunction = () => [
   { rel: "icon", href: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
   { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
   { rel: "manifest", href: "/site.webmanifest" },
-  { rel: "preconnect", href: "https://fonts.googleapis.com" },
-  {
-    rel: "preconnect",
-    href: "https://fonts.gstatic.com",
-    crossOrigin: "anonymous",
-  },
-  {
-    rel: "stylesheet",
-    href: "https://fonts.googleapis.com/css2?family=Poppins:ital,wght@0,400;0,500;0,600;0,800;1,400&display=swap",
-  },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
