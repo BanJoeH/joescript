@@ -51,13 +51,15 @@ export default function SettingsPage({ loaderData }: Route.ComponentProps) {
       {isAdmin ? (
         <section className="rounded-[20px] border border-border bg-card p-5 shadow-soft">
           <h2 className="font-semibold">Admin</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Manage who can sign in.</p>
-          <Link
-            className="mt-3 inline-block text-sm font-medium text-primary hover:underline"
-            to="/admin/allowed-emails"
-          >
-            Invited emails
-          </Link>
+          <p className="mt-1 text-sm text-muted-foreground">Sheet sync and who can sign in.</p>
+          <div className="mt-3 flex flex-col gap-2 text-sm font-medium">
+            <Link className="text-primary hover:underline" to="/sync">
+              Sync and sync log
+            </Link>
+            <Link className="text-primary hover:underline" to="/admin/allowed-emails">
+              Invited emails
+            </Link>
+          </div>
         </section>
       ) : null}
 

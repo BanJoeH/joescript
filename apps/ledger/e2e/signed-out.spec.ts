@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const PROTECTED_PATHS = ["/", "/settings", "/admin/allowed-emails"];
+const PROTECTED_PATHS = ["/", "/settings", "/sync", "/admin/allowed-emails"];
 
 test.describe("signed out", () => {
   for (const path of PROTECTED_PATHS) {
@@ -31,6 +31,17 @@ test.describe("signed out", () => {
     await page.getByRole("button", { name: "Dark" }).click();
     await expect(page.locator("html")).toHaveClass(/dark/);
     expect(cspErrors).toEqual([]);
+  });
+
+  test("Sync now is refused without a session", async ({ request, baseURL }) => {
+    const response = await request.post("/sync", {
+      headers: { origin: baseURL ?? "" },
+      form: { intent: "sync" },
+      maxRedirects: 0,
+    });
+    // Same-origin but signed out: redirected to log in, never runs.
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toMatch(/\/login$/);
   });
 
   test("cross-site form posts are refused", async ({ request }) => {

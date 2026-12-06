@@ -7,6 +7,7 @@ export default [
   layout("routes/app.tsx", [
     index("routes/home.tsx"),
     route("settings", "routes/settings.tsx"),
+    route("sync", "routes/sync.tsx"),
     route("admin/allowed-emails", "routes/admin.allowed-emails.tsx"),
   ]),
 ] satisfies RouteConfig;

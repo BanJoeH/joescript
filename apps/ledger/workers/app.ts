@@ -12,6 +12,8 @@ import {
   isSameOriginWrite,
   withSecurityHeaders,
 } from "~/lib/security-headers.server";
+import { runLedgerSync } from "~/services/ledger-sync.server";
+import { cronSyncMode } from "~/services/sync.service";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -74,7 +76,11 @@ export default {
     return withSecurityHeaders(response, csp);
   },
 
-  async scheduled(_controller, _env, _ctx) {
-    // Sheet sync arrives in milestone 2.
+  // Cron Triggers call this directly; there is no HTTP route to it.
+  async scheduled(controller, rawEnv, ctx) {
+    const env = parseLedgerEnv(rawEnv);
+    ctx.waitUntil(
+      runLedgerSync(env, { trigger: "cron", mode: cronSyncMode(controller.scheduledTime) }),
+    );
   },
 } satisfies ExportedHandler<Env>;

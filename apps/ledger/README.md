@@ -27,6 +27,23 @@ pnpm dev:ledger
 | `GOOGLE_CLIENT_ID` | yes |
 | `GOOGLE_CLIENT_SECRET` | yes |
 | `ENFORCE_ACCESS` | `false` locally |
+| `LEDGER_ENCRYPTION_KEY` | yes — `openssl rand -base64 32`; keep a copy in your password manager |
+| `MONZO_SHEET_ID` | for sync — the id in the sheet URL after `/d/` |
+| `GOOGLE_SERVICE_ACCOUNT_JSON` | for sync — the service account key, on one line |
+
+### Google Sheets access (read-only)
+
+1. [console.cloud.google.com](https://console.cloud.google.com) → create a project (e.g. `ledger-joescript`).
+2. APIs & Services → Library → enable **Google Sheets API** (nothing else).
+3. IAM & Admin → Service accounts → Create `ledger-sheets-reader`. Grant **no** roles.
+4. Open it → Keys → Add key → JSON. Download.
+5. Open the **current** "Monzo Transactions" sheet (not the older one with the same
+   name) → Share → paste the service account email → **Viewer**, untick "Notify".
+6. `wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON` (paste the whole file) and
+   `wrangler secret put MONZO_SHEET_ID`, for dev and with `--env production`. Then
+   delete the downloaded file, or keep it only in a password manager.
+
+The Sync page (Settings → Sync) shows the service account email and the sync log.
 
 ### Cloudflare Access
 
@@ -51,7 +68,9 @@ any request without a valid Access token.
 
 Per Worker (`wrangler secret put <NAME>`, add `--env production` for prod):
 `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `BETTER_AUTH_SECRET`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `LEDGER_ENCRYPTION_KEY`,
+`MONZO_SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT_JSON`. Use a different
+`LEDGER_ENCRYPTION_KEY` for dev and production.
 
 GitHub environments `ledger-dev` / `ledger-production` (used by
 `deploy-ledger.yml`): `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` (the **migration**
