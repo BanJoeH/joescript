@@ -11,6 +11,7 @@ import { Menu } from "~/components/ui/menu";
 import {
   celebrateAisleCleared,
   celebrateSortedComplete,
+  celebrateTick,
   shouldCelebrateSortedComplete,
 } from "~/lib/celebrate-sorted-complete";
 import { capitalizeFirst } from "~/lib/display-case";
@@ -29,6 +30,7 @@ import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
 import { deserializeShoppingRecipes, serializeShoppingRecipes } from "~/lib/offline/types";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
+import { remoteTicks, withHeldItems } from "~/lib/remote-ticks";
 import {
   type AggregatedIngredient,
   itemSources,
@@ -105,12 +107,24 @@ function SectionSwatch({ section, className }: { section: string; className?: st
   );
 }
 
+/** How long a row someone else ticked takes to fade and fold away. */
+const ROW_FADE_MS = 320;
+/** Rows someone else ticked wait until you've stopped touching the list for this long. */
+const REMOTE_HOLD_MS = 2000;
+/** Gap between rows when several leave together. */
+const REMOTE_STAGGER_MS = 140;
+
+type HeldRow = { section: string; leaving: { delay: number } | null };
+
 function SortedItemRow({
   action,
   pantryId,
   item,
   section,
   clearsAisle = false,
+  onLocalToggle,
+  leaving,
+  onGone,
 }: {
   action: string;
   pantryId: string;
@@ -118,14 +132,44 @@ function SortedItemRow({
   section: string;
   /** Ticking this empties its aisle while other aisles still have items. */
   clearsAisle?: boolean;
+  /** Called before this phone saves a tick, so it isn't mistaken for someone else's. */
+  onLocalToggle?: (canonicalName: string, next: boolean) => void;
+  /** Someone else ticked this: puff and fade out after `delay` ms, then call `onGone`. */
+  leaving?: { delay: number };
+  onGone?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [fading, setFading] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
+  const onGoneRef = useRef(onGone);
+  onGoneRef.current = onGone;
+  const leavingDelay = leaving?.delay;
+
+  useEffect(() => {
+    if (leavingDelay == null) return;
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const start = window.setTimeout(() => {
+      const rect = rowRef.current?.getBoundingClientRect();
+      if (rect) void celebrateTick({ x: rect.left + 24, y: rect.top + rect.height / 2 });
+      setFading(true);
+    }, leavingDelay);
+    const gone = window.setTimeout(
+      () => onGoneRef.current?.(),
+      leavingDelay + (reduced ? 0 : ROW_FADE_MS),
+    );
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(gone);
+    };
+  }, [leavingDelay]);
   const name = capitalizeFirst(item.name);
   const panelId = `sorted-item-${item.canonicalName.replace(/\s+/g, "-")}-sources`;
   const sources = open ? itemSources(item) : [];
 
   function toggle(next: boolean) {
+    onLocalToggle?.(item.canonicalName, next);
     const row = rowRef.current;
     if (next && clearsAisle && row) {
       const rect = row.getBoundingClientRect();
@@ -152,69 +196,76 @@ function SortedItemRow({
   }
 
   return (
-    <CardListItem>
-      <div className="flex items-center py-1 pr-1.5 pl-1.5" ref={rowRef}>
-        <TickRow
-          checked={item.purchased}
-          name={name}
-          onToggle={toggle}
-          quantity={sortedPillQuantity(item)}
-        />
-        <button
-          aria-controls={open ? panelId : undefined}
-          aria-expanded={open}
-          aria-label={`Where ${item.name} is from`}
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          onClick={() => setOpen((current) => !current)}
-          type="button"
-        >
-          <ChevronDown
-            aria-hidden
-            className={cn("size-4.5 transition-transform", open && "rotate-180")}
+    <CardListItem
+      className={cn(
+        "grid grid-rows-[1fr] motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-300",
+        fading && "grid-rows-[0fr] border-transparent opacity-0",
+      )}
+    >
+      <div className={cn("min-h-0", fading && "overflow-hidden")}>
+        <div className="flex items-center py-1 pr-1.5 pl-1.5" ref={rowRef}>
+          <TickRow
+            checked={item.purchased}
+            name={name}
+            onToggle={toggle}
+            quantity={sortedPillQuantity(item)}
           />
-        </button>
-      </div>
-      {open ? (
-        <div className="flex flex-col gap-1 pr-4 pb-2.5 pl-[2.875rem]" id={panelId}>
-          <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
-            {sources.map((source) => (
-              <li
-                className={cn("flex items-baseline gap-3", source.purchased && "line-through")}
-                key={source.source}
-              >
-                <span className="min-w-0 flex-1">
-                  {source.oddBits ? "From odd bits" : `For ${capitalizeFirst(source.source)}`}
-                  {source.copies > 1 ? ` ×${source.copies}` : ""}
-                </span>
-                {source.quantity ? (
-                  <span className="shrink-0 text-xs tabular-nums">{source.quantity}</span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <Menu
-            items={SHOPPING_SECTIONS.map((option) => ({
-              label: option,
-              icon:
-                option === section ? (
-                  <Check aria-hidden />
-                ) : (
-                  <SectionSwatch className="mx-[3px]" section={option} />
-                ),
-              onSelect: () => moveToSection(option),
-            }))}
-            label={`Move ${item.name} to another aisle`}
-            trigger={
-              <>
-                <SectionSwatch section={section} />
-                {section} · Move
-                <ChevronDown aria-hidden className="size-3.5" />
-              </>
-            }
-            triggerClassName="-ml-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
+          <button
+            aria-controls={open ? panelId : undefined}
+            aria-expanded={open}
+            aria-label={`Where ${item.name} is from`}
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => setOpen((current) => !current)}
+            type="button"
+          >
+            <ChevronDown
+              aria-hidden
+              className={cn("size-4.5 transition-transform", open && "rotate-180")}
+            />
+          </button>
         </div>
-      ) : null}
+        {open ? (
+          <div className="flex flex-col gap-1 pr-4 pb-2.5 pl-[2.875rem]" id={panelId}>
+            <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
+              {sources.map((source) => (
+                <li
+                  className={cn("flex items-baseline gap-3", source.purchased && "line-through")}
+                  key={source.source}
+                >
+                  <span className="min-w-0 flex-1">
+                    {source.oddBits ? "From odd bits" : `For ${capitalizeFirst(source.source)}`}
+                    {source.copies > 1 ? ` ×${source.copies}` : ""}
+                  </span>
+                  {source.quantity ? (
+                    <span className="shrink-0 text-xs tabular-nums">{source.quantity}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+            <Menu
+              items={SHOPPING_SECTIONS.map((option) => ({
+                label: option,
+                icon:
+                  option === section ? (
+                    <Check aria-hidden />
+                  ) : (
+                    <SectionSwatch className="mx-[3px]" section={option} />
+                  ),
+                onSelect: () => moveToSection(option),
+              }))}
+              label={`Move ${item.name} to another aisle`}
+              trigger={
+                <>
+                  <SectionSwatch section={section} />
+                  {section} · Move
+                  <ChevronDown aria-hidden className="size-3.5" />
+                </>
+              }
+              triggerClassName="-ml-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
+        ) : null}
+      </div>
     </CardListItem>
   );
 }
@@ -264,6 +315,111 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
     () => toBuySections.reduce((count, section) => count + section.items.length, 0),
     [toBuySections],
   );
+
+  // Someone else's ticks: hold their rows in place (ticked) while you're touching the
+  // list, then puff and fade them out, so the list never moves under your finger.
+  const mineRef = useRef(new Set<string>());
+  const lastTouchRef = useRef(0);
+  const previousToBuyRef = useRef<Map<string, string> | null>(null);
+  const [held, setHeld] = useState<Map<string, HeldRow>>(() => new Map());
+
+  useEffect(() => {
+    const current = new Map(
+      toBuySections.flatMap(({ section, items }) =>
+        items.map((item) => [item.canonicalName, section] as const),
+      ),
+    );
+    const tickedNames = new Set(ticked.map((item) => item.canonicalName));
+    const previous = previousToBuyRef.current;
+    previousToBuyRef.current = current;
+    const arrivals = previous
+      ? remoteTicks({
+          previousToBuy: previous,
+          toBuy: new Set(current.keys()),
+          ticked: tickedNames,
+          mine: mineRef.current,
+        })
+      : [];
+    if (previous) {
+      for (const name of previous.keys()) {
+        if (!current.has(name)) mineRef.current.delete(name);
+      }
+    }
+    setHeld((existing) => {
+      let changed = false;
+      const next = new Map(existing);
+      for (const name of next.keys()) {
+        // Unticked again, or gone from the menu: stop holding it.
+        if (!tickedNames.has(name)) {
+          next.delete(name);
+          changed = true;
+        }
+      }
+      for (const { name, section } of arrivals) {
+        next.set(name, { section, leaving: null });
+        changed = true;
+      }
+      return changed ? next : existing;
+    });
+  }, [toBuySections, ticked]);
+
+  useEffect(() => {
+    const waiting = [...held.values()].some((row) => row.leaving == null);
+    if (!waiting) return;
+    const timer = window.setTimeout(
+      () => {
+        if (Date.now() - lastTouchRef.current < REMOTE_HOLD_MS) {
+          // Touched again meanwhile: look again later.
+          setHeld((existing) => new Map(existing));
+          return;
+        }
+        setHeld((existing) => {
+          const next = new Map(existing);
+          let index = 0;
+          for (const [name, row] of next) {
+            if (row.leaving == null) {
+              next.set(name, { ...row, leaving: { delay: index * REMOTE_STAGGER_MS } });
+              index += 1;
+            }
+          }
+          return next;
+        });
+      },
+      Math.max(0, lastTouchRef.current + REMOTE_HOLD_MS - Date.now()) + 50,
+    );
+    return () => window.clearTimeout(timer);
+  }, [held]);
+
+  const tickedByName = useMemo(
+    () => new Map(ticked.map((item) => [item.canonicalName, item])),
+    [ticked],
+  );
+  const displaySections = useMemo(
+    () =>
+      withHeldItems(
+        toBuySections,
+        [...held].flatMap(([name, row]) => {
+          const item = tickedByName.get(name);
+          return item ? [{ section: row.section, item }] : [];
+        }),
+      ),
+    [toBuySections, held, tickedByName],
+  );
+  const tickedShown = ticked.filter((item) => !held.has(item.canonicalName));
+
+  function noteLocalToggle(canonicalName: string, next: boolean) {
+    if (next) mineRef.current.add(canonicalName);
+    lastTouchRef.current = Date.now();
+  }
+
+  function forget(canonicalName: string) {
+    setHeld((existing) => {
+      if (!existing.has(canonicalName)) return existing;
+      const next = new Map(existing);
+      next.delete(canonicalName);
+      return next;
+    });
+  }
   const total = remainingCount + ticked.length;
 
   const prevRemainingRef = useRef<number | null>(null);
@@ -286,7 +442,12 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
   const tickedPanelId = "sorted-ticked-off";
 
   return (
-    <div className="flex flex-col gap-3 pb-4">
+    <div
+      className="flex flex-col gap-3 pb-4"
+      onPointerDown={() => {
+        lastTouchRef.current = Date.now();
+      }}
+    >
       <ShoppingOfflineBanner pantryId={pantryId} />
       <header className="flex flex-col gap-3 pt-1">
         <Link
@@ -336,7 +497,7 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
         </CardList>
       ) : null}
 
-      {total > 0 && remainingCount === 0 ? (
+      {total > 0 && remainingCount === 0 && held.size === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card px-4 py-6 text-center">
           <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
             <Check aria-hidden className="size-6" strokeWidth={3} />
@@ -345,29 +506,39 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
         </div>
       ) : null}
 
-      {toBuySections.map(({ section, items }) => (
+      {displaySections.map(({ section, items }) => (
         <section aria-label={section} key={section}>
           <h2 className="sticky top-0 z-10 -mx-1 flex items-center gap-2 bg-background px-1 pt-2 pb-1.5 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
             <SectionSwatch section={section} />
             {section}
           </h2>
           <CardList className="overflow-visible rounded-xl">
-            {items.map((item) => (
-              <SortedItemRow
-                action={action}
-                // The whole-list confetti covers the very last item.
-                clearsAisle={items.length === 1 && remainingCount > 1}
-                item={item}
-                key={item.canonicalName}
-                pantryId={pantryId}
-                section={section}
-              />
-            ))}
+            {items.map((item) => {
+              const heldRow = held.get(item.canonicalName);
+              return (
+                <SortedItemRow
+                  action={action}
+                  // The whole-list confetti covers the very last item.
+                  clearsAisle={
+                    !heldRow &&
+                    items.filter((other) => !held.has(other.canonicalName)).length === 1 &&
+                    remainingCount > 1
+                  }
+                  item={item}
+                  key={item.canonicalName}
+                  leaving={heldRow?.leaving ?? undefined}
+                  onGone={() => forget(item.canonicalName)}
+                  onLocalToggle={noteLocalToggle}
+                  pantryId={pantryId}
+                  section={section}
+                />
+              );
+            })}
           </CardList>
         </section>
       ))}
 
-      {ticked.length > 0 ? (
+      {tickedShown.length > 0 ? (
         <section className="mt-2" aria-label="Ticked off">
           <div className="flex items-center gap-1">
             <button
@@ -381,7 +552,7 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
                 aria-hidden
                 className={cn("size-4 transition-transform", tickedOpen && "rotate-90")}
               />
-              Ticked off ({ticked.length})
+              Ticked off ({tickedShown.length})
             </button>
             <button
               aria-label={`Untick all ${ticked.length}`}
@@ -401,10 +572,11 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
           </div>
           {tickedOpen ? (
             <CardList className="overflow-visible rounded-xl bg-card/60" id={tickedPanelId}>
-              {ticked.map((item) => (
+              {tickedShown.map((item) => (
                 <SortedItemRow
                   action={action}
                   item={item}
+                  onLocalToggle={noteLocalToggle}
                   key={item.canonicalName}
                   pantryId={pantryId}
                   section={item.section || getIngredientSection(item.name)}
