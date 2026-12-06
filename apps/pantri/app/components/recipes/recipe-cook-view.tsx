@@ -346,12 +346,10 @@ function CookSteps({
   steps,
   ingredients,
   textSize,
-  showStepBar,
 }: {
   steps: RecipeStep[];
   ingredients: RecipeIngredient[];
   textSize: CookTextSize;
-  showStepBar: boolean;
 }) {
   const [current, setCurrent] = useState<number | null>(null);
   const stepRefs = useRef<(HTMLLIElement | null)[]>([]);
@@ -436,40 +434,39 @@ function CookSteps({
         })}
       </ol>
 
-      {showStepBar ? (
-        <div className="sticky bottom-3 z-10 mt-3 flex items-center gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md">
-          <Button
-            aria-label="Previous step"
-            className="size-11 shrink-0 rounded-xl"
-            disabled={current == null || current === 0}
-            onClick={() => current != null && goTo(current - 1, true)}
-            size="icon"
-            type="button"
-            variant="outline"
-          >
-            <ChevronLeft className="size-5" />
-          </Button>
-          <button
-            aria-label={`${barLabel}. Show this step`}
-            className="min-w-0 flex-1 rounded-lg px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            onClick={() => scrollToStep(current == null ? 0 : Math.min(current, count - 1))}
-            type="button"
-          >
-            <span className="block text-xs font-bold uppercase tracking-[0.08em] text-primary">
-              {barLabel}
-            </span>
-            <span className="block truncate text-sm text-muted-foreground">{barText}</span>
-          </button>
-          <Button
-            className="h-11 shrink-0 rounded-xl px-4"
-            onClick={() => goTo(current == null || finished ? 0 : current + 1, true)}
-            type="button"
-          >
-            {nextLabel}
-            {finished ? null : <ChevronRight className="size-4" />}
-          </Button>
-        </div>
-      ) : null}
+      {/* Lifts above a page's own fixed bottom bar, which sets --fixed-bottom-bar. */}
+      <div className="sticky bottom-[calc(var(--fixed-bottom-bar,0px)+0.75rem)] z-10 mt-3 flex items-center gap-2 rounded-2xl border border-border bg-card/95 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)] backdrop-blur-md">
+        <Button
+          aria-label="Previous step"
+          className="size-11 shrink-0 rounded-xl"
+          disabled={current == null || current === 0}
+          onClick={() => current != null && goTo(current - 1, true)}
+          size="icon"
+          type="button"
+          variant="outline"
+        >
+          <ChevronLeft className="size-5" />
+        </Button>
+        <button
+          aria-label={`${barLabel}. Show this step`}
+          className="min-w-0 flex-1 rounded-lg px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          onClick={() => scrollToStep(current == null ? 0 : Math.min(current, count - 1))}
+          type="button"
+        >
+          <span className="block text-xs font-bold uppercase tracking-[0.08em] text-primary">
+            {barLabel}
+          </span>
+          <span className="block truncate text-sm text-muted-foreground">{barText}</span>
+        </button>
+        <Button
+          className="h-11 shrink-0 rounded-xl px-4"
+          onClick={() => goTo(current == null || finished ? 0 : current + 1, true)}
+          type="button"
+        >
+          {nextLabel}
+          {finished ? null : <ChevronRight className="size-4" />}
+        </Button>
+      </div>
     </>
   );
 }
@@ -510,22 +507,20 @@ function RecipeDescription({ text }: { text: string }) {
 }
 
 /**
- * The recipe on one page: description and original, ingredients, then every step. From
- * md up the ingredients sit in a sticky column beside the steps. Layout is CSS only, so
- * the server render is already the right one.
+ * The recipe on one page: description and original, ingredients, then every step. When
+ * the view is wide enough the ingredients sit in a sticky column beside the steps. Layout
+ * is CSS only (container queries on the view's own width), so the server render is
+ * already the right one wherever the view is placed.
  */
 export function RecipeCookView({
   recipe,
   className,
   original,
-  showStepBar = true,
 }: {
   recipe: CookViewRecipe;
   className?: string;
   /** The original page photos and source link, shown under the description. */
   original?: ReactNode;
-  /** The sticky Back / Next bar. Off where another fixed bar covers the bottom. */
-  showStepBar?: boolean;
 }) {
   const { textSize } = useCookTextSize();
   const idPrefix = useId().replaceAll(":", "");
@@ -546,38 +541,35 @@ export function RecipeCookView({
         </div>
       ) : null}
 
-      <div className="grid gap-6 md:grid-cols-[17.5rem_minmax(0,1fr)] md:gap-8 lg:grid-cols-[21rem_minmax(0,1fr)]">
-        <section
-          aria-labelledby={`${idPrefix}-ingredients`}
-          className="flex flex-col gap-3 self-start rounded-2xl border border-border bg-card p-4 md:sticky md:top-0 md:max-h-[calc(100dvh-8rem)] md:overflow-y-auto"
-        >
-          <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-ingredients`}>
-            Ingredients
-          </h2>
-          {canScale ? (
-            <ScaleControl onChange={setScale} scale={scale} servings={recipe.servings} />
-          ) : null}
-          {scale !== 1 ? <ScaleNotice onReset={() => setScale(1)} scale={scale} /> : null}
-          <CookIngredientsList ingredients={scaledIngredients} textSize={textSize} />
-        </section>
-
-        <section aria-labelledby={`${idPrefix}-steps`} className="flex min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-steps`}>
-              Steps
+      <div className="@container">
+        <div className="grid gap-6 @2xl:grid-cols-[17.5rem_minmax(0,1fr)] @2xl:gap-8 @5xl:grid-cols-[21rem_minmax(0,1fr)]">
+          <section
+            aria-labelledby={`${idPrefix}-ingredients`}
+            className="flex flex-col gap-3 self-start rounded-2xl border border-border bg-card p-4 @2xl:sticky @2xl:top-0 @2xl:max-h-[calc(100dvh-8rem)] @2xl:overflow-y-auto"
+          >
+            <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-ingredients`}>
+              Ingredients
             </h2>
-            <div className="flex items-center gap-2">
-              <KeepScreenOnToggle labelled />
-              <TextSizeControl />
+            {canScale ? (
+              <ScaleControl onChange={setScale} scale={scale} servings={recipe.servings} />
+            ) : null}
+            {scale !== 1 ? <ScaleNotice onReset={() => setScale(1)} scale={scale} /> : null}
+            <CookIngredientsList ingredients={scaledIngredients} textSize={textSize} />
+          </section>
+
+          <section aria-labelledby={`${idPrefix}-steps`} className="flex min-w-0 flex-col gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-steps`}>
+                Steps
+              </h2>
+              <div className="flex items-center gap-2">
+                <KeepScreenOnToggle labelled />
+                <TextSizeControl />
+              </div>
             </div>
-          </div>
-          <CookSteps
-            ingredients={scaledIngredients}
-            showStepBar={showStepBar}
-            steps={recipe.steps}
-            textSize={textSize}
-          />
-        </section>
+            <CookSteps ingredients={scaledIngredients} steps={recipe.steps} textSize={textSize} />
+          </section>
+        </div>
       </div>
     </div>
   );

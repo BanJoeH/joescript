@@ -24,6 +24,28 @@ function sourceHost(link: string): string {
   }
 }
 
+/** "Original recipe" and the source site, or a hint when there's no link. */
+export function OriginalRecipeLabel({ link, hint }: { link?: string | null; hint?: string }) {
+  return (
+    <div className="min-w-0 text-sm leading-snug">
+      <p className="font-semibold">Original recipe</p>
+      {link ? (
+        <a
+          className="flex min-w-0 items-center gap-1 text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          href={link}
+          rel="noreferrer"
+          target="_blank"
+        >
+          <span className="truncate">{sourceHost(link)}</span>
+          <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+        </a>
+      ) : hint ? (
+        <p className="text-muted-foreground">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Where the recipe came from: small page-photo thumbnails (from import or added later)
  * that open full screen, and the source link. Sits under the recipe's description.
@@ -159,22 +181,10 @@ export function RecipeOriginalPhotos({
         </ul>
       ) : null}
 
-      <div className="min-w-0 text-sm leading-snug">
-        <p className="font-semibold">Original recipe</p>
-        {link ? (
-          <a
-            className="flex min-w-0 items-center gap-1 text-muted-foreground underline underline-offset-2 hover:text-foreground"
-            href={link}
-            rel="noreferrer"
-            target="_blank"
-          >
-            <span className="truncate">{sourceHost(link)}</span>
-            <ExternalLink aria-hidden className="size-3.5 shrink-0" />
-          </a>
-        ) : photos.length === 0 ? (
-          <p className="text-muted-foreground">Add a photo of the page to check against.</p>
-        ) : null}
-      </div>
+      <OriginalRecipeLabel
+        hint={photos.length === 0 ? "Add a photo of the page to check against." : undefined}
+        link={link}
+      />
 
       {viewerIndex != null && photos.length > 0 ? (
         <PhotoViewer
