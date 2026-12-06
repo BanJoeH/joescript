@@ -14,7 +14,12 @@ import {
   shouldCelebrateSortedComplete,
 } from "~/lib/celebrate-sorted-complete";
 import { capitalizeFirst } from "~/lib/display-case";
-import { getIngredientSection, SHOPPING_SECTIONS, sectionColour } from "~/lib/ingredient-sections";
+import {
+  getIngredientSection,
+  SHOPPING_SECTIONS,
+  sectionColour,
+  sectionColourVar,
+} from "~/lib/ingredient-sections";
 import {
   loadOfflineShoppingSnapshot,
   sectionsFromSnapshot,
