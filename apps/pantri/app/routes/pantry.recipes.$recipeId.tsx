@@ -10,6 +10,7 @@ import { ShareRecipeButton } from "~/components/recipes/share-recipe-button";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
 import { useToast } from "~/components/toast";
 import { Button } from "~/components/ui/button";
+import { CountBadge } from "~/components/ui/count-badge";
 import { Menu, type MenuItem } from "~/components/ui/menu";
 import { useCookFocus } from "~/lib/cook-focus";
 import { capitalizeFirst } from "~/lib/display-case";
@@ -191,14 +192,10 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
                 type="button"
               >
                 Add to list
-                {copyCount > 0 ? (
-                  <span
-                    aria-hidden
-                    className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary"
-                  >
-                    {copyCount}
-                  </span>
-                ) : null}
+                <CountBadge
+                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary"
+                  count={copyCount}
+                />
               </Button>
               <ShareRecipeButton
                 className="h-11 rounded-xl px-4"

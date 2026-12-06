@@ -18,6 +18,30 @@ export function shouldCelebrateSortedComplete(
   return previousRemaining > 0 && remainingCount === 0;
 }
 
+export type CelebrationSeason = "winter" | "valentine" | "halloween";
+
+/** Seasonal confetti: snow over Christmas and New Year, hearts for Valentine's, Halloween pumpkins. */
+export function celebrationSeason(date: Date): CelebrationSeason | null {
+  const month = date.getMonth() + 1;
+  const day = date.getDate();
+  if (month === 12 || (month === 1 && day <= 6)) return "winter";
+  if (month === 2 && day >= 7 && day <= 14) return "valentine";
+  if (month === 10 && day >= 24) return "halloween";
+  return null;
+}
+
+const SEASONS: Record<CelebrationSeason, { emoji: string[]; colors: string[] }> = {
+  winter: { emoji: ["\u2744\ufe0f"], colors: ["#ffffff", "#dbeafe", "#93c5fd", "#bfdbfe"] },
+  valentine: {
+    emoji: ["\u2764\ufe0f", "\ud83d\udc95"],
+    colors: ["#ff6b6b", "#ff8fab", "#ffc2d1", "#ffffff"],
+  },
+  halloween: {
+    emoji: ["\ud83c\udf83", "\ud83d\udc7b"],
+    colors: ["#ff8c1a", "#c77dff", "#6bcb77", "#ffffff"],
+  },
+};
+
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
     return false;
@@ -26,14 +50,16 @@ function prefersReducedMotion(): boolean {
 }
 
 /** Firework-like confetti bursts when the sorted shopping list hits zero remaining. */
-export async function celebrateSortedComplete(): Promise<void> {
+export async function celebrateSortedComplete(now = new Date()): Promise<void> {
   if (typeof window === "undefined") return;
   if (prefersReducedMotion()) return;
 
   const confetti = (await import("canvas-confetti")).default;
+  const season = celebrationSeason(now);
+  const theme = season ? SEASONS[season] : null;
   const defaults = {
     zIndex: 100,
-    colors: CELEBRATION_COLORS,
+    colors: theme?.colors ?? CELEBRATION_COLORS,
     disableForReducedMotion: true,
   };
 
@@ -53,11 +79,73 @@ export async function celebrateSortedComplete(): Promise<void> {
     origin: { x: 1, y: 0.7 },
     startVelocity: 45,
   });
+  if (theme) {
+    // The seasonal shapes drift down from the middle, a little bigger and slower.
+    confetti({
+      ...defaults,
+      particleCount: 30,
+      spread: 100,
+      origin: { x: 0.5, y: 0.5 },
+      startVelocity: 30,
+      gravity: 0.6,
+      scalar: 2,
+      flat: true,
+      shapes: theme.emoji.map((text) => confetti.shapeFromText({ text, scalar: 2 })),
+    });
+  } else {
+    confetti({
+      ...defaults,
+      particleCount: 40,
+      spread: 90,
+      origin: { x: 0.5, y: 0.55 },
+      startVelocity: 35,
+    });
+  }
+}
+
+/**
+ * A small burst in an aisle's colour when its last item is ticked, from where the
+ * tick was. `origin` is in viewport pixels.
+ */
+export async function celebrateAisleCleared(
+  colour: string,
+  origin: { x: number; y: number },
+): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (prefersReducedMotion()) return;
+
+  const confetti = (await import("canvas-confetti")).default;
   confetti({
-    ...defaults,
-    particleCount: 40,
-    spread: 90,
-    origin: { x: 0.5, y: 0.55 },
-    startVelocity: 35,
+    zIndex: 100,
+    disableForReducedMotion: true,
+    colors: [colour, colour, "#f2b544", "#ffffff"],
+    particleCount: 24,
+    spread: 70,
+    startVelocity: 22,
+    gravity: 1.1,
+    ticks: 120,
+    scalar: 0.8,
+    origin: { x: origin.x / window.innerWidth, y: origin.y / window.innerHeight },
+  });
+}
+
+/** A tiny saffron puff from a tick circle. `origin` is in viewport pixels. */
+export async function celebrateTick(origin: { x: number; y: number }): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (prefersReducedMotion()) return;
+
+  const confetti = (await import("canvas-confetti")).default;
+  confetti({
+    zIndex: 100,
+    disableForReducedMotion: true,
+    colors: ["#f2b544", "#f2b544", "#ffd93d", "#ffffff"],
+    particleCount: 16,
+    spread: 360,
+    startVelocity: 13,
+    gravity: 0.8,
+    decay: 0.86,
+    ticks: 55,
+    scalar: 0.6,
+    origin: { x: origin.x / window.innerWidth, y: origin.y / window.innerHeight },
   });
 }
