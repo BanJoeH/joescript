@@ -128,3 +128,24 @@ export async function celebrateAisleCleared(
     origin: { x: origin.x / window.innerWidth, y: origin.y / window.innerHeight },
   });
 }
+
+/** A tiny saffron puff from a tick circle. `origin` is in viewport pixels. */
+export async function celebrateTick(origin: { x: number; y: number }): Promise<void> {
+  if (typeof window === "undefined") return;
+  if (prefersReducedMotion()) return;
+
+  const confetti = (await import("canvas-confetti")).default;
+  confetti({
+    zIndex: 100,
+    disableForReducedMotion: true,
+    colors: ["#f2b544", "#f2b544", "#ffd93d", "#ffffff"],
+    particleCount: 16,
+    spread: 360,
+    startVelocity: 13,
+    gravity: 0.8,
+    decay: 0.86,
+    ticks: 55,
+    scalar: 0.6,
+    origin: { x: origin.x / window.innerWidth, y: origin.y / window.innerHeight },
+  });
+}
