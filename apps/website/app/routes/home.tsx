@@ -3,7 +3,7 @@ import { Hero } from "~/components/hero";
 import { ProjectGrid } from "~/components/project-grid";
 import { SectionHeading } from "~/components/section-heading";
 import { pageMeta } from "~/content/meta";
-import { hero, homeJsonLd } from "~/content/site";
+import { hero, homeJsonLd, site } from "~/content/site";
 
 import type { Route } from "./+types/home";
 
@@ -30,6 +30,8 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             heading={loaderData.hero.heading}
             body={loaderData.hero.body}
             points={loaderData.proofPoints}
+            email={site.email}
+            cvHref={site.cvHref}
           />
         </div>
       </section>

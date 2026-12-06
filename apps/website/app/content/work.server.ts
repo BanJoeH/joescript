@@ -1,8 +1,15 @@
-export type MediaAsset = {
+export type ImageSource = {
   src: string;
-  alt: string;
+  /** Optional `srcset` for responsive loading; `src` stays the fallback. */
+  srcSet?: string;
   width: number;
   height: number;
+};
+
+export type MediaAsset = ImageSource & {
+  alt: string;
+  /** Tighter crop for the homepage card, where the full screenshot is too small to read. */
+  card?: ImageSource & { alt: string };
 };
 
 export type Outcome = {
@@ -195,10 +202,11 @@ export const projects: Project[] = [
     decision:
       "A recipe is copied onto the shopping list, so the same dish can appear twice, each with its own bought state.",
     media: {
-      src: "/pantri.png",
+      src: "/pantri-1600.webp",
       alt: "Pantri cook step for Butter chicken, with the garlic paste quantity shown next to the step.",
-      width: 1745,
-      height: 1051,
+      srcSet: "/pantri-800.webp 800w, /pantri-1600.webp 1600w",
+      width: 1600,
+      height: 964,
     },
     built:
       "It started as ingredient lists and a shop. It is now a pantry my wife and I share: recipes, a list that updates on both phones, and a cook view that ties a step back to the ingredient quantity.",
@@ -245,10 +253,18 @@ export const projects: Project[] = [
     decision:
       "A journal entry is the record. Plants and areas hang off that, and care rules surface as jobs for the month.",
     media: {
-      src: "/garden.png",
+      src: "/garden-1600.webp",
       alt: "Garden plant page for a Plantain lily hosta in the Woodland Border, with one care rule and no journal entries yet.",
-      width: 2586,
-      height: 1650,
+      srcSet: "/garden-800.webp 800w, /garden-1600.webp 1600w",
+      width: 1600,
+      height: 1021,
+      card: {
+        src: "/garden-card-1200.webp",
+        alt: "Garden plant page for a Plantain lily hosta in the Woodland Border, with its feeding care rule.",
+        srcSet: "/garden-card-640.webp 640w, /garden-card-1200.webp 1200w",
+        width: 1200,
+        height: 750,
+      },
     },
     built:
       "A household app my wife and I share for plants, areas, care rules, photos, and a home page of jobs due this month.",
@@ -270,6 +286,7 @@ export const projects: Project[] = [
     result:
       "We use it together. The home page lists the jobs for this month, so we know what needs doing without digging through notes.",
     technologies: ["TypeScript", "React", "Cloudflare Workers", "Turso"],
+    liveUrlLabel: "Open Garden",
   },
   {
     slug: "momentum",
@@ -283,10 +300,18 @@ export const projects: Project[] = [
       "Workouts lived in handwritten notepads, which were messy and hard to read across weeks.",
     decision: "Store the session, the work, and whether it was worth it. Do not store streaks.",
     media: {
-      src: "/momentum.png",
+      src: "/momentum-1600.webp",
       alt: "Momentum home screen, asking how the day feels, with the last workout scored as worth repeating.",
-      width: 2556,
-      height: 1574,
+      srcSet: "/momentum-800.webp 800w, /momentum-1600.webp 1600w",
+      width: 1600,
+      height: 985,
+      card: {
+        src: "/momentum-card-1200.webp",
+        alt: "Momentum home screen asking how the day feels, with a Start Workout button.",
+        srcSet: "/momentum-card-640.webp 640w, /momentum-card-1200.webp 1200w",
+        width: 1200,
+        height: 750,
+      },
     },
     built:
       "A personal workout journal for sessions, exercises, how the day felt, and whether the last session was worth repeating.",
@@ -309,6 +334,7 @@ export const projects: Project[] = [
     result:
       "Before the next session, the last worth-it score is there. The workout almost always feels worth it once it is done, and that is the reason to start again.",
     technologies: ["TypeScript", "React", "Cloudflare Workers", "Turso"],
+    liveUrlLabel: "Open Momentum",
   },
 ];
 
@@ -470,4 +496,36 @@ export function getPublishedCaseStudy(slug: string) {
 
 export function featuredCaseStudy() {
   return getPublishedCaseStudy("reporting");
+}
+
+export type NextPage = {
+  href: string;
+  kicker: string;
+  title: string;
+};
+
+/** Published pages in the order a reader should move through them: commercial work first, then projects. */
+export function readingOrder(): NextPage[] {
+  return [
+    ...publishedCaseStudies().map((study) => ({
+      href: `/case-studies/${study.slug}`,
+      kicker: "Case study",
+      title: study.title,
+    })),
+    ...publishedProjects().map((project) => ({
+      href: `/work/${project.slug}`,
+      kicker: `Project ${project.number}`,
+      title: project.name,
+    })),
+  ];
+}
+
+/** The page after `href` in the reading order, wrapping to the start; null if there is nowhere else to go. */
+export function nextPage(href: string): NextPage | null {
+  const order = readingOrder();
+  const index = order.findIndex((entry) => entry.href === href);
+  if (index === -1 || order.length < 2) {
+    return null;
+  }
+  return order[(index + 1) % order.length];
 }
