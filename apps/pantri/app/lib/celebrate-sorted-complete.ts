@@ -103,6 +103,31 @@ export async function celebrateSortedComplete(now = new Date()): Promise<void> {
   }
 }
 
+/** A few of the season's emoji (snowflakes, hearts, pumpkins), drifting a little. */
+function seasonalSprinkle(
+  confetti: typeof import("canvas-confetti"),
+  origin: { x: number; y: number },
+  count: number,
+  now: Date,
+) {
+  const season = celebrationSeason(now);
+  if (!season) return;
+  confetti({
+    zIndex: 100,
+    disableForReducedMotion: true,
+    particleCount: count,
+    spread: 360,
+    startVelocity: 10,
+    gravity: 0.5,
+    decay: 0.9,
+    ticks: 70,
+    scalar: 1.1,
+    flat: true,
+    shapes: SEASONS[season].emoji.map((text) => confetti.shapeFromText({ text, scalar: 1.1 })),
+    origin,
+  });
+}
+
 /**
  * A small burst in an aisle's colour when its last item is ticked, from where the
  * tick was. `origin` is in viewport pixels.
@@ -110,35 +135,51 @@ export async function celebrateSortedComplete(now = new Date()): Promise<void> {
 export async function celebrateAisleCleared(
   colour: string,
   origin: { x: number; y: number },
+  now = new Date(),
 ): Promise<void> {
   if (typeof window === "undefined") return;
   if (prefersReducedMotion()) return;
 
   const confetti = (await import("canvas-confetti")).default;
+  const at = { x: origin.x / window.innerWidth, y: origin.y / window.innerHeight };
+  const season = celebrationSeason(now);
   confetti({
     zIndex: 100,
     disableForReducedMotion: true,
-    colors: [colour, colour, "#f2b544", "#ffffff"],
+    colors: season
+      ? [colour, colour, ...SEASONS[season].colors.slice(0, 2)]
+      : [colour, colour, "#f2b544", "#ffffff"],
     particleCount: 24,
     spread: 70,
     startVelocity: 22,
     gravity: 1.1,
     ticks: 120,
     scalar: 0.8,
-    origin: { x: origin.x / window.innerWidth, y: origin.y / window.innerHeight },
+    origin: at,
   });
+  seasonalSprinkle(confetti, at, 4, now);
 }
 
-/** A tiny saffron puff from a tick circle. `origin` is in viewport pixels. */
-export async function celebrateTick(origin: { x: number; y: number }): Promise<void> {
+/**
+ * A tiny puff from a tick circle, in the season's colours (saffron otherwise).
+ * `origin` is in viewport pixels.
+ */
+export async function celebrateTick(
+  origin: { x: number; y: number },
+  now = new Date(),
+): Promise<void> {
   if (typeof window === "undefined") return;
   if (prefersReducedMotion()) return;
 
   const confetti = (await import("canvas-confetti")).default;
+  const at = { x: origin.x / window.innerWidth, y: origin.y / window.innerHeight };
+  const season = celebrationSeason(now);
   confetti({
     zIndex: 100,
     disableForReducedMotion: true,
-    colors: ["#f2b544", "#f2b544", "#ffd93d", "#ffffff"],
+    colors: season
+      ? ["#f2b544", ...SEASONS[season].colors]
+      : ["#f2b544", "#f2b544", "#ffd93d", "#ffffff"],
     particleCount: 16,
     spread: 360,
     startVelocity: 13,
@@ -146,6 +187,7 @@ export async function celebrateTick(origin: { x: number; y: number }): Promise<v
     decay: 0.86,
     ticks: 55,
     scalar: 0.6,
-    origin: { x: origin.x / window.innerWidth, y: origin.y / window.innerHeight },
+    origin: at,
   });
+  seasonalSprinkle(confetti, at, 2, now);
 }
