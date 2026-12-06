@@ -224,18 +224,23 @@ export function groupBySection<T>(
   })).filter((group) => group.items.length > 0);
 }
 
-/** Each section's colour, from the --color-section-* tokens in app.css. */
-const SECTION_COLOURS: Record<ShoppingSection, string> = {
-  Produce: "var(--color-section-produce)",
-  "Meat & Fish": "var(--color-section-meat-fish)",
-  "Dairy & Eggs": "var(--color-section-dairy-eggs)",
-  Bakery: "var(--color-section-bakery)",
-  Pantry: "var(--color-section-pantry)",
-  Frozen: "var(--color-section-frozen)",
-  Household: "var(--color-section-household)",
-  Other: "var(--color-section-other)",
+/** Each section's colour token, defined in app.css. */
+const SECTION_COLOUR_VARS: Record<ShoppingSection, string> = {
+  Produce: "--color-section-produce",
+  "Meat & Fish": "--color-section-meat-fish",
+  "Dairy & Eggs": "--color-section-dairy-eggs",
+  Bakery: "--color-section-bakery",
+  Pantry: "--color-section-pantry",
+  Frozen: "--color-section-frozen",
+  Household: "--color-section-household",
+  Other: "--color-section-other",
 };
 
+export function sectionColourVar(section: string): string {
+  return SECTION_COLOUR_VARS[section as ShoppingSection] ?? SECTION_COLOUR_VARS.Other;
+}
+
+/** A CSS colour for the section, e.g. for a swatch's background. */
 export function sectionColour(section: string): string {
-  return SECTION_COLOURS[section as ShoppingSection] ?? SECTION_COLOURS.Other;
+  return `var(${sectionColourVar(section)})`;
 }
