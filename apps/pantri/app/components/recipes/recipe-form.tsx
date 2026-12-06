@@ -76,7 +76,9 @@ type RecipeFormProps = {
 export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProps) {
   const [values, setValues] = useState(defaultValues);
   const [formVersion, setFormVersion] = useState(0);
-  const [edited, setEdited] = useState(false);
+  // True once this page owns the stored draft: after Restore or Discard, or once
+  // it saves typing with no older draft waiting. Only an older draft is offered.
+  const [settled, setSettled] = useState(false);
   // The edit page builds a fresh object each render; read the latest without re-running.
   const defaultValuesRef = useRef(defaultValues);
   defaultValuesRef.current = defaultValues;
@@ -93,9 +95,9 @@ export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProp
     () => parseRecipeDraft(storedDraft, defaultValues),
     [storedDraft, defaultValues],
   );
-  // Offered until it's restored, discarded, or replaced by typing something new.
+  // Offered until it's restored or discarded. Typing meanwhile doesn't replace it.
   const offer =
-    draft && !edited && recipeValuesFingerprint(draft.values) !== recipeValuesFingerprint(values)
+    draft && !settled && recipeValuesFingerprint(draft.values) !== recipeValuesFingerprint(values)
       ? draft
       : null;
 
@@ -109,13 +111,18 @@ export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProp
 
   function restoreDraft() {
     if (!offer) return;
+    setSettled(true);
     onScreenRef.current = offer.values;
     setValues(offer.values);
     setFormVersion((version) => version + 1);
   }
 
   function discardDraft() {
-    if (draftKey) clearRecipeDraft(draftKey);
+    setSettled(true);
+    if (!draftKey) return;
+    clearRecipeDraft(draftKey);
+    // Keep anything typed while the offer was showing in its place.
+    saveRecipeDraft(draftKey, defaultValuesRef.current, onScreenRef.current);
   }
 
   return (
@@ -146,8 +153,10 @@ export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProp
       }}
       onValuesChange={(next) => {
         onScreenRef.current = next;
-        if (!edited) setEdited(true);
-        if (draftKey) saveRecipeDraft(draftKey, defaultValuesRef.current, next);
+        // Leave a waiting draft alone until it's restored or discarded.
+        if (!draftKey || offer) return;
+        if (!settled) setSettled(true);
+        saveRecipeDraft(draftKey, defaultValuesRef.current, next);
       }}
     />
   );
