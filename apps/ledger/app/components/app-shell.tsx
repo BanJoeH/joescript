@@ -163,9 +163,8 @@ export function AppShell({ children, user, sync }: AppShellProps) {
 
       <div className="flex min-h-dvh min-w-0 flex-1 flex-col">
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-32 pt-5 sm:px-5 md:pb-10 md:pt-8">
-          {loading.skeleton ? <PageSkeleton dashboard={loading.skeleton.dashboard} /> : null}
-          {/* Kept mounted while the placeholder shows, so a cancelled load loses nothing. */}
-          <div className={loading.skeleton ? "hidden" : undefined}>{children}</div>
+          {/* Swapped out, not hidden: hidden charts measure 0×0 and Recharts warns. */}
+          {loading.skeleton ? <PageSkeleton dashboard={loading.skeleton.dashboard} /> : children}
         </main>
         {loading.busy ? <ProgressBar /> : null}
         <CommandPalette onClose={() => setSearching(false)} open={searching} />
