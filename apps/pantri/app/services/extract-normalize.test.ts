@@ -43,4 +43,24 @@ describe("normalizeExtracted (photo / structure JSON)", () => {
       }).description,
     ).toBeUndefined();
   });
+
+  it("keeps a printed page number and cookbook title", () => {
+    expect(
+      normalizeExtracted({
+        name: "Dal",
+        book: " Dishoom ",
+        page: 97,
+        ingredients: [{ name: "lentils", amount: 1, unit: "cup" }],
+        steps: [{ order: 1, text: "Simmer." }],
+      }),
+    ).toMatchObject({ book: "Dishoom", page: "97" });
+  });
+
+  it("tidies page ranges and drops anything that isn't a page number", () => {
+    const recipe = (page: unknown, book: unknown = null) =>
+      normalizeExtracted({ name: "Dal", book, page, ingredients: [], steps: [] });
+    expect(recipe("p. 96 – 97").page).toBe("96-97");
+    expect(recipe("Serves 4").page).toBeUndefined();
+    expect(recipe("12", "null").book).toBeUndefined();
+  });
 });

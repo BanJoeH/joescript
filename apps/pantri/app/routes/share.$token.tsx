@@ -19,6 +19,8 @@ import {
   sharedRecipeDescription,
 } from "~/lib/recipe-share";
 
+import { formatRecipeSource } from "~/lib/recipe-source";
+
 import type { Route } from "./+types/share.$token";
 
 export { action, loader } from "./share.$token.server";
@@ -100,7 +102,11 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
         </header>
 
         <RecipeCookView
-          original={recipe.link ? <OriginalRecipeLabel link={recipe.link} /> : undefined}
+          original={
+            recipe.link || formatRecipeSource(recipe.book, recipe.page) ? (
+              <OriginalRecipeLabel book={recipe.book} link={recipe.link} page={recipe.page} />
+            ) : undefined
+          }
           recipe={cookRecipe}
         />
       </main>

@@ -17,7 +17,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     throw new Response("Recipe not found", { status: 404 });
   }
 
-  return { recipe, pantryId };
+  return { recipe, pantryId, books: await pantri.recipes.listBooks() };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -54,6 +54,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       name: getString(formData, "name"),
       description: getOptionalString(formData, "description"),
       link: getOptionalString(formData, "link"),
+      book: getOptionalString(formData, "book"),
+      page: getOptionalString(formData, "page"),
       servings: servingsRaw ? Number(servingsRaw) : undefined,
       ingredients: parseRecipeIngredients(
         JSON.parse(getString(formData, "ingredientsJson") || "[]"),

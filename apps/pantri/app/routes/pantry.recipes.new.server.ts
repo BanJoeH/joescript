@@ -9,6 +9,11 @@ import { notifyPantryMutation } from "~/services/realtime.server";
 
 import type { Route } from "./+types/pantry.recipes.new";
 
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const { pantri } = await requirePantriService(request, getPantriEnv(), params.pantryId);
+  return { books: await pantri.recipes.listBooks() };
+}
+
 export async function action({ request, params }: Route.ActionArgs) {
   const { pantri, context } = await requirePantriService(request, getPantriEnv(), params.pantryId);
   const formData = await request.formData();
@@ -19,6 +24,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       name: getString(formData, "name"),
       description: getOptionalString(formData, "description"),
       link: getOptionalString(formData, "link"),
+      book: getOptionalString(formData, "book"),
+      page: getOptionalString(formData, "page"),
       servings: servingsRaw ? Number(servingsRaw) : undefined,
       ingredients: parseRecipeIngredients(
         JSON.parse(getString(formData, "ingredientsJson") || "[]"),

@@ -14,6 +14,8 @@ function recipe(id: string): RecipeRecord {
     servings: null,
     description: null,
     link: null,
+    book: null,
+    page: null,
     ingredients: [],
     steps: [],
     shareToken: null,

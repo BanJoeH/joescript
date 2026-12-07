@@ -21,7 +21,7 @@ function shoppingCopyDescription(count: number) {
 }
 
 export default function EditRecipePage({ loaderData, actionData }: Route.ComponentProps) {
-  const { recipe, pantryId } = loaderData;
+  const { recipe, pantryId, books } = loaderData;
   const shoppingCopyCount =
     actionData && "shoppingCopyCount" in actionData ? (actionData.shoppingCopyCount ?? 0) : 0;
   const [syncSheetOpen, setSyncSheetOpen] = useState(false);
@@ -47,10 +47,13 @@ export default function EditRecipePage({ loaderData, actionData }: Route.Compone
       />
 
       <RecipeForm
+        books={books}
         defaultValues={{
           name: recipe.name,
           description: recipe.description ?? "",
           link: recipe.link ?? "",
+          book: recipe.book ?? "",
+          page: recipe.page ?? "",
           servings: recipe.servings ? String(recipe.servings) : "",
           ingredients: recipe.ingredients,
           steps: recipe.steps,

@@ -9,6 +9,9 @@ export type SerializedRecipe = {
   name: string;
   description: string | null;
   link: string | null;
+  /** Missing in snapshots saved before cookbook sources existed. */
+  book?: string | null;
+  page?: string | null;
   servings: number | null;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
@@ -33,6 +36,8 @@ function serializeRecipe(recipe: RecipeRecord): SerializedRecipe {
     name: recipe.name,
     description: recipe.description,
     link: recipe.link,
+    book: recipe.book,
+    page: recipe.page,
     servings: recipe.servings,
     ingredients: recipe.ingredients,
     steps: recipe.steps,
@@ -46,6 +51,8 @@ function serializeRecipe(recipe: RecipeRecord): SerializedRecipe {
 export function deserializeRecipe(recipe: SerializedRecipe): RecipeRecord {
   return {
     ...recipe,
+    book: recipe.book ?? null,
+    page: recipe.page ?? null,
     pinned: recipe.pinned === true,
     createdAt: new Date(recipe.createdAt),
     updatedAt: new Date(recipe.updatedAt),
