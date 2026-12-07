@@ -31,6 +31,7 @@ export type RuleOverview = {
 };
 
 type Row = Pick<EngineTransaction, "amountPence" | "type" | "category" | "payee">;
+type DatedRow = Row & Pick<EngineTransaction, "id" | "localDate">;
 
 function emptyStats(): RuleStats {
   return { matched: 0, counted: 0, countedPence: 0 };
@@ -74,9 +75,20 @@ export type RulePreview = RuleStats & {
   takenFrom: Array<{ label: string; count: number }>;
   /** Rows this rule matches but an earlier rule already counts. */
   shadowedBy: Array<{ label: string; count: number }>;
+  /** Those rows themselves, newest first, at most `PREVIEW_SHADOWED`. */
+  shadowed: Array<{
+    id: string;
+    date: string;
+    payee: string;
+    pence: number;
+    /** The rule that counts it. */
+    ruleId: string;
+    label: string;
+  }>;
 };
 
 export const PREVIEW_PAYEES = 8;
+export const PREVIEW_SHADOWED = 20;
 
 function tally(map: Map<string, number>) {
   return [...map.entries()]
@@ -92,7 +104,7 @@ function tally(map: Map<string, number>) {
 export function previewRule(
   definitions: RuleDefinition[],
   candidate: RuleDefinition,
-  rows: Row[],
+  rows: DatedRow[],
 ): RulePreview {
   const others = definitions.filter((rule) => rule.id !== candidate.id);
   const withCandidate = [...others, { ...candidate, enabled: true }];
@@ -105,6 +117,7 @@ export function previewRule(
   const payees = new Map<string, { count: number; pence: number }>();
   const takenFrom = new Map<string, number>();
   const shadowedBy = new Map<string, number>();
+  const shadowed: RulePreview["shadowed"] = [];
 
   for (const row of rows) {
     if (!isSpending(row) || !compiled || !ruleMatches(compiled, row)) continue;
@@ -117,6 +130,17 @@ export function previewRule(
 
     if (!counted) {
       shadowedBy.set(now.label, (shadowedBy.get(now.label) ?? 0) + 1);
+      // Watch-list rules always count, so only an earlier commitment or group gets here.
+      if (now.ruleId) {
+        shadowed.push({
+          id: row.id,
+          date: row.localDate,
+          payee: row.payee,
+          pence: -row.amountPence,
+          ruleId: now.ruleId,
+          label: now.label,
+        });
+      }
       continue;
     }
     result.counted += 1;
@@ -141,5 +165,8 @@ export function previewRule(
       .slice(0, PREVIEW_PAYEES),
     takenFrom: tally(takenFrom),
     shadowedBy: tally(shadowedBy),
+    shadowed: shadowed
+      .sort((a, b) => b.date.localeCompare(a.date) || b.pence - a.pence)
+      .slice(0, PREVIEW_SHADOWED),
   };
 }

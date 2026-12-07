@@ -67,7 +67,13 @@ function Counts({ kind, rule, stats }: { kind: RuleKind; rule: RuleDefinition; s
           : `would match ${stats.matched}`}
       </p>
       {rule.enabled && kind !== "watch" && shadowed > 0 ? (
-        <p className="text-muted-foreground tabular-nums">+{shadowed} taken earlier</p>
+        <Link
+          className="block text-muted-foreground tabular-nums hover:text-foreground hover:underline"
+          preventScrollReset
+          to={`/rules/${encodeURIComponent(rule.id)}#taken-earlier`}
+        >
+          +{shadowed} taken earlier
+        </Link>
       ) : null}
     </div>
   );

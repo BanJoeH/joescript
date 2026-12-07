@@ -8,6 +8,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Select } from "~/components/ui/select";
 import { Textarea } from "~/components/ui/textarea";
+import { formatCalendarDate } from "~/lib/dates";
 import { formatPounds } from "~/lib/money";
 import {
   MAX_RULE_NAME,
@@ -16,7 +17,7 @@ import {
   type RuleFormErrors,
   takesTarget,
 } from "~/services/rule-form";
-import type { RulePreview } from "~/services/rule-preview";
+import { PREVIEW_SHADOWED, type RulePreview } from "~/services/rule-preview";
 import { MAX_PATTERN_LENGTH, type RuleKind } from "~/services/rules";
 
 import type { Route } from "./+types/rules.$id";
@@ -84,6 +85,47 @@ function PatternField({
   );
 }
 
+/** Payments this rule matches that an earlier rule counts, and which rule. */
+function TakenEarlier({ preview }: { preview: RulePreview }) {
+  const total = preview.matched - preview.counted;
+  return (
+    <>
+      <h3 className="mt-4 text-xs font-medium text-muted-foreground" id="taken-earlier">
+        Taken by an earlier rule
+      </h3>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {plural(total, "payment")} this rule matches already {total === 1 ? "counts" : "count"}{" "}
+        under {preview.shadowedBy.map((entry) => `${entry.label} (${entry.count})`).join(", ")}.
+        Move this rule up to take them, or narrow it to leave them.
+        {total > preview.shadowed.length ? ` Latest ${PREVIEW_SHADOWED} shown.` : null}
+      </p>
+      <ul className="mt-1">
+        {preview.shadowed.map((entry) => (
+          <li
+            className="flex items-baseline justify-between gap-3 border-t border-border py-1.5 text-sm first:border-t-0"
+            key={entry.id}
+          >
+            <span className="min-w-0">
+              <span className="block truncate">{entry.payee}</span>
+              <span className="block text-xs text-muted-foreground">
+                {formatCalendarDate(entry.date)} ·{" "}
+                <Link
+                  className="text-foreground underline-offset-2 hover:underline"
+                  preventScrollReset
+                  to={`/rules/${encodeURIComponent(entry.ruleId)}`}
+                >
+                  {entry.label}
+                </Link>
+              </span>
+            </span>
+            <span className="tabular-nums">{formatPounds(entry.pence)}</span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 function PreviewPanel({ preview, kind }: { preview: RulePreview; kind: RuleKind }) {
   const ordered = kind !== "watch";
   return (
@@ -100,10 +142,9 @@ function PreviewPanel({ preview, kind }: { preview: RulePreview; kind: RuleKind 
       </p>
       {ordered && preview.matched > preview.counted ? (
         <p className="mt-1 text-xs text-muted-foreground">
-          Matches {preview.matched}; {preview.matched - preview.counted} already count under an
-          earlier rule:{" "}
-          {preview.shadowedBy.map((entry) => `${entry.label} (${entry.count})`).join(", ")}. Move
-          this rule up to take them.
+          <a className="underline underline-offset-2 hover:text-foreground" href="#taken-earlier">
+            {preview.matched - preview.counted} more taken by an earlier rule
+          </a>
         </p>
       ) : null}
       {ordered && preview.takenFrom.length > 0 ? (
@@ -132,9 +173,10 @@ function PreviewPanel({ preview, kind }: { preview: RulePreview; kind: RuleKind 
             ))}
           </ul>
         </>
-      ) : (
+      ) : preview.matched === 0 ? (
         <p className="mt-2 text-sm text-muted-foreground">Nothing matched.</p>
-      )}
+      ) : null}
+      {ordered && preview.matched > preview.counted ? <TakenEarlier preview={preview} /> : null}
     </section>
   );
 }
