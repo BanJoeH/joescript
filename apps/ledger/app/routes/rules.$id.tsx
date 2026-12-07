@@ -7,6 +7,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Select } from "~/components/ui/select";
+import { Textarea } from "~/components/ui/textarea";
 import { formatPounds } from "~/lib/money";
 import {
   MAX_RULE_NAME,
@@ -38,6 +39,49 @@ function FieldError({ message, id }: { message?: string; id: string }) {
 
 function plural(count: number, word: string) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
+}
+
+/**
+ * A pattern can be long, so it wraps over as many lines as it needs instead of
+ * scrolling sideways. Enter still saves, as in a one-line field: a line break
+ * would become part of the pattern.
+ */
+function PatternField({
+  name,
+  defaultValue,
+  describedBy,
+  invalid,
+  placeholder,
+}: {
+  name: "pattern" | "excludePattern";
+  defaultValue: string | null;
+  describedBy: string | undefined;
+  invalid: boolean;
+  placeholder: string;
+}) {
+  return (
+    <Textarea
+      aria-describedby={describedBy}
+      aria-invalid={invalid}
+      autoCapitalize="off"
+      autoComplete="off"
+      className="min-h-10 resize-none font-mono [field-sizing:content] [overflow-wrap:anywhere]"
+      defaultValue={defaultValue ?? ""}
+      id={name}
+      maxLength={MAX_PATTERN_LENGTH}
+      name={name}
+      onKeyDown={(event) => {
+        if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        // As a one-line field would: submit through the form's default button (Save).
+        const form = event.currentTarget.form;
+        form?.requestSubmit(form.querySelector<HTMLButtonElement>('button[type="submit"]'));
+      }}
+      placeholder={placeholder}
+      rows={1}
+      spellCheck={false}
+    />
+  );
 }
 
 function PreviewPanel({ preview, kind }: { preview: RulePreview; kind: RuleKind }) {
@@ -189,18 +233,12 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
 
           <div className="space-y-2">
             <Label htmlFor="pattern">Or payee matches</Label>
-            <Input
-              aria-describedby={errors.pattern ? "pattern-error" : "pattern-help"}
-              aria-invalid={Boolean(errors.pattern)}
-              autoCapitalize="off"
-              autoComplete="off"
-              className="font-mono"
-              defaultValue={values.pattern ?? ""}
-              id="pattern"
-              maxLength={MAX_PATTERN_LENGTH}
+            <PatternField
+              describedBy={errors.pattern ? "pattern-error" : "pattern-help"}
+              defaultValue={values.pattern}
+              invalid={Boolean(errors.pattern)}
               name="pattern"
               placeholder="Deliveroo|Just Eat"
-              spellCheck={false}
             />
             <p className="text-xs text-muted-foreground" id="pattern-help">
               A regular expression checked against the payee name. Use | for “or”, ^ for “starts
@@ -211,18 +249,12 @@ export default function RuleEditPage({ loaderData, actionData }: Route.Component
 
           <div className="space-y-2">
             <Label htmlFor="excludePattern">Except payees matching</Label>
-            <Input
-              aria-describedby={describedBy("excludePattern")}
-              aria-invalid={Boolean(errors.excludePattern)}
-              autoCapitalize="off"
-              autoComplete="off"
-              className="font-mono"
-              defaultValue={values.excludePattern ?? ""}
-              id="excludePattern"
-              maxLength={MAX_PATTERN_LENGTH}
+            <PatternField
+              describedBy={describedBy("excludePattern")}
+              defaultValue={values.excludePattern}
+              invalid={Boolean(errors.excludePattern)}
               name="excludePattern"
               placeholder="Optional"
-              spellCheck={false}
             />
             <FieldError id="excludePattern-error" message={errors.excludePattern} />
           </div>

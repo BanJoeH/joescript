@@ -94,4 +94,19 @@ describe("parseRuleForm", () => {
       if (!result.ok) expect(result.errors.monthlyTargetPence).toBeDefined();
     }
   });
+
+  it("drops line breaks pasted into a pattern", () => {
+    const result = parseRuleForm(
+      form({
+        kind: "group",
+        name: "Car",
+        pattern: "Shell|\r\nRingGo|\nHalfords\n",
+        excludePattern: "\n",
+      }),
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      value: { pattern: "Shell|RingGo|Halfords", excludePattern: null },
+    });
+  });
 });
