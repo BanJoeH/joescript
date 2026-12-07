@@ -288,8 +288,11 @@ Cloudflare moves them now and then.
    They are identifiers, not secrets.
    - `ACCESS_TEAM_DOMAIN`: from Zero Trust → Settings (team name and domain),
      e.g. `joescript.cloudflareaccess.com`. With or without `https://`.
-   - `ACCESS_AUD`: the application's **Application Audience (AUD) Tag**, from
-     the application → Edit → Additional settings. A 64-character hex string.
+   - `ACCESS_AUD`: the application's **Application Audience (AUD) Tag**:
+     Access controls → Applications → the application → **Configure** →
+     **Basic information** (some dashboard versions show it under Additional
+     settings). A 64-character hex string; it only changes if the application
+     is deleted and recreated.
 
 The Worker checks the Access token itself (signature, audience, issuer, expiry)
 and the email against Ledger's allow list. Adding someone means adding them in
