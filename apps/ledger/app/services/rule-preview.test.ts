@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { overviewRules, previewRule } from "~/services/rule-preview";
+import { overviewRules, PREVIEW_SHADOWED, previewRule } from "~/services/rule-preview";
 import type { RuleDefinition } from "~/services/rules";
 
 function rule(overrides: Partial<RuleDefinition> & Pick<RuleDefinition, "id">): RuleDefinition {
@@ -18,8 +18,16 @@ function rule(overrides: Partial<RuleDefinition> & Pick<RuleDefinition, "id">): 
   };
 }
 
-function row(payee: string, category: string, pounds: number, type = "Card payment") {
-  return { payee, category, amountPence: -pounds * 100, type };
+let nextId = 0;
+function row(
+  payee: string,
+  category: string,
+  pounds: number,
+  type = "Card payment",
+  localDate = "2026-11-01",
+) {
+  nextId += 1;
+  return { id: `t${nextId}`, localDate, payee, category, amountPence: -pounds * 100, type };
 }
 
 const definitions = [
@@ -31,14 +39,14 @@ const definitions = [
 ];
 
 const rows = [
-  row("Deliveroo", "Eating out", 20),
-  row("Deliveroo", "Eating out", 30),
+  row("Deliveroo", "Eating out", 20, "Card payment", "2026-10-03"),
+  row("Deliveroo", "Eating out", 30, "Card payment", "2026-11-20"),
   row("Pizza Place", "Eating out", 15),
   row("Octopus", "Bills", 80),
   row("Fred & Ginger", "Coffee", 3),
   row("John Lewis", "Shopping", 50),
   row("Pot", "Savings", 100, "Pot transfer"),
-  { payee: "Refund", category: "Eating out", amountPence: 500, type: "Card payment" },
+  { ...row("Refund", "Eating out", 0), amountPence: 500 },
 ];
 
 describe("overviewRules", () => {
@@ -58,6 +66,23 @@ describe("overviewRules", () => {
 });
 
 describe("previewRule", () => {
+  it("keeps only the newest shadowed payments", () => {
+    const many = Array.from({ length: PREVIEW_SHADOWED + 5 }, (_, index) =>
+      row("Octopus", "Bills", 10, "Card payment", `2026-01-${String(index + 1).padStart(2, "0")}`),
+    );
+    const candidate = rule({
+      id: "energy",
+      kind: "commitment",
+      name: "Energy",
+      pattern: "Octopus",
+      sortOrder: 9,
+    });
+    const preview = previewRule(definitions, candidate, many);
+    expect(preview.matched - preview.counted).toBe(PREVIEW_SHADOWED + 5);
+    expect(preview.shadowed).toHaveLength(PREVIEW_SHADOWED);
+    expect(preview.shadowed[0]?.date).toBe("2026-01-25");
+  });
+
   it("shows which earlier rules shadow a new group added at the end", () => {
     const candidate = rule({
       id: "new",
@@ -71,6 +96,14 @@ describe("previewRule", () => {
       { label: "Deliveroo", count: 2 },
       { label: "Eating out", count: 1 },
     ]);
+    // The payments themselves, newest first, with the rule that counts each.
+    expect(
+      preview.shadowed.map(({ date, payee, pence, ruleId }) => [date, payee, pence, ruleId]),
+    ).toEqual([
+      ["2026-11-20", "Deliveroo", 3000, "deliveroo"],
+      ["2026-11-01", "Pizza Place", 1500, "eating"],
+      ["2026-10-03", "Deliveroo", 2000, "deliveroo"],
+    ]);
   });
 
   it("shows where a new group's rows come from when it goes first", () => {
@@ -81,7 +114,13 @@ describe("previewRule", () => {
       sortOrder: -1,
     });
     const preview = previewRule(definitions, candidate, rows);
-    expect(preview).toMatchObject({ matched: 3, counted: 3, countedPence: 6500, shadowedBy: [] });
+    expect(preview).toMatchObject({
+      matched: 3,
+      counted: 3,
+      countedPence: 6500,
+      shadowedBy: [],
+      shadowed: [],
+    });
     expect(preview.payees).toEqual([
       { payee: "Deliveroo", count: 2, pence: 5000 },
       { payee: "Pizza Place", count: 1, pence: 1500 },
