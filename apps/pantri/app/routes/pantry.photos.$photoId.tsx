@@ -5,7 +5,9 @@ import type { Route } from "./+types/pantry.photos.$photoId";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { pantri } = await requirePantriService(request, getPantriEnv(), params.pantryId);
-  const object = await pantri.photos.getObject(params.photoId);
+  // ?size=small: the 800px copy covers keep for list tiles.
+  const small = new URL(request.url).searchParams.get("size") === "small";
+  const object = await pantri.photos.getObject(params.photoId, { small });
 
   if (!object?.body) {
     throw new Response("Photo not found", { status: 404 });

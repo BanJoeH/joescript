@@ -21,7 +21,7 @@ import {
   putSharedRecipe,
   toSharedRecipePayload,
 } from "~/lib/recipe-share";
-import { deleteRecipePhotos, findRecipeCover } from "~/services/photos.service";
+import { deleteRecipePhotos, findRecipeCover, listRecipeCoverIds } from "~/services/photos.service";
 import type { PantriContext } from "~/services/types";
 import { newId } from "~/services/types";
 
@@ -51,6 +51,8 @@ export type RecipeRecord = {
   shareToken: string | null;
   /** Shown at the top of the recipes list. */
   pinned: boolean;
+  /** The cover (dish) photo's id. Only `list()` fills it in; older offline copies lack it. */
+  coverPhotoId?: string | null;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -102,8 +104,11 @@ export function createRecipesService({
 
   return {
     async list(): Promise<RecipeRecord[]> {
-      const rows = await db.select().from(recipes).where(scope).orderBy(asc(recipes.name));
-      return rows.map(toRecord);
+      const [rows, covers] = await Promise.all([
+        db.select().from(recipes).where(scope).orderBy(asc(recipes.name)),
+        listRecipeCoverIds(db, pantryId),
+      ]);
+      return rows.map((row) => ({ ...toRecord(row), coverPhotoId: covers.get(row.id) ?? null }));
     },
 
     async get(recipeId: string): Promise<RecipeRecord | null> {
