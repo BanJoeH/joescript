@@ -105,6 +105,10 @@ export const recipePhotos = sqliteTable("recipe_photos", {
     .references(() => pantries.id, { onDelete: "cascade" }),
   recipeId: text("recipe_id").references(() => recipes.id, { onDelete: "set null" }),
   r2Key: text("r2_key").notNull(),
+  /** "page": a photo of the recipe itself (import, original). "dish": the cooked dish, the recipe's cover. */
+  kind: text("kind", { enum: ["page", "dish"] })
+    .notNull()
+    .default("page"),
   createdByUserId: text("created_by_user_id")
     .notNull()
     .references(() => user.id),

@@ -6,9 +6,11 @@ import {
   featuredCaseStudy,
   isPublishedCaseStudy,
   isPublishedProject,
+  nextPage,
   projects,
   publishedCaseStudies,
   publishedProjects,
+  readingOrder,
 } from "./work.server";
 
 describe("published projects", () => {
@@ -56,5 +58,23 @@ describe("published case studies", () => {
         expect.arrayContaining(["still a draft", "metrics not confirmed"]),
       );
     }
+  });
+});
+
+describe("next page", () => {
+  it("reads the case study first, then each project, and wraps to the start", () => {
+    expect(readingOrder().map((entry) => entry.href)).toEqual([
+      "/case-studies/reporting",
+      "/work/pantri",
+      "/work/garden",
+      "/work/momentum",
+    ]);
+    expect(nextPage("/case-studies/reporting")?.title).toBe("Pantri");
+    expect(nextPage("/work/garden")?.href).toBe("/work/momentum");
+    expect(nextPage("/work/momentum")?.kicker).toBe("Case study");
+  });
+
+  it("returns null for a page outside the reading order", () => {
+    expect(nextPage("/case-studies/stripe")).toBeNull();
   });
 });

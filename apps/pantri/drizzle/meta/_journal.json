@@ -43,6 +43,13 @@
       "when": 1796496316723,
       "tag": "0005_recipe_pinned",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796628594652,
+      "tag": "0006_recipe_photo_kind",
+      "breakpoints": true
     }
   ]
 }

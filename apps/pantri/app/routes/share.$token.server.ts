@@ -9,6 +9,7 @@ import {
   buildShareUrl,
   getSharedRecipe,
   isShareToken,
+  shareCoverPath,
   sharedRecipeToCreateInput,
 } from "~/lib/recipe-share";
 import { getOptionalPantriSession } from "~/lib/session.server";
@@ -36,10 +37,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     throw new Response("Recipe not found", { status: 404 });
   }
 
-  const recipe = await getSharedRecipe(env.RECIPE_SHARES, params.token);
-  if (!recipe) {
+  const shared = await getSharedRecipe(env.RECIPE_SHARES, params.token);
+  if (!shared) {
     throw new Response("Recipe not found", { status: 404 });
   }
+  // The storage key stays on the server; the page gets the public photo path instead.
+  const { coverKey, ...recipe } = shared;
+  const coverUrl = coverKey ? shareCoverPath(params.token, recipe.updatedAt) : null;
 
   const baseUrl = env.BETTER_AUTH_URL.replace(/\/+$/, "");
   const sessionResult = await getOptionalPantriSession(request, getPantriEnv());
@@ -47,6 +51,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!sessionResult) {
     return {
       recipe,
+      coverUrl,
       token: params.token,
       url: buildShareUrl(baseUrl, params.token),
       imageUrl: buildShareOgImageUrl(baseUrl, params.token, recipe.updatedAt),
@@ -64,6 +69,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   return {
     recipe,
+    coverUrl,
     token: params.token,
     url: buildShareUrl(baseUrl, params.token),
     imageUrl: buildShareOgImageUrl(baseUrl, params.token, recipe.updatedAt),

@@ -50,6 +50,7 @@ export default function WorkPage({ loaderData }: Route.ComponentProps) {
       technologies={project.technologies}
       links={links}
       breadcrumb={{ href: "/", label: "Home" }}
+      next={loaderData.next}
     />
   );
 }

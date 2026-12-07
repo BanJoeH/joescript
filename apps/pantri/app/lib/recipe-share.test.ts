@@ -7,6 +7,7 @@ import {
   newShareToken,
   parseSafeShareLoginNext,
   parseSharedRecipePayload,
+  shareCoverPath,
   sharedRecipeDescription,
   sharedRecipeToCreateInput,
   shareOgImagePath,
@@ -99,6 +100,14 @@ describe("shareOgImagePath", () => {
   });
 });
 
+describe("shareCoverPath", () => {
+  it("versions the photo path with updatedAt", () => {
+    expect(shareCoverPath("abc123XYZ_-token", "2026-01-02T03:04:05.000Z")).toBe(
+      "/r/abc123XYZ_-token/photo?v=2026-01-02T03%3A04%3A05.000Z",
+    );
+  });
+});
+
 describe("buildShareOgImageUrl", () => {
   it("joins origin with the relative og path", () => {
     expect(
@@ -132,8 +141,23 @@ describe("toSharedRecipePayload / parseSharedRecipePayload", () => {
       ingredients: [{ name: "pasta", amount: 200, unit: "g" }],
       steps: [{ order: 0, text: "Boil water" }],
       updatedAt: "2026-01-02T03:04:05.000Z",
+      coverKey: null,
     });
     expect(parseSharedRecipePayload(payload)).toEqual(payload);
+  });
+
+  it("keeps the cover's storage key, and reads older payloads without one", () => {
+    const payload = toSharedRecipePayload({
+      name: "Dhal",
+      link: null,
+      servings: null,
+      ingredients: [],
+      steps: [],
+      updatedAt: "2026-01-02T03:04:05.000Z",
+      coverKey: "pantry-a/photo-1.jpg",
+    });
+    expect(parseSharedRecipePayload(payload)?.coverKey).toBe("pantry-a/photo-1.jpg");
+    expect(parseSharedRecipePayload({ ...payload, coverKey: undefined })?.coverKey).toBeUndefined();
   });
 
   it("defaults missing description to null for older share payloads", () => {

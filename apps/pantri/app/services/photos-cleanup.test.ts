@@ -26,6 +26,9 @@ const NOW = new Date("2026-12-05T12:00:00Z");
 function fakeBucket() {
   const objects = new Set<string>();
   const bucket = {
+    async put(key: string) {
+      objects.add(key);
+    },
     async delete(keys: string | string[]) {
       for (const key of Array.isArray(keys) ? keys : [keys]) objects.delete(key);
     },
@@ -53,7 +56,13 @@ function context(pantryId = PANTRY): PantriContext {
   return { db, userId: USER_ID, pantryId, photosBucket: store.bucket, recipeShares: kv };
 }
 
-async function addPhoto(id: string, pantryId: string, recipeId: string | null, createdAt = NOW) {
+async function addPhoto(
+  id: string,
+  pantryId: string,
+  recipeId: string | null,
+  createdAt = NOW,
+  kind: "page" | "dish" = "page",
+) {
   const r2Key = `${pantryId}/${id}.jpg`;
   store.objects.add(r2Key);
   await db.insert(schema.recipePhotos).values({
@@ -61,6 +70,7 @@ async function addPhoto(id: string, pantryId: string, recipeId: string | null, c
     pantryId,
     recipeId,
     r2Key,
+    kind,
     createdByUserId: USER_ID,
     createdAt,
     updatedAt: createdAt,
@@ -116,10 +126,68 @@ describe("listForRecipe", () => {
     await addPhoto("tied", PANTRY, "dhal", new Date(NOW.getTime() + 1000));
     await addPhoto("other-recipe", PANTRY, "soup");
     await addPhoto("pending", PANTRY, null);
+    await addPhoto("cover", PANTRY, "dhal", NOW, "dish");
 
     const photos = await createPhotosService(context()).listForRecipe("dhal");
     expect(photos.map((photo) => photo.id)).toEqual(["first", "second", "tied"]);
     expect(await createPhotosService(context(OTHER)).listForRecipe("dhal")).toEqual([]);
+  });
+});
+
+function jpeg(name = "dish.jpg") {
+  return new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0])], name, {
+    type: "image/jpeg",
+  });
+}
+
+describe("cover photos", () => {
+  it("has no cover until a dish photo is set", async () => {
+    await addPhoto("page", PANTRY, "dhal");
+    expect(await createPhotosService(context()).getCover("dhal")).toBeNull();
+  });
+
+  it("sets a cover, replaces the old one, and leaves page photos alone", async () => {
+    const photos = createPhotosService(context());
+    await addPhoto("page", PANTRY, "dhal");
+    await addPhoto("old-cover", PANTRY, "dhal", NOW, "dish");
+    await addPhoto("soup-cover", PANTRY, "soup", NOW, "dish");
+
+    const cover = await photos.setCover("dhal", jpeg());
+
+    expect(cover).toMatchObject({ recipeId: "dhal", kind: "dish" });
+    expect((await photos.getCover("dhal"))?.id).toBe(cover?.id);
+    expect(await photoIds()).toEqual([cover?.id, "page", "soup-cover"].sort());
+    expect(store.objects.has(`${PANTRY}/old-cover.jpg`)).toBe(false);
+    expect((await photos.listForRecipe("dhal")).map((photo) => photo.id)).toEqual(["page"]);
+  });
+
+  it("stores the small copy beside the cover, and deletes both when replaced", async () => {
+    const photos = createPhotosService(context());
+    const first = await photos.setCover("dhal", jpeg(), jpeg("thumb.jpg"));
+    const firstThumb = `${first?.r2Key.replace(/\.jpg$/, "")}-thumb`;
+    expect(store.objects.has(firstThumb)).toBe(true);
+
+    const second = await photos.setCover("dhal", jpeg());
+    expect(second?.id).not.toBe(first?.id);
+    expect(store.objects.has(first?.r2Key ?? "")).toBe(false);
+    expect(store.objects.has(firstThumb)).toBe(false);
+  });
+
+  it("removes only the cover", async () => {
+    const photos = createPhotosService(context());
+    await addPhoto("page", PANTRY, "dhal");
+    await addPhoto("cover", PANTRY, "dhal", NOW, "dish");
+
+    expect(await photos.removeCover("dhal")).toBe(true);
+    expect(await photos.removeCover("dhal")).toBe(false);
+    expect(await photoIds()).toEqual(["page"]);
+  });
+
+  it("rejects files that aren't images", async () => {
+    const text = new File(["hello"], "notes.txt", { type: "text/plain" });
+    await expect(createPhotosService(context()).setCover("dhal", text)).rejects.toThrow(
+      /JPEG, PNG, and WebP/,
+    );
   });
 });
 

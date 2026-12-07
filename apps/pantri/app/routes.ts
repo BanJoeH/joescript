@@ -7,6 +7,7 @@ export default [
   route("api/client-errors", "routes/api.client-errors.ts"),
   route("r/:token", "routes/share.$token.tsx"),
   route("r/:token/og.png", "routes/share.$token.og.png.tsx"),
+  route("r/:token/photo", "routes/share.$token.photo.tsx"),
   layout("routes/app.tsx", [
     index("routes/app-index.tsx"),
     route("pantries", "routes/pantries.tsx"),
