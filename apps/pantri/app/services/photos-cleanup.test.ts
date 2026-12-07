@@ -161,6 +161,18 @@ describe("cover photos", () => {
     expect((await photos.listForRecipe("dhal")).map((photo) => photo.id)).toEqual(["page"]);
   });
 
+  it("stores the small copy beside the cover, and deletes both when replaced", async () => {
+    const photos = createPhotosService(context());
+    const first = await photos.setCover("dhal", jpeg(), jpeg("thumb.jpg"));
+    const firstThumb = `${first?.r2Key.replace(/\.jpg$/, "")}-thumb`;
+    expect(store.objects.has(firstThumb)).toBe(true);
+
+    const second = await photos.setCover("dhal", jpeg());
+    expect(second?.id).not.toBe(first?.id);
+    expect(store.objects.has(first?.r2Key ?? "")).toBe(false);
+    expect(store.objects.has(firstThumb)).toBe(false);
+  });
+
   it("removes only the cover", async () => {
     const photos = createPhotosService(context());
     await addPhoto("page", PANTRY, "dhal");

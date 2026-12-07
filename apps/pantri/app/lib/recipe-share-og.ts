@@ -49,6 +49,8 @@ export function buildShareOgHtml(input: {
   host: string;
   recipeName: string;
   description?: string | null;
+  /** The dish photo, as a data URI. Without one the card shows the Pantri mark instead. */
+  photoSrc?: string | null;
 }): string {
   const host = escapeHtml(input.host.toLowerCase());
   const title = escapeHtml(capitalizeFirst(truncateOgTitle(input.recipeName)));
@@ -61,6 +63,45 @@ export function buildShareOgHtml(input: {
   const clamp = (lines: number) =>
     `display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: ${lines}; text-overflow: ellipsis; overflow: hidden;`;
 
+  const hostPill = `<div style="display: flex; align-items: center; background: ${c.card}; border: 2px solid ${c.border}; border-radius: 999px; padding: 8px 22px; font-size: 22px; font-weight: 600; color: ${c.muted};">
+        ${host}
+      </div>`;
+  const titleBlock = (
+    size: number,
+    lines: number,
+  ) => `<div style="${clamp(lines)} width: 100%; font-size: ${size}px; font-weight: 800; color: ${c.foreground}; line-height: 1.12; letter-spacing: -0.02em;">
+        ${title}
+      </div>`;
+  const descriptionBlock = description
+    ? `<div style="${clamp(2)} width: 100%; font-size: 28px; font-weight: 600; color: ${c.muted}; line-height: 1.4;">
+        ${description}
+      </div>`
+    : "";
+  const cta = `<div style="display: flex; align-items: center; background: ${c.saffron}; color: ${c.background}; border-radius: 20px; padding: 18px 36px; font-size: 28px; font-weight: 600;">
+        See recipe
+      </div>`;
+
+  if (input.photoSrc) {
+    // Photo down the left; the mark shrinks to a small tile beside the host.
+    const photoSrc = escapeHtml(input.photoSrc);
+    return `
+<div style="display: flex; width: 1200px; height: 630px; background: ${c.background}; font-family: Poppins, sans-serif;">
+  <img src="${photoSrc}" width="540" height="630" style="display: flex; width: 540px; height: 630px; object-fit: cover; flex-shrink: 0;" />
+  <div style="display: flex; flex-direction: column; width: 660px; height: 630px; align-items: flex-start; justify-content: center; gap: 24px; padding: 56px 60px;">
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <div style="display: flex; width: 52px; height: 52px; align-items: center; justify-content: center; background: ${c.saffron}; border-radius: 14px;">
+        <img src="${markSrc}" width="30" height="33" style="display: flex; width: 30px; height: 33px;" />
+      </div>
+      ${hostPill}
+    </div>
+    ${titleBlock(description ? 50 : 60, description ? 3 : 4)}
+    ${descriptionBlock}
+    ${cta}
+  </div>
+</div>
+`.trim();
+  }
+
   return `
 <div style="display: flex; width: 100%; height: 100%; background: ${c.background}; align-items: center; padding: 56px 72px; font-family: Poppins, sans-serif;">
   <div style="display: flex; width: 100%; align-items: center; gap: 64px;">
@@ -70,22 +111,10 @@ export function buildShareOgHtml(input: {
       </div>
     </div>
     <div style="display: flex; flex-direction: column; flex: 1; align-items: flex-start; justify-content: center; gap: 24px; min-width: 0;">
-      <div style="display: flex; align-items: center; background: ${c.card}; border: 2px solid ${c.border}; border-radius: 999px; padding: 8px 22px; font-size: 22px; font-weight: 600; color: ${c.muted};">
-        ${host}
-      </div>
-      <div style="${clamp(description ? 2 : 3)} width: 100%; font-size: ${description ? 56 : 68}px; font-weight: 800; color: ${c.foreground}; line-height: 1.12; letter-spacing: -0.02em;">
-        ${title}
-      </div>
-      ${
-        description
-          ? `<div style="${clamp(2)} width: 100%; font-size: 28px; font-weight: 600; color: ${c.muted}; line-height: 1.4;">
-        ${description}
-      </div>`
-          : ""
-      }
-      <div style="display: flex; align-items: center; background: ${c.saffron}; color: ${c.background}; border-radius: 20px; padding: 18px 36px; font-size: 28px; font-weight: 600;">
-        See recipe
-      </div>
+      ${hostPill}
+      ${titleBlock(description ? 56 : 68, description ? 2 : 3)}
+      ${descriptionBlock}
+      ${cta}
     </div>
   </div>
 </div>

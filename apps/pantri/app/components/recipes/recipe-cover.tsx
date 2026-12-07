@@ -9,6 +9,9 @@ import { cn } from "~/lib/utils";
 
 export type RecipeCoverPhoto = { id: string };
 
+/** Long edge of the small copy the share preview and list tiles use. */
+const COVER_THUMB_SIZE = 800;
+
 type CoverActionData = { coverSet?: true; coverRemoved?: true; error?: string };
 
 /**
@@ -52,11 +55,15 @@ export function useRecipeCover({
     if (!file || file.size === 0) return;
     setPreparing(true);
     try {
-      const { file: resized } = await resizeImageFile(file);
+      const [{ file: resized }, { file: thumb }] = await Promise.all([
+        resizeImageFile(file),
+        resizeImageFile(file, COVER_THUMB_SIZE),
+      ]);
       setPreview(URL.createObjectURL(resized));
       const formData = new FormData();
       formData.set("intent", "set-cover");
       formData.set("photo", resized);
+      formData.set("thumb", thumb);
       await fetcher.submit(formData, { method: "post", encType: "multipart/form-data" });
     } catch (cause) {
       toast({

@@ -54,4 +54,22 @@ describe("buildShareOgHtml", () => {
     expect(html).toContain("Weeknight &lt;comfort&gt; &amp; &quot;cheese&quot;");
     expect(html).not.toContain("<comfort>");
   });
+
+  it("puts the dish photo down the left when there is one", () => {
+    const photoSrc = "data:image/jpeg;base64,AAAA";
+    const html = buildShareOgHtml({
+      host: "pantri-dev.joescript.io",
+      recipeName: "chili mac",
+      photoSrc,
+    });
+
+    expect(html).toContain(`<img src="${photoSrc}" width="540" height="630"`);
+    expect(html).toContain("See recipe");
+    expect(html).not.toContain("rotate(-6deg)");
+  });
+
+  it("shows the Pantri tile without a photo", () => {
+    const html = buildShareOgHtml({ host: "pantri.app", recipeName: "chili mac" });
+    expect(html).toContain("rotate(-6deg)");
+  });
 });
