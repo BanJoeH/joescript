@@ -5,6 +5,7 @@ import { CustomFont, ImageResponse } from "cf-workers-og/workerd/html";
 
 import poppinsExtraBoldUrl from "~/assets/fonts/Poppins-ExtraBold.ttf?inline";
 import poppinsSemiBoldUrl from "~/assets/fonts/Poppins-SemiBold.ttf?inline";
+import { pngToJpeg } from "~/lib/og-jpeg.server";
 import { photoThumbKey } from "~/lib/photos.server";
 import { getSharedRecipe, SHARE_OG_IMAGE_HEIGHT, SHARE_OG_IMAGE_WIDTH } from "~/lib/recipe-share";
 import { buildShareOgHtml } from "~/lib/recipe-share-og";
@@ -71,7 +72,7 @@ export async function loader({ params }: Route.LoaderArgs) {
     photoSrc,
   });
 
-  return ImageResponse.create(html, {
+  const response = await ImageResponse.create(html, {
     width: SHARE_OG_IMAGE_WIDTH,
     height: SHARE_OG_IMAGE_HEIGHT,
     fonts,
@@ -79,4 +80,20 @@ export async function loader({ params }: Route.LoaderArgs) {
       "Cache-Control": OG_CACHE_CONTROL,
     },
   });
+  if (!photoSrc || !response.ok) return response;
+
+  // A photo makes the PNG several times too big for WhatsApp's preview, so send JPEG.
+  // The address keeps its .png name; the Content-Type says what it is.
+  const png = await response.arrayBuffer();
+  try {
+    const jpeg = await pngToJpeg(png);
+    return new Response(jpeg, {
+      headers: { "Content-Type": "image/jpeg", "Cache-Control": OG_CACHE_CONTROL },
+    });
+  } catch (error) {
+    console.error("Could not convert the share image to JPEG", error);
+    return new Response(png, {
+      headers: { "Content-Type": "image/png", "Cache-Control": OG_CACHE_CONTROL },
+    });
+  }
 }
