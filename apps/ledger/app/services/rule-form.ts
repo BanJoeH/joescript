@@ -57,6 +57,11 @@ function text(formData: FormData, key: string) {
   return typeof value === "string" ? value.trim() : "";
 }
 
+/** Line breaks are never meant: the field wraps, and a pasted one would become part of the regex. */
+function pattern(formData: FormData, key: string) {
+  return text(formData, key).replace(/[\r\n]+/g, "") || null;
+}
+
 export function parseRuleForm(formData: FormData): RuleFormResult {
   const rawKind = text(formData, "kind");
   const categories = [
@@ -75,8 +80,8 @@ export function parseRuleForm(formData: FormData): RuleFormResult {
     name: text(formData, "name"),
     enabled: formData.get("enabled") === "on",
     categories,
-    pattern: text(formData, "pattern") || null,
-    excludePattern: text(formData, "excludePattern") || null,
+    pattern: pattern(formData, "pattern"),
+    excludePattern: pattern(formData, "excludePattern"),
     caseInsensitive: formData.get("caseInsensitive") === "on",
     monthlyTargetPence: target !== null && Number.isFinite(target) ? target : null,
   };

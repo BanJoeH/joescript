@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.1/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -32,6 +32,10 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["**/*.md", "**/*.yaml", "**/*.yml"],
+      "formatter": { "enabled": false }
+    },
     {
       "includes": ["apps/garden/app/**/*.css", "apps/website/app/**/*.css"],
       "linter": { "enabled": false },

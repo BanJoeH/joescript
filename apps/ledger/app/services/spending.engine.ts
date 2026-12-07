@@ -66,11 +66,21 @@ export type DataBounds = {
   latestDate: string | null;
 };
 
+/**
+ * Smallest of some `YYYY-MM` (or `YYYY-MM-DD`) keys, compared as strings. Not
+ * `Math.min`: that coerces strings to numbers and would give `NaN`.
+ */
+function earliestKey<T extends string>(keys: T[]): T {
+  let earliest = keys[0] as T;
+  for (const key of keys) if (key < earliest) earliest = key;
+  return earliest;
+}
+
 export function isFullMonth(month: MonthKey, bounds: DataBounds) {
   if (!bounds.latestDate) return false;
   const firstMonths = Object.values(bounds.firstMonthByAccount);
   if (firstMonths.length === 0) return false;
-  const earliest = firstMonths.reduce((a, b) => (a < b ? a : b));
+  const earliest = earliestKey(firstMonths);
   const latestMonth = monthOf(bounds.latestDate);
 
   if (month < earliest || month > latestMonth) return false;
@@ -109,7 +119,7 @@ export function resolveRange(preset: RangePreset, today: string, bounds: DataBou
       return { preset, from: addMonths(current, -11), to: current };
     case "all": {
       const firstMonths = Object.values(bounds.firstMonthByAccount);
-      const from = firstMonths.length ? firstMonths.reduce((a, b) => (a < b ? a : b)) : current;
+      const from = firstMonths.length ? earliestKey(firstMonths) : current;
       return { preset, from, to: current };
     }
   }
@@ -137,7 +147,7 @@ export function requiredWindowStart(range: MonthRange, bounds: DataBounds): Mont
   const previous = previousRange(range);
   const trendStart = addMonths(lastFullMonthOnOrBefore(range.to, bounds), -(TREND_MONTHS * 2 - 1));
   const candidates = [range.from, trendStart, previous?.from ?? range.from];
-  return candidates.reduce((a, b) => (a < b ? a : b));
+  return earliestKey(candidates);
 }
 
 export type Change = {
