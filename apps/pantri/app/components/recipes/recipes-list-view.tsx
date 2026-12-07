@@ -1,4 +1,4 @@
-import { ChevronDown, Pin, Plus, Search, ShoppingCart } from "lucide-react";
+import { ChevronDown, LayoutGrid, List, Pin, Plus, Search, ShoppingCart } from "lucide-react";
 import { matchSorter } from "match-sorter";
 import { useDeferredValue, useMemo, useState } from "react";
 
@@ -14,6 +14,7 @@ import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
 import type { OddBit } from "~/lib/recipe-schema";
+import { useRecipesView } from "~/lib/recipes-view-preference";
 import { countShoppingCopiesByRecipe, shoppingCopiesLabel } from "~/lib/shopping-copies";
 import { formatIngredientLabel } from "~/lib/units";
 import { cn } from "~/lib/utils";
@@ -69,6 +70,10 @@ export function RecipesListView({
   // Local-first view of the list, so counts include adds that are still queued offline.
   const shopping = useShoppingLocalState(pantryId, { recipes: shoppingRecipes, oddBits });
   const copies = useMemo(() => countShoppingCopiesByRecipe(shopping.recipes), [shopping.recipes]);
+  // Tiles only make sense once some recipe has a dish photo; until then the toggle hides.
+  const hasCovers = recipes.some((recipe) => recipe.coverPhotoId);
+  const { view: savedView, setView } = useRecipesView();
+  const view = hasCovers ? savedView : "list";
 
   function toggleExpanded(recipeId: string) {
     setExpandedIds((current) => {
@@ -112,9 +117,79 @@ export function RecipesListView({
       });
   }
 
-  function renderRow(recipe: RecipeRecord, pinned: boolean) {
+  function renderCartButton(recipe: RecipeRecord, className?: string) {
     const count = copies.get(recipe.id) ?? 0;
     const adding = addingIds.has(recipe.id);
+    return (
+      <Button
+        aria-busy={adding || undefined}
+        aria-label={
+          count > 0
+            ? `Add ${recipe.name} to shopping again, ${count} already on the list`
+            : `Add ${recipe.name} to shopping`
+        }
+        className={cn("relative size-11 shrink-0 rounded-xl [&_svg]:size-5", className)}
+        disabled={adding}
+        onClick={() => addToShopping(recipe)}
+        size="icon"
+        type="button"
+        variant="outline"
+      >
+        <ShoppingCart className="size-5" />
+        <CountBadge
+          className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground"
+          count={count}
+        />
+      </Button>
+    );
+  }
+
+  /** Photo view: the dish photo (or the recipe's initial), name underneath, cart on top. */
+  function renderTile(recipe: RecipeRecord, pinned: boolean) {
+    const name = capitalizeFirst(recipe.name);
+    return (
+      <li className="relative" key={recipe.id}>
+        <Link
+          className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          prefetch="intent"
+          to={pantryPath(pantryId, `recipes/${recipe.id}`)}
+        >
+          {recipe.coverPhotoId ? (
+            <img
+              alt=""
+              className="aspect-[4/3] w-full bg-muted object-cover"
+              decoding="async"
+              loading="lazy"
+              src={pantryPath(pantryId, `photos/${recipe.coverPhotoId}?size=small`)}
+            />
+          ) : (
+            <span
+              aria-hidden
+              className="flex aspect-[4/3] w-full items-center justify-center bg-primary/10 text-4xl font-extrabold text-primary/60"
+            >
+              {name.charAt(0)}
+            </span>
+          )}
+          <span className="flex min-h-14 items-start gap-1.5 px-3 pt-2.5 pb-3 text-sm font-medium leading-snug group-hover:text-primary">
+            {pinned ? (
+              <Pin
+                aria-label="Pinned"
+                className="mt-0.5 size-3.5 shrink-0 fill-current text-primary"
+                role="img"
+              />
+            ) : null}
+            <span className="line-clamp-2 min-w-0">{name}</span>
+          </span>
+        </Link>
+        {renderCartButton(
+          recipe,
+          "absolute top-2 right-2 size-10 border-border/60 bg-background/85 backdrop-blur hover:bg-background",
+        )}
+      </li>
+    );
+  }
+
+  function renderRow(recipe: RecipeRecord, pinned: boolean) {
     const expanded = expandedIds.has(recipe.id);
     const panelId = `recipe-ingredients-${recipe.id}`;
 
@@ -148,26 +223,7 @@ export function RecipesListView({
             ) : null}
             {capitalizeFirst(recipe.name)}
           </Link>
-          <Button
-            aria-busy={adding || undefined}
-            aria-label={
-              count > 0
-                ? `Add ${recipe.name} to shopping again, ${count} already on the list`
-                : `Add ${recipe.name} to shopping`
-            }
-            className="relative size-11 shrink-0 rounded-xl [&_svg]:size-5"
-            disabled={adding}
-            onClick={() => addToShopping(recipe)}
-            size="icon"
-            type="button"
-            variant="outline"
-          >
-            <ShoppingCart className="size-5" />
-            <CountBadge
-              className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground"
-              count={count}
-            />
-          </Button>
+          {renderCartButton(recipe)}
         </div>
         {expanded ? (
           <div className="pr-4 pb-3 pl-11" id={panelId}>
@@ -223,6 +279,32 @@ export function RecipesListView({
           </div>
         ) : null}
         <div className="flex shrink-0 items-center gap-2">
+          {hasCovers ? (
+            <fieldset className="flex h-11 items-center rounded-xl border border-input p-1">
+              <legend className="sr-only">Recipes view</legend>
+              {(
+                [
+                  { value: "list", label: "Compact list", icon: List },
+                  { value: "tiles", label: "Photo tiles", icon: LayoutGrid },
+                ] as const
+              ).map(({ value, label, icon: Icon }) => (
+                <button
+                  aria-label={label}
+                  aria-pressed={view === value}
+                  className={cn(
+                    "flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    view === value && "bg-accent text-foreground",
+                  )}
+                  key={value}
+                  onClick={() => setView(value)}
+                  title={label}
+                  type="button"
+                >
+                  <Icon aria-hidden className="size-4" />
+                </button>
+              ))}
+            </fieldset>
+          ) : null}
           <Button asChild className="h-11 rounded-xl px-4">
             <Link to={pantryPath(pantryId, "recipes/add")}>
               <Plus className="size-4" /> Add
@@ -243,6 +325,11 @@ export function RecipesListView({
             No recipes match “{query.trim()}”.
           </CardListItem>
         </CardList>
+      ) : view === "tiles" ? (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+          {pinnedRecipes.map((recipe) => renderTile(recipe, true))}
+          {otherRecipes.map((recipe) => renderTile(recipe, false))}
+        </ul>
       ) : (
         <div className="flex flex-col gap-3">
           {pinnedRecipes.length > 0 ? (

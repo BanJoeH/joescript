@@ -200,6 +200,19 @@ describe("cover photos", () => {
     expect(await photoIds()).toEqual([]);
   });
 
+  it("lists each recipe's cover for the recipes list, newest dish photo winning", async () => {
+    await addPhoto("old", PANTRY, "dhal", NOW, "dish");
+    await addPhoto("new", PANTRY, "dhal", new Date(NOW.getTime() + 1000), "dish");
+    await addPhoto("page", PANTRY, "soup");
+    await addPhoto("elsewhere", OTHER, "stew", NOW, "dish");
+
+    const list = await createRecipesService(context()).list();
+    expect(Object.fromEntries(list.map((recipe) => [recipe.id, recipe.coverPhotoId]))).toEqual({
+      dhal: "new",
+      soup: null,
+    });
+  });
+
   it("removes only the cover", async () => {
     const photos = createPhotosService(context());
     await addPhoto("page", PANTRY, "dhal");
