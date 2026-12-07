@@ -44,4 +44,6 @@ apps/pantri/.dev.vars
 !apps/pantri/.dev.vars.example
 apps/pantri/test-results
 apps/pantri/playwright-report
+apps/ledger/test-results
+apps/ledger/playwright-report
 *.tsbuildinfo
