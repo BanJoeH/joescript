@@ -38,8 +38,8 @@ describe("buildShareOgHtml", () => {
     });
 
     expect(html).toContain("pantri-dev.joescript.io");
-    expect(html).toContain("chili &lt;mac&gt; &amp; &quot;beans&quot;");
-    expect(html).toContain("See Recipe");
+    expect(html).toContain("Chili &lt;mac&gt; &amp; &quot;beans&quot;");
+    expect(html).toContain("See recipe");
     expect(html).toContain("data:image/svg+xml");
     expect(html).not.toContain("<mac>");
   });
