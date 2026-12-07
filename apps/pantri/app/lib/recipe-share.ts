@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { RECIPE_BOOK_MAX_LENGTH, RECIPE_PAGE_MAX_LENGTH } from "~/lib/recipe-limits";
+
 import {
   parseRecipeIngredients,
   parseRecipeSteps,
@@ -16,11 +18,23 @@ const sharedDescriptionSchema = z
   .nullish()
   .transform((value) => (value && value.length > 0 ? value : null));
 
+function sharedOptionalTextSchema(max: number) {
+  return z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => (value && value.length > 0 ? value : null));
+}
+
 export const sharedRecipePayloadSchema = z.object({
   v: z.literal(1),
   name: z.string().trim().min(1),
   description: sharedDescriptionSchema,
   link: z.string().trim().nullable(),
+  /** Cookbook source. Missing from payloads written before books existed. */
+  book: sharedOptionalTextSchema(RECIPE_BOOK_MAX_LENGTH),
+  page: sharedOptionalTextSchema(RECIPE_PAGE_MAX_LENGTH),
   servings: z.number().int().positive().nullable(),
   ingredients: recipeIngredientsSchema,
   steps: recipeStepsSchema,
@@ -79,6 +93,8 @@ export function toSharedRecipePayload(input: {
   name: string;
   description?: string | null;
   link: string | null;
+  book?: string | null;
+  page?: string | null;
   servings: number | null;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
@@ -93,6 +109,8 @@ export function toSharedRecipePayload(input: {
     name: input.name,
     description: input.description ?? null,
     link: input.link,
+    book: input.book ?? null,
+    page: input.page ?? null,
     servings: input.servings,
     ingredients: parseRecipeIngredients(input.ingredients),
     steps: parseRecipeSteps(input.steps),
@@ -124,6 +142,8 @@ export function sharedRecipeToCreateInput(recipe: SharedRecipePayload) {
     name: recipe.name,
     description: recipe.description ?? undefined,
     link: recipe.link ?? undefined,
+    book: recipe.book ?? undefined,
+    page: recipe.page ?? undefined,
     servings: recipe.servings ?? undefined,
     ingredients: recipe.ingredients,
     steps: recipe.steps,

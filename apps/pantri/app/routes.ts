@@ -22,6 +22,7 @@ export default [
       route("recipes/new", "routes/pantry.recipes.new.tsx"),
       route("recipes/add", "routes/pantry.recipes.add.tsx"),
       route("recipes/import-photos", "routes/pantry.recipes.import-photos-redirect.tsx"),
+      route("recipes/tidy", "routes/pantry.recipes.tidy.tsx"),
       route("recipes/:recipeId", "routes/pantry.recipes.$recipeId.tsx"),
       route("recipes/:recipeId/edit", "routes/pantry.recipes.$recipeId.edit.tsx"),
       route("photos/:photoId", "routes/pantry.photos.$photoId.tsx"),

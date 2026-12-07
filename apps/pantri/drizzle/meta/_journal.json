@@ -50,6 +50,13 @@
       "when": 1796628594652,
       "tag": "0006_recipe_photo_kind",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796677707967,
+      "tag": "0007_recipe_book_page",
+      "breakpoints": true
     }
   ]
 }

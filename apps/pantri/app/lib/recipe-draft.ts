@@ -5,6 +5,10 @@ export type RecipeFormValues = {
   name: string;
   description: string;
   link: string;
+  /** Cookbook title. Missing from drafts saved before cookbook sources existed. */
+  book?: string;
+  /** Page in the cookbook. */
+  page?: string;
   servings: string;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
@@ -30,6 +34,8 @@ export function recipeDraftKey(pantryId: string, recipeId?: string): string {
 
 /** A stable fingerprint of what would be saved: blank rows and row order fields ignored. */
 export function recipeValuesFingerprint(values: RecipeFormValues): string {
+  const book = values.book?.trim() ?? "";
+  const page = values.page?.trim() ?? "";
   return JSON.stringify([
     values.name.trim(),
     values.description.trim(),
@@ -46,6 +52,8 @@ export function recipeValuesFingerprint(values: RecipeFormValues): string {
         ingredient.notes?.trim() ?? "",
       ]),
     values.steps.map((step) => step.text.trim()).filter(Boolean),
+    // Only when set, so drafts saved before these fields existed still match.
+    ...(book || page ? [book, page] : []),
   ]);
 }
 
@@ -156,6 +164,8 @@ function isFormValues(value: unknown): value is RecipeFormValues {
     typeof v.name === "string" &&
     typeof v.description === "string" &&
     typeof v.link === "string" &&
+    (v.book === undefined || typeof v.book === "string") &&
+    (v.page === undefined || typeof v.page === "string") &&
     typeof v.servings === "string" &&
     Array.isArray(v.ingredients) &&
     v.ingredients.every(

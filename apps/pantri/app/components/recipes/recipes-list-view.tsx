@@ -1,4 +1,13 @@
-import { ChevronDown, LayoutGrid, List, Pin, Plus, Search, ShoppingCart } from "lucide-react";
+import {
+  BookOpen,
+  ChevronDown,
+  LayoutGrid,
+  List,
+  Pin,
+  Plus,
+  Search,
+  ShoppingCart,
+} from "lucide-react";
 import { matchSorter } from "match-sorter";
 import { useDeferredValue, useMemo, useState } from "react";
 
@@ -14,6 +23,8 @@ import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
 import type { OddBit } from "~/lib/recipe-schema";
+import { formatRecipeSource, needsSourceTidy } from "~/lib/recipe-source";
+import { useRecipeTidyIds } from "~/lib/recipe-tidy-skips";
 import { useRecipesView } from "~/lib/recipes-view-preference";
 import { countShoppingCopiesByRecipe, shoppingCopiesLabel } from "~/lib/shopping-copies";
 import { formatIngredientLabel } from "~/lib/units";
@@ -40,6 +51,7 @@ function filterRecipes(recipes: RecipeRecord[], query: string) {
   return matchSorter(recipes, trimmed, {
     keys: [
       "name",
+      (recipe) => recipe.book ?? "",
       (recipe) => recipe.ingredients.map((ingredient) => ingredient.name),
       (recipe) =>
         recipe.ingredients
@@ -57,6 +69,16 @@ export function RecipesListView({
 }: RecipesListViewProps) {
   const { toast } = useToast();
   const [query, setQuery] = useState("");
+  const tidySkipped = useRecipeTidyIds(pantryId, "skipped");
+  const tidyDismissed = useRecipeTidyIds(pantryId, "dismissed");
+  const tidyIds = useMemo(
+    () =>
+      recipes
+        .filter((recipe) => needsSourceTidy(recipe))
+        .map((recipe) => recipe.id)
+        .filter((id) => !tidySkipped.ids.has(id) && !tidyDismissed.ids.has(id)),
+    [recipes, tidySkipped.ids, tidyDismissed.ids],
+  );
   const [addingIds, setAddingIds] = useState<Set<string>>(() => new Set());
   const [expandedIds, setExpandedIds] = useState<Set<string>>(() => new Set());
   const deferredQuery = useDeferredValue(query);
@@ -192,6 +214,7 @@ export function RecipesListView({
   function renderRow(recipe: RecipeRecord, pinned: boolean) {
     const expanded = expandedIds.has(recipe.id);
     const panelId = `recipe-ingredients-${recipe.id}`;
+    const source = formatRecipeSource(recipe.book, recipe.page);
 
     return (
       <CardListItem key={recipe.id}>
@@ -221,7 +244,12 @@ export function RecipesListView({
                 role="img"
               />
             ) : null}
-            {capitalizeFirst(recipe.name)}
+            <span className="flex min-w-0 flex-col py-1">
+              <span>{capitalizeFirst(recipe.name)}</span>
+              {source ? (
+                <span className="truncate text-xs font-normal text-muted-foreground">{source}</span>
+              ) : null}
+            </span>
           </Link>
           {renderCartButton(recipe)}
         </div>
@@ -312,6 +340,35 @@ export function RecipesListView({
           </Button>
         </div>
       </div>
+
+      {tidyIds.length > 0 && !query.trim() ? (
+        <div className="flex flex-col gap-2 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-sm sm:flex-row sm:items-center sm:gap-3">
+          <p className="flex min-w-0 flex-1 items-start gap-2.5">
+            <BookOpen aria-hidden className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span>
+              {tidyIds.length === 1
+                ? "1 recipe name looks like it includes a cookbook."
+                : `${tidyIds.length} recipe names look like they include a cookbook.`}{" "}
+              {tidyIds.length === 1
+                ? "Move it into its own field?"
+                : "Move them into their own fields?"}
+            </span>
+          </p>
+          <div className="flex shrink-0 justify-end gap-2">
+            <Button
+              onClick={() => tidyDismissed.add(tidyIds)}
+              size="sm"
+              type="button"
+              variant="ghost"
+            >
+              Not now
+            </Button>
+            <Button asChild size="sm">
+              <Link to={pantryPath(pantryId, "recipes/tidy")}>Review</Link>
+            </Button>
+          </div>
+        </div>
+      ) : null}
 
       {recipes.length === 0 ? (
         <CardList>

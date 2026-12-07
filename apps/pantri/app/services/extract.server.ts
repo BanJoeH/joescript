@@ -1,4 +1,4 @@
-import { RECIPE_DESCRIPTION_MAX_LENGTH } from "~/lib/recipe-limits";
+import { RECIPE_BOOK_MAX_LENGTH, RECIPE_DESCRIPTION_MAX_LENGTH } from "~/lib/recipe-limits";
 import {
   type RecipeIngredient,
   type RecipeStep,
@@ -22,6 +22,10 @@ import {
 export type ExtractedRecipe = {
   name: string;
   description?: string | null;
+  /** Cookbook title, when a page header or footer prints it (photo imports only). */
+  book?: string | null;
+  /** Printed page number or range (photo imports only). */
+  page?: string | null;
   servings: number | null;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
@@ -43,6 +47,10 @@ Copy only what you can read. Do not invent or rewrite. Omit a section if it is n
 TITLE:
 DESCRIPTION:
 SERVINGS:
+BOOK:
+(the cookbook's title, only if printed in a page header or footer)
+PAGE:
+(the printed page number, usually in a corner or the footer)
 INGREDIENTS:
 (one printed ingredient line per line)
 METHOD:
@@ -55,6 +63,8 @@ Return exactly one valid JSON object with this structure:
 {
   "name": "string",
   "description": null,
+  "book": null,
+  "page": null,
   "servings": null,
   "ingredients": [
     {
@@ -79,6 +89,8 @@ Rules:
 - Include "notes" only when there is preparation/detail text to preserve.
 - Include "description" only for a visible introductory blurb or subtitle under the title (plain text, at most a few sentences). Use null if none is shown.
 - Do not put ingredients, method steps, or marketing copy in "description".
+- "page" is the printed page number (for example "97"), usually in a corner or the footer. Use null if none is printed.
+- "book" is the cookbook's title only when a running header or footer prints it. Use null otherwise; never guess it.
 - Include exactly one ingredient per item.
 - Ingredient "name" must contain only the food name, in lowercase.
 - Put preparation details like "finely diced", "minced", or "room temperature" in "notes".
@@ -93,6 +105,8 @@ Rules:
   {
     "name": "",
     "description": null,
+    "book": null,
+    "page": null,
     "servings": null,
     "ingredients": [],
     "steps": []
@@ -104,6 +118,8 @@ const STRUCTURE_QUESTION = `Convert the recipe transcription below into JSON wit
 {
   "name": string,
   "description": string | null,
+  "book": string | null,
+  "page": string | null,
   "servings": number | null,
   "ingredients": Array<{ "name": string, "amount": number | null, "unit": string | null, "notes"?: string }>,
   "steps": Array<{ "order": number, "text": string }> | Array<string>
@@ -112,13 +128,14 @@ const STRUCTURE_QUESTION = `Convert the recipe transcription below into JSON wit
 Rules:
 - Use ONLY the transcription. Do not invent ingredients, amounts, or steps.
 - Include "description" only when the transcription has a clear intro before the ingredient list; otherwise null.
+- "book" and "page" come only from the BOOK and PAGE sections; otherwise null.
 - ONE ingredient per array item. Never combine foods (bad: "beef, onion, chili powder").
 - "name" is the food only, lowercase. Put prep like "finely diced" / "minced" in "notes".
 - Copy amounts/units from the transcription. If missing or unclear, use null — do not invent cups/tbsp.
 - Valid units examples: tsp, tbsp, cup, lb, oz, g, ml, clove, tin, can.
 - Steps may be strings or { "order", "text" } objects.
 - Ignore marketing blurbs that are not part of the recipe.
-- If the transcription uses TITLE / DESCRIPTION / SERVINGS / INGREDIENTS / METHOD labels, map each section to the matching JSON field.
+- If the transcription uses TITLE / DESCRIPTION / SERVINGS / BOOK / PAGE / INGREDIENTS / METHOD labels, map each section to the matching JSON field.
 
 Transcription:
 `;
@@ -260,6 +277,8 @@ export function normalizeExtracted(raw: unknown, fallbackName?: string): Extract
   const record = coerced as {
     name?: unknown;
     description?: unknown;
+    book?: unknown;
+    page?: unknown;
     servings?: unknown;
     ingredients?: unknown;
     steps?: unknown;
@@ -327,15 +346,47 @@ export function normalizeExtracted(raw: unknown, fallbackName?: string): Extract
     }
   }
 
+  const book = normalizeBook(record.book);
+  const page = normalizePage(record.page);
+
   const result = {
     name,
     ...(description ? { description } : {}),
+    ...(book ? { book } : {}),
+    ...(page ? { page } : {}),
     servings: servings != null ? Math.max(0, Math.round(servings)) : null,
     ingredients: refineExtractedIngredients(ingredients),
     steps,
   };
   logExtract("normalize:result", summarizeRecipe(result));
   return result;
+}
+
+function normalizeBook(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || /^(null|none|n\/a|unknown)$/i.test(trimmed)) return null;
+  return trimmed.slice(0, RECIPE_BOOK_MAX_LENGTH);
+}
+
+/** A page number or range ("97", "96-97"); anything else is more likely a misread. */
+function normalizePage(value: unknown): string | null {
+  const text =
+    typeof value === "number" && Number.isFinite(value)
+      ? String(value)
+      : typeof value === "string"
+        ? value.trim()
+        : "";
+  const match = text.match(/^(?:p(?:age|g)?\.?\s*)?(\d{1,4}(?:\s*[-–]\s*\d{1,4})?)$/i);
+  return match ? match[1].replace(/\s*[-–]\s*/, "-") : null;
+}
+
+/** One photo per page: the first page alone, or a range from first to last. */
+function mergePages(pages: string[]): string | null {
+  if (pages.length === 0) return null;
+  const first = pages[0].split("-")[0];
+  const last = pages[pages.length - 1].split("-").pop() ?? first;
+  return first === last ? first : `${first}-${last}`;
 }
 
 function mergeExtracted(parts: ExtractedRecipe[], nameHint?: string): ExtractedRecipe {
@@ -348,6 +399,8 @@ function mergeExtracted(parts: ExtractedRecipe[], nameHint?: string): ExtractedR
     "Imported recipe";
   const servings = parts.find((part) => part.servings != null)?.servings ?? null;
   const description = parts.find((part) => part.description?.trim())?.description?.trim();
+  const book = parts.find((part) => part.book)?.book;
+  const page = mergePages(parts.flatMap((part) => (part.page ? [part.page] : [])));
   const ingredients = parts.flatMap((part) => part.ingredients);
   const steps = parts
     .flatMap((part) => part.steps)
@@ -356,6 +409,8 @@ function mergeExtracted(parts: ExtractedRecipe[], nameHint?: string): ExtractedR
   const merged = {
     name,
     ...(description ? { description } : {}),
+    ...(book ? { book } : {}),
+    ...(page ? { page } : {}),
     servings,
     ingredients,
     steps,
