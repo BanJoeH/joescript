@@ -17,8 +17,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 
   // The shopping list feeds the "on list" count on the Add to list button.
-  const [photos, shoppingRecipes, oddBits] = await Promise.all([
+  const [photos, cover, shoppingRecipes, oddBits] = await Promise.all([
     pantri.photos.listForRecipe(recipe.id),
+    pantri.photos.getCover(recipe.id),
     pantri.shopping.list(),
     pantri.oddBits.list(),
   ]);
@@ -27,6 +28,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     recipe,
     pantryId,
     photos: photos.map((photo) => ({ id: photo.id })),
+    cover: cover ? { id: cover.id } : null,
     shoppingRecipes,
     oddBits,
   };
@@ -101,6 +103,31 @@ export async function action({ request, params }: Route.ActionArgs) {
       return { photosAdded: uploaded.length };
     } catch (error) {
       return { error: error instanceof Error ? error.message : "Could not add photos." };
+    }
+  }
+
+  if (intent === "set-cover") {
+    try {
+      const recipe = await pantri.recipes.get(params.recipeId);
+      if (!recipe) return { error: "Recipe not found." };
+      const file = formData.get("photo");
+      if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo." };
+      const cover = await pantri.photos.setCover(recipe.id, file);
+      if (!cover) return { error: "Choose a photo." };
+      await notifyPantryMutation(context, getWorkerEnv());
+      return { coverSet: true as const };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "Could not add the photo." };
+    }
+  }
+
+  if (intent === "remove-cover") {
+    try {
+      await pantri.photos.removeCover(params.recipeId);
+      await notifyPantryMutation(context, getWorkerEnv());
+      return { coverRemoved: true as const };
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : "Could not remove the photo." };
     }
   }
 

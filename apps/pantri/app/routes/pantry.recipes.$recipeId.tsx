@@ -1,10 +1,11 @@
-import { ChevronLeft, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
+import { Camera, ChevronLeft, ImageOff, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useFetcher, useLocation, useNavigate } from "react-router";
 
 import { ConfirmSheet } from "~/components/confirm-sheet";
 import { Link } from "~/components/link";
 import { RecipeCookView } from "~/components/recipes/recipe-cook-view";
+import { RecipeCoverImage, useRecipeCover } from "~/components/recipes/recipe-cover";
 import { RecipeOriginalPhotos } from "~/components/recipes/recipe-original-photos";
 import { ShareRecipeButton } from "~/components/recipes/share-recipe-button";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
@@ -61,8 +62,9 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
     return {
       recipe,
       pantryId,
-      // Page photos are only served online.
+      // Photos are only served online.
       photos: [],
+      cover: null,
       shoppingRecipes: offline ? deserializeShoppingRecipes(offline.applied.shoppingRecipes) : [],
       oddBits: offline?.applied.oddBits ?? [],
     };
@@ -77,7 +79,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
-  const { recipe, pantryId, photos, shoppingRecipes, oddBits } = loaderData;
+  const { recipe, pantryId, photos, cover, shoppingRecipes, oddBits } = loaderData;
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -90,6 +92,7 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   const pinned = pendingPinned != null ? pendingPinned === "true" : recipe.pinned === true;
   const pinError = pinFetcher.state === "idle" ? pinFetcher.data?.error : undefined;
   const displayName = capitalizeFirst(recipe.name);
+  const coverPhoto = useRecipeCover({ pantryId, cover, recipeName: displayName });
 
   // Local-first view of the list, so the count includes adds still queued offline.
   const shopping = useShoppingLocalState(pantryId, { recipes: shoppingRecipes, oddBits });
@@ -141,6 +144,12 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
       icon: <Pin className={cn(pinned && "fill-current")} />,
       onSelect: togglePinned,
     },
+    ...(coverPhoto.hasCover
+      ? [
+          { label: "Change photo", icon: <Camera />, onSelect: coverPhoto.choose },
+          { label: "Remove photo", icon: <ImageOff />, onSelect: coverPhoto.remove },
+        ]
+      : []),
     {
       label: "Edit recipe",
       icon: <Pencil />,
@@ -153,13 +162,31 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
     <div className="flex flex-col gap-4">
       <ShoppingOfflineBanner pantryId={pantryId} />
       <header className="flex flex-col gap-3 pt-1">
-        <Link
-          className="-ml-1 inline-flex w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          to={back.to}
-        >
-          <ChevronLeft aria-hidden className="size-4" />
-          {back.label}
-        </Link>
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            className="-ml-1 inline-flex w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            to={back.to}
+          >
+            <ChevronLeft aria-hidden className="size-4" />
+            {back.label}
+          </Link>
+          {coverPhoto.hasCover ? null : (
+            <button
+              className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={coverPhoto.choose}
+              type="button"
+            >
+              <Camera aria-hidden className="size-4" />
+              Add a photo
+            </button>
+          )}
+          {coverPhoto.input}
+        </div>
+        <RecipeCoverImage
+          savedSrc={coverPhoto.savedSrc}
+          src={coverPhoto.src}
+          uploading={coverPhoto.uploading}
+        />
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6">
           <h1 className="flex items-start gap-2 text-2xl font-extrabold leading-tight tracking-tight lg:flex-1 lg:text-3xl">
             {pinned ? (

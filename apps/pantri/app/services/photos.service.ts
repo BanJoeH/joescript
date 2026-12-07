@@ -4,6 +4,7 @@ import { recipePhotos, recipes } from "~/db/schema";
 import type { Database } from "~/lib/db.server";
 import {
   ALLOWED_PHOTO_CONTENT_TYPES,
+  assertPhotoSize,
   buildPhotoStorageKey,
   extensionForContentType,
   MAX_PHOTOS_PER_IMPORT,
@@ -12,11 +13,14 @@ import {
 import type { PantriContext } from "~/services/types";
 import { newId } from "~/services/types";
 
+export type RecipePhotoKind = "page" | "dish";
+
 export type RecipePhotoRecord = {
   id: string;
   pantryId: string;
   recipeId: string | null;
   r2Key: string;
+  kind: RecipePhotoKind;
   createdAt: Date;
 };
 
@@ -26,6 +30,7 @@ function toRecord(row: typeof recipePhotos.$inferSelect): RecipePhotoRecord {
     pantryId: row.pantryId,
     recipeId: row.recipeId,
     r2Key: row.r2Key,
+    kind: row.kind,
     createdAt: row.createdAt,
   };
 }
@@ -93,7 +98,7 @@ export async function deleteRecipePhotos(
 
 export function createPhotosService({ db, userId, pantryId, photosBucket }: PantriContext) {
   return {
-    async upload(files: File[]): Promise<RecipePhotoRecord[]> {
+    async upload(files: File[], kind: RecipePhotoKind = "page"): Promise<RecipePhotoRecord[]> {
       const usable = files.filter((file) => file.size > 0);
       if (usable.length === 0) {
         return [];
@@ -104,6 +109,8 @@ export function createPhotosService({ db, userId, pantryId, photosBucket }: Pant
       }
 
       const created: RecipePhotoRecord[] = [];
+
+      for (const file of usable) assertPhotoSize(file.size);
 
       for (const file of usable) {
         const header = new Uint8Array(await file.slice(0, 16).arrayBuffer());
@@ -127,6 +134,7 @@ export function createPhotosService({ db, userId, pantryId, photosBucket }: Pant
             pantryId,
             recipeId: null,
             r2Key,
+            kind,
             createdByUserId: userId,
             createdAt: now,
             updatedAt: now,
@@ -136,7 +144,7 @@ export function createPhotosService({ db, userId, pantryId, photosBucket }: Pant
           throw error;
         }
 
-        created.push({ id, pantryId, recipeId: null, r2Key, createdAt: now });
+        created.push({ id, pantryId, recipeId: null, r2Key, kind, createdAt: now });
       }
 
       return created;
@@ -181,10 +189,75 @@ export function createPhotosService({ db, userId, pantryId, photosBucket }: Pant
       const rows = await db
         .select()
         .from(recipePhotos)
-        .where(and(eq(recipePhotos.pantryId, pantryId), eq(recipePhotos.recipeId, recipeId)))
+        .where(
+          and(
+            eq(recipePhotos.pantryId, pantryId),
+            eq(recipePhotos.recipeId, recipeId),
+            eq(recipePhotos.kind, "page"),
+          ),
+        )
         .orderBy(asc(recipePhotos.createdAt), sql`rowid`);
 
       return rows.map(toRecord);
+    },
+
+    /** The recipe's cover: its newest photo of the cooked dish, if it has one. */
+    async getCover(recipeId: string): Promise<RecipePhotoRecord | null> {
+      const [row] = await db
+        .select()
+        .from(recipePhotos)
+        .where(
+          and(
+            eq(recipePhotos.pantryId, pantryId),
+            eq(recipePhotos.recipeId, recipeId),
+            eq(recipePhotos.kind, "dish"),
+          ),
+        )
+        .orderBy(desc(recipePhotos.createdAt), desc(sql`rowid`))
+        .limit(1);
+
+      return row ? toRecord(row) : null;
+    },
+
+    /**
+     * Make `file` the recipe's cover. A recipe keeps one dish photo, so the one it
+     * replaces is deleted once the new one is stored.
+     */
+    async setCover(recipeId: string, file: File): Promise<RecipePhotoRecord | null> {
+      const [uploaded] = await this.upload([file], "dish");
+      if (!uploaded) return null;
+      await this.attachToRecipe([uploaded.id], recipeId);
+      const older = await db
+        .select({ id: recipePhotos.id, r2Key: recipePhotos.r2Key })
+        .from(recipePhotos)
+        .where(
+          and(
+            eq(recipePhotos.pantryId, pantryId),
+            eq(recipePhotos.recipeId, recipeId),
+            eq(recipePhotos.kind, "dish"),
+          ),
+        );
+      await deletePhotoRows(
+        db,
+        photosBucket,
+        older.filter((row) => row.id !== uploaded.id),
+      );
+      return { ...uploaded, recipeId };
+    },
+
+    /** Remove the recipe's cover. Returns false when it had none. */
+    async removeCover(recipeId: string): Promise<boolean> {
+      const rows = await db
+        .select({ id: recipePhotos.id, r2Key: recipePhotos.r2Key })
+        .from(recipePhotos)
+        .where(
+          and(
+            eq(recipePhotos.pantryId, pantryId),
+            eq(recipePhotos.recipeId, recipeId),
+            eq(recipePhotos.kind, "dish"),
+          ),
+        );
+      return (await deletePhotoRows(db, photosBucket, rows)) > 0;
     },
 
     async attachToRecipe(photoIds: string[], recipeId: string): Promise<void> {
