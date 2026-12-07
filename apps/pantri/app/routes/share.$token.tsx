@@ -9,6 +9,7 @@ import { OriginalRecipeLabel } from "~/components/recipes/recipe-original-photos
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Select } from "~/components/ui/select";
+import { capitalizeFirst } from "~/lib/display-case";
 import { pantryPath } from "~/lib/pantry-path";
 import {
   SHARE_OG_IMAGE_HEIGHT,
@@ -48,7 +49,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
   }
 
   const { recipe, url, imageUrl } = loaderData;
-  const title = `${recipe.name} · Pantri`;
+  const name = capitalizeFirst(recipe.name);
+  const title = `${name} · Pantri`;
   const description = sharedRecipeDescription(recipe);
 
   return [
@@ -57,19 +59,19 @@ export function meta({ loaderData }: Route.MetaArgs) {
     { tagName: "link" as const, rel: "canonical", href: url },
     { property: "og:site_name", content: "Pantri" },
     { property: "og:locale", content: "en_GB" },
-    { property: "og:title", content: recipe.name },
+    { property: "og:title", content: name },
     { property: "og:description", content: description },
     { property: "og:type", content: "article" },
     { property: "og:url", content: url },
     { property: "og:image", content: imageUrl },
-    { property: "og:image:alt", content: recipe.name },
+    { property: "og:image:alt", content: name },
     { property: "og:image:width", content: String(SHARE_OG_IMAGE_WIDTH) },
     { property: "og:image:height", content: String(SHARE_OG_IMAGE_HEIGHT) },
     { name: "twitter:card", content: "summary_large_image" },
-    { name: "twitter:title", content: recipe.name },
+    { name: "twitter:title", content: name },
     { name: "twitter:description", content: description },
     { name: "twitter:image", content: imageUrl },
-    { name: "twitter:image:alt", content: recipe.name },
+    { name: "twitter:image:alt", content: name },
   ];
 }
 
@@ -89,7 +91,7 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
               Shared recipe
             </p>
             <h1 className="text-2xl font-semibold leading-snug tracking-tight sm:text-[1.75rem]">
-              {recipe.name}
+              {capitalizeFirst(recipe.name)}
             </h1>
             <p className="text-sm text-muted-foreground">{sharedRecipeMeta(recipe)}</p>
           </div>
