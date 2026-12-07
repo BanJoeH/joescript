@@ -16,7 +16,7 @@
     "typecheck": "pnpm -r typecheck"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.0.0",
+    "@biomejs/biome": "^2.6.10",
     "typescript": "^7.0.2"
   },
   "packageManager": "pnpm@11.7.0",
