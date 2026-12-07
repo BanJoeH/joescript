@@ -314,6 +314,14 @@ pnpm exec wrangler secret put MONZO_SHEET_ID
 pnpm exec wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON  # paste the whole key file
 ```
 
+- Secrets belong to one Worker, picked by the `wrangler.jsonc` in the folder
+  you run from: `ledger-dev` without a flag, `ledger-prod` with
+  `--env production`. Run from `apps/ledger`, and check the Worker name wrangler
+  prints before pasting.
+- Before the first deploy the Workers don't exist yet: answer yes when wrangler
+  offers to create one. The first deploy fills it in and keeps the secrets.
+- Check with `pnpm exec wrangler secret list` (and `--env production`): eight
+  names each.
 - Use a **different** `BETTER_AUTH_SECRET` and `LEDGER_ENCRYPTION_KEY` for dev
   and production.
 - Save both encryption keys in your password manager now. Backups and the
