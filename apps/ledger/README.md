@@ -263,8 +263,9 @@ account email, in case the sheet needs sharing again.
 ### Cloudflare Access
 
 1. Zero Trust dashboard → choose a team name → Free plan.
-2. Settings → Authentication → add **One-time PIN** (or Google as an identity
-   provider, if you prefer).
+2. Integrations → Identity providers → **Add new identity provider** →
+   **One-time PIN**. New organisations don't get it automatically. (Google as
+   an identity provider works too, if you prefer.)
 3. Access → Applications → Add → **Self-hosted**: hostnames
    `ledger.joescript.io` and `ledger-dev.joescript.io`, whole site (no path).
    Policy **Allow** → Include → Emails → your email. Session duration: 1 month.
