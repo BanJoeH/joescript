@@ -394,6 +394,7 @@ pnpm db:studio           # browse ledger-dev
 | Symptom | Cause |
 |---------|-------|
 | 503 "Ledger is not configured" | `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` are empty in `wrangler.jsonc` |
+| After the Access PIN, you land on the other site (e.g. prod instead of dev) | One Access application covers both hostnames and returns you to its first one. Go to the right address yourself; your Access session already covers it. To fix: one Access application per hostname, with dev's AUD tag in the dev `vars` block |
 | 403 "Forbidden" | No valid Access token, the wrong AUD tag, or an email that is not on the allow list |
 | 500 on every page after a deploy | A Worker secret is missing; `wrangler tail` names it |
 | Google says "access blocked" | Your account is not a test user on the OAuth consent screen |
