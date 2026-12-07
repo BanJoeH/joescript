@@ -4,8 +4,27 @@ type RuleSummaryProps = {
   rule: Pick<RuleDefinition, "categories" | "pattern" | "excludePattern" | "caseInsensitive">;
 };
 
-function Code({ children }: { children: React.ReactNode }) {
-  return <code className="rounded bg-muted px-1 text-foreground">{children}</code>;
+/**
+ * A pattern has no spaces, so on a phone it would not wrap and would widen the
+ * page. Offer a break after each `|`, and anywhere as a last resort.
+ */
+function Pattern({ value }: { value: string }) {
+  const parts = value.split("|");
+  return (
+    <code className="rounded bg-muted px-1 text-foreground [overflow-wrap:anywhere]">
+      {parts.map((part, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: parts are positional and never reorder.
+        <span key={index}>
+          {part}
+          {index < parts.length - 1 ? (
+            <>
+              |<wbr />
+            </>
+          ) : null}
+        </span>
+      ))}
+    </code>
+  );
 }
 
 /** One line in words: "Category Bills or payee matches X, except Y". */
@@ -22,13 +41,13 @@ export function RuleSummary({ rule }: RuleSummaryProps) {
       {hasCategories && rule.pattern ? " or " : null}
       {rule.pattern ? (
         <>
-          {hasCategories ? "payee" : "Payee"} matches <Code>{rule.pattern}</Code>
+          {hasCategories ? "payee" : "Payee"} matches <Pattern value={rule.pattern} />
           {rule.caseInsensitive ? " (any case)" : ""}
         </>
       ) : null}
       {rule.excludePattern ? (
         <>
-          , except <Code>{rule.excludePattern}</Code>
+          , except <Pattern value={rule.excludePattern} />
         </>
       ) : null}
     </p>
