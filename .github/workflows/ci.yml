@@ -5,37 +5,50 @@ on:
     branches: [dev, main]
   pull_request:
     branches: [dev, main]
-  # Deploy workflows call this and only deploy when it passes.
+  # Deploy workflows call this and only deploy when every job passes.
   workflow_call:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs run side by side; each one installs dependencies itself (pnpm's store is cached).
 jobs:
   check:
+    name: Lint and typecheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-
       - uses: pnpm/action-setup@v6
-
       - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # `pnpm typecheck` runs each app's codegen (wrangler types + react-router typegen)
-      # before tsc, so no separate type-generation step is needed.
       - name: Lint and format
         run: pnpm check
 
+      # `pnpm typecheck` runs each app's codegen (wrangler types + react-router typegen)
+      # before tsc, so no separate type-generation step is needed.
       - name: Typecheck
         run: pnpm typecheck
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Test
         run: |
@@ -45,20 +58,47 @@ jobs:
           pnpm --filter @joescript/pantri test
           pnpm --filter @joescript/website test
 
+  smoke:
+    name: Browser smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The Playwright configs use the runner's own Chrome in CI (channel "chrome"), so
+      # there's no `playwright install --with-deps`: its apt downloads were slow and erratic.
+      - name: Check Chrome is on the runner
+        run: google-chrome --version
+
       - name: Website smoke test
-        run: |
-          pnpm --filter @joescript/website exec playwright install --with-deps chromium
-          pnpm --filter @joescript/website test:e2e
+        run: pnpm --filter @joescript/website test:e2e
 
       - name: Pantri offline shell smoke
-        run: |
-          pnpm --filter @joescript/pantri exec playwright install --with-deps chromium
-          pnpm --filter @joescript/pantri test:e2e
+        run: pnpm --filter @joescript/pantri test:e2e
 
       - name: Ledger signed-out smoke
-        run: |
-          pnpm --filter @joescript/ledger exec playwright install --with-deps chromium
-          pnpm --filter @joescript/ledger test:e2e
+        run: pnpm --filter @joescript/ledger test:e2e
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
 
       - name: Build
         run: pnpm build
