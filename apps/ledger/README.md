@@ -262,16 +262,34 @@ account email, in case the sheet needs sharing again.
 
 ### Cloudflare Access
 
-1. Zero Trust dashboard → choose a team name → Free plan.
-2. Integrations → Identity providers → **Add new identity provider** →
-   **One-time PIN**. New organisations don't get it automatically. (Google as
-   an identity provider works too, if you prefer.)
-3. Access → Applications → Add → **Self-hosted**: hostnames
-   `ledger.joescript.io` and `ledger-dev.joescript.io`, whole site (no path).
-   Policy **Allow** → Include → Emails → your email. Session duration: 1 month.
-4. Copy the team domain (`<team>.cloudflareaccess.com`) and the application's
-   **AUD tag** (Overview tab) into `ACCESS_TEAM_DOMAIN` / `ACCESS_AUD` in both
-   `vars` blocks of `wrangler.jsonc`. These are identifiers, not secrets.
+One Access application covers both sites. Menu names are as of December 2026;
+Cloudflare moves them now and then.
+
+1. **Zero Trust organisation.** Zero Trust → choose a team name → Free plan.
+   If the account already has one (for another app), use it: a Cloudflare
+   account has a single team domain.
+2. **Login method.** Integrations → Identity providers → **Add new identity
+   provider** → **One-time PIN**. New organisations don't get it automatically.
+   An account has one One-time PIN provider, shared by every application; if
+   one is already listed, whatever its name, use it.
+3. **Application.** Access controls → Applications → **Add an application** →
+   **Self-hosted**:
+   - **Add public hostname** twice: `ledger.joescript.io` and
+     `ledger-dev.joescript.io`, with no path, so the whole site is covered.
+   - **Policy:** create one (or pick a reusable one from Access controls →
+     Policies): action **Allow**, Include → **Emails** → your email.
+   - **Login methods:** the One-time PIN provider. With only one, turn on
+     instant authentication to skip the chooser.
+   - **Session duration:** 1 month.
+   - Don't use the one-click "Cloudflare Access" toggle in the Worker's own
+     settings: it protects `workers.dev` and preview URLs, which Ledger turns
+     off (`workers_dev` and `preview_urls` are `false` in `wrangler.jsonc`).
+4. **Identifiers into `wrangler.jsonc`**, in both `vars` blocks, then commit.
+   They are identifiers, not secrets.
+   - `ACCESS_TEAM_DOMAIN`: from Zero Trust → Settings (team name and domain),
+     e.g. `joescript.cloudflareaccess.com`. With or without `https://`.
+   - `ACCESS_AUD`: the application's **Application Audience (AUD) Tag**, from
+     the application → Edit → Additional settings. A 64-character hex string.
 
 The Worker checks the Access token itself (signature, audience, issuer, expiry)
 and the email against Ledger's allow list. Adding someone means adding them in
