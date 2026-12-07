@@ -35,8 +35,8 @@
     "ENFORCE_ACCESS": "true",
     // From Zero Trust → Settings → Custom Pages (team domain) and the Access
     // application's Overview tab (AUD tag). Not secret.
-    "ACCESS_TEAM_DOMAIN": "",
-    "ACCESS_AUD": ""
+    "ACCESS_TEAM_DOMAIN": "joescript.cloudflareaccess.com",
+    "ACCESS_AUD": "bc7d4dceca2c2bb2ed91d82ec60bbb7d15742041ffcb2e2061a48ef36b972bad"
   },
   "env": {
     "production": {
@@ -58,8 +58,8 @@
       "vars": {
         "BETTER_AUTH_URL": "https://ledger.joescript.io",
         "ENFORCE_ACCESS": "true",
-        "ACCESS_TEAM_DOMAIN": "",
-        "ACCESS_AUD": ""
+        "ACCESS_TEAM_DOMAIN": "joescript.cloudflareaccess.com",
+        "ACCESS_AUD": "bc7d4dceca2c2bb2ed91d82ec60bbb7d15742041ffcb2e2061a48ef36b972bad"
       }
     }
   }
