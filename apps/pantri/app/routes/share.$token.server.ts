@@ -108,6 +108,12 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   try {
     const created = await pantri.recipes.create(sharedRecipeToCreateInput(recipe));
+    if (recipe.coverKey) {
+      // The photo comes too; if copying it fails, the recipe still imports without it.
+      await pantri.photos.copyCover(created.id, recipe.coverKey).catch((error) => {
+        console.error("Could not copy shared recipe photo", error);
+      });
+    }
     await notifyPantryMutation(context, getWorkerEnv());
     throw redirect(pantryPath(context.pantryId, `recipes/${created.id}`));
   } catch (error) {

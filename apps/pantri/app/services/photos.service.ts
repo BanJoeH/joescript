@@ -269,6 +269,47 @@ export function createPhotosService({ db, userId, pantryId, photosBucket }: Pant
       return { ...uploaded, recipeId };
     },
 
+    /**
+     * Give the recipe a copy of a cover stored elsewhere (a shared recipe's, when someone
+     * adds it to their pantry), small copy included. Null when the source is gone.
+     */
+    async copyCover(recipeId: string, sourceKey: string): Promise<RecipePhotoRecord | null> {
+      const source = await photosBucket.get(sourceKey);
+      if (!source) return null;
+      const contentType = ALLOWED_PHOTO_CONTENT_TYPES.find(
+        (type) => type === source.httpMetadata?.contentType,
+      );
+      if (!contentType) return null;
+
+      const id = newId();
+      const r2Key = buildPhotoStorageKey(pantryId, id, extensionForContentType(contentType));
+      await photosBucket.put(r2Key, await source.arrayBuffer(), { httpMetadata: { contentType } });
+      const thumb = await photosBucket.get(photoThumbKey(sourceKey));
+      if (thumb) {
+        await photosBucket.put(photoThumbKey(r2Key), await thumb.arrayBuffer(), {
+          httpMetadata: thumb.httpMetadata,
+        });
+      }
+
+      const now = new Date();
+      try {
+        await db.insert(recipePhotos).values({
+          id,
+          pantryId,
+          recipeId,
+          r2Key,
+          kind: "dish",
+          createdByUserId: userId,
+          createdAt: now,
+          updatedAt: now,
+        });
+      } catch (error) {
+        await deleteObjects(photosBucket, [r2Key, photoThumbKey(r2Key)]);
+        throw error;
+      }
+      return { id, pantryId, recipeId, r2Key, kind: "dish", createdAt: now };
+    },
+
     /** Remove the recipe's cover. Returns false when it had none. */
     async removeCover(recipeId: string): Promise<boolean> {
       const rows = await db

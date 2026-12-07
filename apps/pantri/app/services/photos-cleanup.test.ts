@@ -29,6 +29,13 @@ function fakeBucket() {
     async put(key: string) {
       objects.add(key);
     },
+    async get(key: string) {
+      if (!objects.has(key)) return null;
+      return {
+        arrayBuffer: async () => new ArrayBuffer(4),
+        httpMetadata: { contentType: "image/jpeg" },
+      };
+    },
     async delete(keys: string | string[]) {
       for (const key of Array.isArray(keys) ? keys : [keys]) objects.delete(key);
     },
@@ -171,6 +178,26 @@ describe("cover photos", () => {
     expect(second?.id).not.toBe(first?.id);
     expect(store.objects.has(first?.r2Key ?? "")).toBe(false);
     expect(store.objects.has(firstThumb)).toBe(false);
+  });
+
+  it("copies a cover from another pantry, small copy included", async () => {
+    await addPhoto("shared", OTHER, "stew", NOW, "dish");
+    store.objects.add(`${OTHER}/shared-thumb`);
+
+    const copy = await createPhotosService(context()).copyCover("dhal", `${OTHER}/shared.jpg`);
+
+    expect(copy).toMatchObject({ recipeId: "dhal", kind: "dish", pantryId: PANTRY });
+    expect(copy?.r2Key.startsWith(`${PANTRY}/`)).toBe(true);
+    expect(store.objects.has(copy?.r2Key ?? "")).toBe(true);
+    expect(store.objects.has(`${copy?.r2Key.replace(/\.jpg$/, "")}-thumb`)).toBe(true);
+    expect((await createPhotosService(context()).getCover("dhal"))?.id).toBe(copy?.id);
+    // The original stays with its own recipe.
+    expect(store.objects.has(`${OTHER}/shared.jpg`)).toBe(true);
+  });
+
+  it("copies nothing when the shared photo is gone", async () => {
+    expect(await createPhotosService(context()).copyCover("dhal", `${OTHER}/gone.jpg`)).toBeNull();
+    expect(await photoIds()).toEqual([]);
   });
 
   it("removes only the cover", async () => {
