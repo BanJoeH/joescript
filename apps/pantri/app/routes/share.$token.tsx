@@ -5,6 +5,7 @@ import { Form } from "react-router";
 import { Link } from "~/components/link";
 import { PantriBrand } from "~/components/pantri-brand";
 import { type CookViewRecipe, RecipeCookView } from "~/components/recipes/recipe-cook-view";
+import { RecipeCoverImage } from "~/components/recipes/recipe-cover";
 import { OriginalRecipeLabel } from "~/components/recipes/recipe-original-photos";
 import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
@@ -76,7 +77,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function SharedRecipePage({ loaderData, actionData }: Route.ComponentProps) {
-  const { recipe, token, signedIn, pantries, homePantryId, existing } = loaderData;
+  const { recipe, coverUrl, token, signedIn, pantries, homePantryId, existing } = loaderData;
   const cookRecipe = toCookRecipe(token, recipe);
   const sharePath = `/r/${token}`;
   const defaultPantryId = homePantryId ?? pantries[0]?.id ?? "";
@@ -86,6 +87,7 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
       <main className="mx-auto flex min-h-screen w-full max-w-xl flex-col px-4 pb-[calc(var(--fixed-bottom-bar,calc(5.5rem+env(safe-area-inset-bottom)))+1rem)] pt-5 sm:px-6">
         <header className="mb-6 flex flex-col gap-5">
           <PantriBrand iconClassName="size-7" titleClassName="text-base tracking-[0.16em]" />
+          <RecipeCoverImage className="lg:aspect-[16/9] lg:h-auto" src={coverUrl} />
           <div className="space-y-2">
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted-foreground">
               Shared recipe

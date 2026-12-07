@@ -25,6 +25,8 @@ export const sharedRecipePayloadSchema = z.object({
   ingredients: recipeIngredientsSchema,
   steps: recipeStepsSchema,
   updatedAt: z.string().datetime({ offset: true }),
+  /** Storage key of the recipe's dish photo. Server-only: never sent to the page. */
+  coverKey: z.string().min(1).nullish(),
 });
 
 export type SharedRecipePayload = z.infer<typeof sharedRecipePayloadSchema>;
@@ -60,6 +62,11 @@ export function shareOgImagePath(token: string, updatedAt: string): string {
   return `/r/${token}/og.png?v=${version}`;
 }
 
+/** The shared recipe's dish photo, versioned like the OG image. */
+export function shareCoverPath(token: string, updatedAt: string): string {
+  return `/r/${token}/photo?v=${encodeURIComponent(updatedAt)}`;
+}
+
 export function buildShareOgImageUrl(baseUrl: string, token: string, updatedAt: string): string {
   const origin = baseUrl.replace(/\/+$/, "");
   return `${origin}${shareOgImagePath(token, updatedAt)}`;
@@ -76,6 +83,7 @@ export function toSharedRecipePayload(input: {
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
   updatedAt: Date | string;
+  coverKey?: string | null;
 }): SharedRecipePayload {
   const updatedAt =
     input.updatedAt instanceof Date ? input.updatedAt.toISOString() : input.updatedAt;
@@ -89,6 +97,7 @@ export function toSharedRecipePayload(input: {
     ingredients: parseRecipeIngredients(input.ingredients),
     steps: parseRecipeSteps(input.steps),
     updatedAt,
+    coverKey: input.coverKey ?? null,
   });
 }
 

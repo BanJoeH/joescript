@@ -5,6 +5,7 @@ import { CustomFont, ImageResponse } from "cf-workers-og/workerd/html";
 
 import poppinsExtraBoldUrl from "~/assets/fonts/Poppins-ExtraBold.ttf?inline";
 import poppinsSemiBoldUrl from "~/assets/fonts/Poppins-SemiBold.ttf?inline";
+import { photoThumbKey } from "~/lib/photos.server";
 import { getSharedRecipe, SHARE_OG_IMAGE_HEIGHT, SHARE_OG_IMAGE_WIDTH } from "~/lib/recipe-share";
 import { buildShareOgHtml } from "~/lib/recipe-share-og";
 
@@ -32,6 +33,29 @@ async function loadOgFonts(): Promise<CustomFont[]> {
   return fontsPromise;
 }
 
+/**
+ * The dish photo as a data URI, from its 800px copy so the render never decodes the
+ * full-size photo. Covers saved before small copies existed fall back to the full one.
+ * Null (the plain card) when there's no photo or it can't be read.
+ */
+async function coverDataUri(coverKey: string | null | undefined): Promise<string | null> {
+  if (!coverKey) return null;
+  try {
+    const object =
+      (await env.PHOTOS.get(photoThumbKey(coverKey))) ?? (await env.PHOTOS.get(coverKey));
+    if (!object) return null;
+    const contentType = object.httpMetadata?.contentType ?? "image/jpeg";
+    const bytes = new Uint8Array(await object.arrayBuffer());
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+      binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return `data:${contentType};base64,${btoa(binary)}`;
+  } catch {
+    return null;
+  }
+}
+
 export async function loader({ params }: Route.LoaderArgs) {
   const recipe = await getSharedRecipe(env.RECIPE_SHARES, params.token);
   if (!recipe) {
@@ -39,11 +63,12 @@ export async function loader({ params }: Route.LoaderArgs) {
   }
 
   const host = new URL(env.BETTER_AUTH_URL).host;
-  const fonts = await loadOgFonts();
+  const [fonts, photoSrc] = await Promise.all([loadOgFonts(), coverDataUri(recipe.coverKey)]);
   const html = buildShareOgHtml({
     host,
     recipeName: recipe.name,
     description: recipe.description,
+    photoSrc,
   });
 
   return ImageResponse.create(html, {

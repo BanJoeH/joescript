@@ -112,8 +112,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (!recipe) return { error: "Recipe not found." };
       const file = formData.get("photo");
       if (!(file instanceof File) || file.size === 0) return { error: "Choose a photo." };
-      const cover = await pantri.photos.setCover(recipe.id, file);
+      const thumb = formData.get("thumb");
+      const cover = await pantri.photos.setCover(
+        recipe.id,
+        file,
+        thumb instanceof File ? thumb : null,
+      );
       if (!cover) return { error: "Choose a photo." };
+      await pantri.recipes.coverChanged(recipe.id);
       await notifyPantryMutation(context, getWorkerEnv());
       return { coverSet: true as const };
     } catch (error) {
@@ -123,7 +129,9 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (intent === "remove-cover") {
     try {
-      await pantri.photos.removeCover(params.recipeId);
+      if (await pantri.photos.removeCover(params.recipeId)) {
+        await pantri.recipes.coverChanged(params.recipeId);
+      }
       await notifyPantryMutation(context, getWorkerEnv());
       return { coverRemoved: true as const };
     } catch (error) {

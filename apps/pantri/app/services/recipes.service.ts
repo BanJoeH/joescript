@@ -21,7 +21,7 @@ import {
   putSharedRecipe,
   toSharedRecipePayload,
 } from "~/lib/recipe-share";
-import { deleteRecipePhotos } from "~/services/photos.service";
+import { deleteRecipePhotos, findRecipeCover } from "~/services/photos.service";
 import type { PantriContext } from "~/services/types";
 import { newId } from "~/services/types";
 
@@ -83,6 +83,7 @@ export function createRecipesService({
   const scope = and(eq(recipes.pantryId, pantryId), isNull(recipes.deletedAt));
 
   async function writeSharePayload(record: RecipeRecord, token: string) {
+    const cover = await findRecipeCover(db, pantryId, record.id);
     await putSharedRecipe(
       recipeShares,
       token,
@@ -94,6 +95,7 @@ export function createRecipesService({
         ingredients: record.ingredients,
         steps: record.steps,
         updatedAt: record.updatedAt,
+        coverKey: cover?.r2Key ?? null,
       }),
     );
   }
@@ -214,6 +216,18 @@ export function createRecipesService({
       if (!record?.shareToken) return false;
       await writeSharePayload(record, record.shareToken);
       return true;
+    },
+
+    /**
+     * The cover photo changed: counts as a change to the recipe, so the shared copy and
+     * its preview image (both versioned by updatedAt) pick up the new photo.
+     */
+    async coverChanged(recipeId: string): Promise<void> {
+      await db
+        .update(recipes)
+        .set({ updatedAt: new Date() })
+        .where(and(eq(recipes.id, recipeId), scope));
+      await this.publishShare(recipeId);
     },
 
     async unshare(recipeId: string): Promise<boolean> {

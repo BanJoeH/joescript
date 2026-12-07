@@ -42,6 +42,14 @@ export function buildPhotoStorageKey(pantryId: string, photoId: string, ext: str
   return `${pantryId}/${photoId}.${ext}`;
 }
 
+/**
+ * Where a cover's small copy (800px) is stored, beside the full photo. The share preview
+ * image and list tiles use it so they never decode the full-size photo.
+ */
+export function photoThumbKey(r2Key: string) {
+  return `${r2Key.replace(/\.[a-z]+$/, "")}-thumb`;
+}
+
 export function assertPhotoSize(byteSize: number) {
   if (byteSize > MAX_PHOTO_BYTES) {
     throw new Error(`Each photo must be ${MAX_PHOTO_BYTES / (1024 * 1024)} MB or smaller.`);
