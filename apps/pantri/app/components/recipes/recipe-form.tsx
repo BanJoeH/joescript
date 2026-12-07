@@ -29,6 +29,7 @@ import {
   saveRecipeDraft,
   subscribeRecipeDrafts,
 } from "~/lib/recipe-draft";
+import { RECIPE_BOOK_MAX_LENGTH, RECIPE_PAGE_MAX_LENGTH } from "~/lib/recipe-limits";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 
 type IngredientRow = RecipeIngredient & { key: string };
@@ -40,6 +41,8 @@ export const emptyRecipeFormDefaultValues: RecipeFormDefaultValues = {
   name: "",
   description: "",
   link: "",
+  book: "",
+  page: "",
   servings: "",
   ingredients: [],
   steps: [],
@@ -64,6 +67,8 @@ type RecipeFormProps = {
   defaultValues: RecipeFormDefaultValues;
   submitLabel: string;
   error?: string;
+  /** Cookbook titles already used in this pantry, suggested in the Cookbook field. */
+  books?: string[];
   /** Where to post the Link field to read the recipe from it (new recipes only). */
   importLinkAction?: string;
   /**
@@ -177,6 +182,7 @@ function RecipeFormFields({
   submitLabel,
   error,
   importLinkAction,
+  books = [],
   notice,
   onSubmit,
   onValuesChange,
@@ -210,6 +216,8 @@ function RecipeFormFields({
       name: text("name"),
       description: text("description"),
       link: text("link"),
+      book: text("book"),
+      page: text("page"),
       servings: text("servings"),
       ingredients: rows.ingredients.map(({ key: _key, ...ingredient }) => ingredient),
       steps: rows.steps.map((row, order) => ({ order, text: row.text })),
@@ -426,6 +434,39 @@ function RecipeFormFields({
                 name="servings"
                 placeholder="4"
                 type="number"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-[1fr_6rem] gap-4">
+            <div className="space-y-2">
+              <Label htmlFor={`${formId}-book`}>Cookbook (optional)</Label>
+              <Input
+                autoComplete="off"
+                defaultValue={defaultValues.book}
+                id={`${formId}-book`}
+                list={books.length > 0 ? `${formId}-books` : undefined}
+                maxLength={RECIPE_BOOK_MAX_LENGTH}
+                name="book"
+                placeholder="Ottolenghi Simple"
+              />
+              {books.length > 0 ? (
+                <datalist id={`${formId}-books`}>
+                  {books.map((book) => (
+                    <option key={book} value={book} />
+                  ))}
+                </datalist>
+              ) : null}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor={`${formId}-page`}>Page</Label>
+              <Input
+                autoComplete="off"
+                defaultValue={defaultValues.page}
+                id={`${formId}-page`}
+                inputMode="numeric"
+                maxLength={RECIPE_PAGE_MAX_LENGTH}
+                name="page"
+                placeholder="97"
               />
             </div>
           </div>

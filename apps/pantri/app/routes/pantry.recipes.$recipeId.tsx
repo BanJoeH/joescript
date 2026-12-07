@@ -246,7 +246,15 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
 
       <RecipeCookView
         key={recipe.id}
-        original={<RecipeOriginalPhotos link={recipe.link} pantryId={pantryId} photos={photos} />}
+        original={
+          <RecipeOriginalPhotos
+            book={recipe.book}
+            link={recipe.link}
+            page={recipe.page}
+            pantryId={pantryId}
+            photos={photos}
+          />
+        }
         recipe={recipe}
       />
     </div>

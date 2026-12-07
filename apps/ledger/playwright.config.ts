@@ -15,6 +15,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     ...devices["Desktop Chrome"],
+    // CI uses the Chrome already on the GitHub runner, so it skips downloading a browser and its system packages.
+    channel: process.env.CI ? "chrome" : undefined,
   },
   webServer: {
     command: `pnpm run build && pnpm exec vite preview --port ${PORT} --strictPort`,

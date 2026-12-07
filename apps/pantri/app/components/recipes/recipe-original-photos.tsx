@@ -1,4 +1,12 @@
-import { ChevronLeft, ChevronRight, ExternalLink, ImagePlus, Loader2, X } from "lucide-react";
+import {
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  ImagePlus,
+  Loader2,
+  X,
+} from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
@@ -6,6 +14,7 @@ import { useFetcherSuccessToast, useToast } from "~/components/toast";
 import { Button } from "~/components/ui/button";
 import { pantryPath } from "~/lib/pantry-path";
 import { MAX_PHOTOS_PER_IMPORT } from "~/lib/photos";
+import { formatRecipeSource } from "~/lib/recipe-source";
 import { resizeImageFiles } from "~/lib/resize-image";
 import { cn } from "~/lib/utils";
 
@@ -24,11 +33,28 @@ function sourceHost(link: string): string {
   }
 }
 
-/** "Original recipe" and the source site, or a hint when there's no link. */
-export function OriginalRecipeLabel({ link, hint }: { link?: string | null; hint?: string }) {
+/** "Original recipe", then the cookbook and page and the source site, or a hint when there's neither. */
+export function OriginalRecipeLabel({
+  link,
+  book,
+  page,
+  hint,
+}: {
+  link?: string | null;
+  book?: string | null;
+  page?: string | null;
+  hint?: string;
+}) {
+  const source = formatRecipeSource(book, page);
   return (
     <div className="min-w-0 text-sm leading-snug">
       <p className="font-semibold">Original recipe</p>
+      {source ? (
+        <p className="flex min-w-0 items-center gap-1 text-muted-foreground">
+          <BookOpen aria-hidden className="size-3.5 shrink-0" />
+          <span className="truncate">{source}</span>
+        </p>
+      ) : null}
       {link ? (
         <a
           className="flex min-w-0 items-center gap-1 text-muted-foreground underline underline-offset-2 hover:text-foreground"
@@ -39,7 +65,7 @@ export function OriginalRecipeLabel({ link, hint }: { link?: string | null; hint
           <span className="truncate">{sourceHost(link)}</span>
           <ExternalLink aria-hidden className="size-3.5 shrink-0" />
         </a>
-      ) : hint ? (
+      ) : hint && !source ? (
         <p className="text-muted-foreground">{hint}</p>
       ) : null}
     </div>
@@ -54,11 +80,15 @@ export function RecipeOriginalPhotos({
   pantryId,
   photos,
   link,
+  book,
+  page,
   readOnly = false,
 }: {
   pantryId: string;
   photos: RecipePhoto[];
   link?: string | null;
+  book?: string | null;
+  page?: string | null;
   readOnly?: boolean;
 }) {
   const { toast } = useToast();
@@ -107,7 +137,7 @@ export function RecipeOriginalPhotos({
     return pantryPath(pantryId, `photos/${photo.id}`);
   }
 
-  if (photos.length === 0 && !link && readOnly) return null;
+  if (photos.length === 0 && !link && !formatRecipeSource(book, page) && readOnly) return null;
 
   const shown = photos.slice(0, MAX_THUMBNAILS);
   const hidden = photos.length - shown.length;
@@ -182,8 +212,10 @@ export function RecipeOriginalPhotos({
       ) : null}
 
       <OriginalRecipeLabel
+        book={book}
         hint={photos.length === 0 ? "Add a photo of the page to check against." : undefined}
         link={link}
+        page={page}
       />
 
       {viewerIndex != null && photos.length > 0 ? (

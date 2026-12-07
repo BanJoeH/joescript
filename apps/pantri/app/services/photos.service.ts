@@ -117,6 +117,20 @@ export async function findRecipeCover(db: Database, pantryId: string, recipeId: 
   return row ? toRecord(row) : null;
 }
 
+/** Each recipe's cover photo id in the pantry (the newest dish photo wins). */
+export async function listRecipeCoverIds(db: Database, pantryId: string) {
+  const rows = await db
+    .select({ id: recipePhotos.id, recipeId: recipePhotos.recipeId })
+    .from(recipePhotos)
+    .where(and(eq(recipePhotos.pantryId, pantryId), eq(recipePhotos.kind, "dish")))
+    .orderBy(asc(recipePhotos.createdAt), sql`rowid`);
+  const covers = new Map<string, string>();
+  for (const row of rows) {
+    if (row.recipeId) covers.set(row.recipeId, row.id);
+  }
+  return covers;
+}
+
 /** Checks a file is a photo we accept and returns its real content type. */
 async function photoContentType(file: File) {
   assertPhotoSize(file.size);
@@ -334,11 +348,14 @@ export function createPhotosService({ db, userId, pantryId, photosBucket }: Pant
       }
     },
 
-    async getObject(photoId: string) {
+    /** The stored image; `small` prefers the cover's 800px copy when it has one. */
+    async getObject(photoId: string, { small = false }: { small?: boolean } = {}) {
       const photo = await this.get(photoId);
       if (!photo) return null;
 
-      const object = await photosBucket.get(photo.r2Key);
+      const object =
+        (small ? await photosBucket.get(photoThumbKey(photo.r2Key)) : null) ??
+        (await photosBucket.get(photo.r2Key));
       if (!object) return null;
 
       return {

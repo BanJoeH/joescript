@@ -22,6 +22,8 @@ function recipe(overrides: Partial<RecipeRecord> = {}): RecipeRecord {
     name: "Chili",
     description: null,
     link: null,
+    book: null,
+    page: null,
     servings: 4,
     ingredients: [{ name: "beef", amount: 1, unit: "lb" }],
     steps: [{ order: 0, text: "Cook" }],
@@ -79,5 +81,16 @@ describe("recipes snapshot", () => {
       updatedAt: old.updatedAt.toISOString(),
     });
     expect(restored.pinned).toBe(false);
+  });
+
+  it("reads snapshots saved before cookbook sources existed as having none", () => {
+    const { book: _book, page: _page, ...old } = recipe();
+    const restored = deserializeRecipe({
+      ...old,
+      createdAt: old.createdAt.toISOString(),
+      updatedAt: old.updatedAt.toISOString(),
+    });
+    expect(restored.book).toBeNull();
+    expect(restored.page).toBeNull();
   });
 });

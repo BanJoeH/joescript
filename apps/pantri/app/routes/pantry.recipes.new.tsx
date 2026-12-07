@@ -5,13 +5,22 @@ import { recipeDraftKey } from "~/lib/recipe-draft";
 
 import type { Route } from "./+types/pantry.recipes.new";
 
-export { action } from "./pantry.recipes.new.server";
+export { action, loader } from "./pantry.recipes.new.server";
+
+/** Book suggestions are a nicety: offline, the form still opens without them. */
+export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
+  try {
+    return await serverLoader();
+  } catch {
+    return { books: [] as string[] };
+  }
+}
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: "New recipe · Pantri" }];
 }
 
-export default function NewRecipePage({ params, actionData }: Route.ComponentProps) {
+export default function NewRecipePage({ params, loaderData, actionData }: Route.ComponentProps) {
   return (
     <div className="flex flex-col gap-6">
       <BackHeader
@@ -20,6 +29,7 @@ export default function NewRecipePage({ params, actionData }: Route.ComponentPro
       />
 
       <RecipeForm
+        books={loaderData.books}
         defaultValues={emptyRecipeFormDefaultValues}
         draftKey={recipeDraftKey(params.pantryId)}
         error={actionData?.error}

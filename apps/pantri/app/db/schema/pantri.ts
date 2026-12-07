@@ -28,6 +28,10 @@ export const recipes = sqliteTable(
     /** Optional plain-text blurb for cook/share/OG; null when unset. */
     description: text("description"),
     link: text("link"),
+    /** Cookbook title the recipe comes from, e.g. "Ottolenghi Simple". */
+    book: text("book"),
+    /** Page in that book, as text so ranges like "96-97" work. */
+    page: text("page"),
     servings: integer("servings"),
     ingredients: text("ingredients").notNull().default("[]"),
     steps: text("steps").notNull().default("[]"),
