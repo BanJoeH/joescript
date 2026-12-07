@@ -12,6 +12,8 @@ export default defineConfig({
   use: {
     baseURL: "http://127.0.0.1:4174",
     ...devices["Desktop Chrome"],
+    // CI uses the Chrome already on the GitHub runner, so it skips downloading a browser and its system packages.
+    channel: process.env.CI ? "chrome" : undefined,
   },
   webServer: {
     command: "pnpm exec serve public -l 4174",

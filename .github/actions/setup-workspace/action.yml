@@ -1,0 +1,37 @@
+name: Set up workspace
+description: >
+  Works out which apps this run checks, then installs dependencies, restoring
+  node_modules from the cache when the lockfile and package manifests are unchanged.
+  Run it after actions/checkout (with fetch-depth: 2, for pull requests).
+
+runs:
+  using: composite
+  steps:
+    - name: Work out which apps to check
+      shell: bash
+      run: .github/scripts/ci-scope.sh
+
+    - uses: pnpm/action-setup@v6
+
+    # node_modules as a whole, so an unchanged lockfile skips `pnpm install` entirely.
+    - name: Restore node_modules
+      id: modules
+      uses: actions/cache@v4
+      with:
+        path: |
+          node_modules
+          apps/*/node_modules
+        key: modules-${{ runner.os }}-node24-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json', 'apps/*/package.json') }}
+
+    # The pnpm store is only needed when there's something to install.
+    - uses: actions/setup-node@v6
+      with:
+        node-version: 24
+        cache: ${{ steps.modules.outputs.cache-hit != 'true' && 'pnpm' || '' }}
+        cache-dependency-path: pnpm-lock.yaml
+        package-manager-cache: false
+
+    - name: Install dependencies
+      if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile

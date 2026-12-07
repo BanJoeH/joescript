@@ -5,60 +5,81 @@ on:
     branches: [dev, main]
   pull_request:
     branches: [dev, main]
-  # Deploy workflows call this and only deploy when it passes.
+  # Deploy workflows call this and only deploy when every job passes.
   workflow_call:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The jobs run side by side. Each sets itself up with .github/actions/setup-workspace,
+# which also decides which apps to check: on a pull request that only touches
+# apps/<name>/, just those apps; otherwise (and on every push) all of them.
+# CI_FILTER holds the matching pnpm --filter arguments ("" for all apps).
 jobs:
   check:
+    name: Lint and typecheck
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v6
         with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-workspace
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # `pnpm typecheck` runs each app's codegen (wrangler types + react-router typegen)
-      # before tsc, so no separate type-generation step is needed.
       - name: Lint and format
         run: pnpm check
 
+      # Each app's typecheck runs its codegen (wrangler types + react-router typegen)
+      # before tsc, so no separate type-generation step is needed.
       - name: Typecheck
-        run: pnpm typecheck
+        run: pnpm -r $CI_FILTER typecheck
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-workspace
 
       - name: Test
-        run: |
-          pnpm --filter @joescript/garden test
-          pnpm --filter @joescript/ledger test
-          pnpm --filter @joescript/momentum test
-          pnpm --filter @joescript/pantri test
-          pnpm --filter @joescript/website test
+        run: pnpm -r --workspace-concurrency=1 $CI_FILTER test
+
+  smoke:
+    name: Browser smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-workspace
+
+      # The Playwright configs use the runner's own Chrome in CI (channel "chrome"), so
+      # there's no `playwright install --with-deps`: its apt downloads were slow and erratic.
+      - name: Check Chrome is on the runner
+        run: google-chrome --version
 
       - name: Website smoke test
-        run: |
-          pnpm --filter @joescript/website exec playwright install --with-deps chromium
-          pnpm --filter @joescript/website test:e2e
+        if: env.CI_APPS == 'all' || contains(format(' {0} ', env.CI_APPS), ' website ')
+        run: pnpm --filter @joescript/website test:e2e
 
       - name: Pantri offline shell smoke
-        run: |
-          pnpm --filter @joescript/pantri exec playwright install --with-deps chromium
-          pnpm --filter @joescript/pantri test:e2e
+        if: env.CI_APPS == 'all' || contains(format(' {0} ', env.CI_APPS), ' pantri ')
+        run: pnpm --filter @joescript/pantri test:e2e
 
       - name: Ledger signed-out smoke
-        run: |
-          pnpm --filter @joescript/ledger exec playwright install --with-deps chromium
-          pnpm --filter @joescript/ledger test:e2e
+        if: env.CI_APPS == 'all' || contains(format(' {0} ', env.CI_APPS), ' ledger ')
+        run: pnpm --filter @joescript/ledger test:e2e
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - uses: ./.github/actions/setup-workspace
 
       - name: Build
-        run: pnpm build
+        run: pnpm -r $CI_FILTER build
