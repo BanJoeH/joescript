@@ -5,7 +5,7 @@ import {
   Settings,
   UtensilsCrossed,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams, useRouteLoaderData } from "react-router";
 
 import { Link } from "~/components/link";
@@ -102,13 +102,17 @@ function TopNavLink({ href, label, exact, tab }: PantryNavItem) {
   );
 }
 
-/** Floating dock (phones): the current page is a labelled saffron pill, the rest are icons. */
+/**
+ * Floating dock (phones): the current page is labelled on a saffron pill, the rest are
+ * icons. The pill is one shared element behind the items (DockPill), so it slides and
+ * resizes between them while the labels open and close.
+ */
 function dockItemClassName(isActive: boolean) {
   return cn(
-    "inline-flex h-12 items-center justify-center gap-2 rounded-full text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "relative inline-flex h-12 items-center justify-center rounded-full text-sm font-semibold transition-[color,padding] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
     isActive
-      ? "bg-primary pl-3.5 pr-4.5 text-primary-foreground"
-      : "w-13 text-muted-foreground hover:text-foreground",
+      ? "pl-3.5 pr-4.5 text-primary-foreground"
+      : "px-4 text-muted-foreground hover:text-foreground",
   );
 }
 
@@ -124,8 +128,74 @@ function DockContent({
   return (
     <>
       <Icon aria-hidden className="size-5 shrink-0" strokeWidth={isActive ? 2.25 : 2} />
-      {isActive ? <span>{label}</span> : null}
+      {/* The label opens from nothing as the item becomes current (max-width: the dock's
+          labels are all well under 5rem). */}
+      <span
+        aria-hidden={!isActive}
+        className={cn(
+          "overflow-hidden whitespace-nowrap transition-[max-width,margin-left,opacity] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
+          isActive ? "ml-2 max-w-20 opacity-100" : "ml-0 max-w-0 opacity-0",
+        )}
+      >
+        {label}
+      </span>
     </>
+  );
+}
+
+/**
+ * The saffron pill behind the dock's current item. It follows that item's box: as the
+ * labels open and close, every resize moves it on, and its own transition smooths the
+ * jump from one item to the next into a slide.
+ */
+function DockPill() {
+  const pillRef = useRef<HTMLSpanElement>(null);
+
+  useLayoutEffect(() => {
+    // The dock's nav, read from the pill itself: a child's effects run before its
+    // parent's ref is attached.
+    const pill = pillRef.current;
+    const nav = pill?.parentElement;
+    if (!nav || !pill) return;
+    let placed = false;
+    const place = () => {
+      const current = nav.querySelector<HTMLElement>("[data-dock-current]");
+      if (!current) {
+        pill.style.opacity = "0";
+        return;
+      }
+      // The first placement lands without sliding in from nowhere.
+      if (!placed) pill.style.transition = "none";
+      pill.style.opacity = "1";
+      pill.style.width = `${current.offsetWidth}px`;
+      pill.style.transform = `translateX(${current.offsetLeft}px)`;
+      if (!placed) {
+        pill.getBoundingClientRect();
+        pill.style.transition = "";
+        placed = true;
+      }
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    for (const item of nav.children) observer.observe(item);
+    const mutations = new MutationObserver(place);
+    mutations.observe(nav, {
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["data-dock-current"],
+    });
+    return () => {
+      observer.disconnect();
+      mutations.disconnect();
+    };
+  }, []);
+
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute top-0 left-0 h-12 rounded-full bg-primary transition-[transform,width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none"
+      ref={pillRef}
+    />
   );
 }
 
@@ -140,6 +210,7 @@ function DockLink({ href, label, exact, icon, tab }: PantryNavItem) {
       aria-current={isActive ? "page" : undefined}
       aria-label={isActive ? undefined : label}
       className={dockItemClassName(isActive)}
+      data-dock-current={isActive ? "" : undefined}
       onClick={(event) => {
         if (isOnBaseRoute) {
           event.preventDefault();
@@ -327,13 +398,15 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
               ) : null}
             </div>
           </div>
-          <nav aria-label="Pantry" className="flex items-center justify-center gap-1">
+          <nav aria-label="Pantry" className="relative flex items-center justify-center gap-1">
+            <DockPill />
             {dock.map((item) => (
               <DockLink key={item.href} {...item} />
             ))}
             <button
               aria-label={settingsActive ? undefined : "Settings"}
               className={dockItemClassName(settingsActive)}
+              data-dock-current={settingsActive ? "" : undefined}
               onClick={() => setSettingsOpen(true)}
               type="button"
             >
