@@ -332,8 +332,10 @@ function StartShopping({ pantryId, toBuyCount }: { pantryId: string; toBuyCount:
 
   return (
     <>
-      {inDock && menuShowing ? (
-        <ShellSlotFill slot={DockActionSlot}>
+      {inDock ? (
+        // Kept in the dock on both home tabs, tucked away on Recipes, so swiping between
+        // them slides it in and out.
+        <ShellSlotFill shown={menuShowing} slot={DockActionSlot}>
           {link("h-12 whitespace-nowrap rounded-[1.25rem] px-5 text-sm")}
         </ShellSlotFill>
       ) : null}
