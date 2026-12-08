@@ -1,9 +1,9 @@
-import { Camera, ChevronLeft, ImageOff, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
+import { Camera, ImageOff, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useFetcher, useLocation, useNavigate } from "react-router";
 
+import { BackLink } from "~/components/back-header";
 import { ConfirmSheet } from "~/components/confirm-sheet";
-import { Link } from "~/components/link";
 import { RecipeCookView } from "~/components/recipes/recipe-cook-view";
 import { RecipeCoverImage, useRecipeCover } from "~/components/recipes/recipe-cover";
 import { RecipeOriginalPhotos } from "~/components/recipes/recipe-original-photos";
@@ -163,16 +163,10 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
       <ShoppingOfflineBanner pantryId={pantryId} />
       <header className="flex flex-col gap-3 pt-1">
         <div className="flex items-center justify-between gap-3">
-          <Link
-            className="-ml-1 inline-flex w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            to={back.to}
-          >
-            <ChevronLeft aria-hidden className="size-4" />
-            {back.label}
-          </Link>
+          <BackLink label={back.label} to={back.to} />
           {coverPhoto.hasCover ? null : (
             <button
-              className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="-my-2 ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               onClick={coverPhoto.choose}
               type="button"
             >
@@ -245,6 +239,7 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
       />
 
       <RecipeCookView
+        doneTo={back.to}
         key={recipe.id}
         original={
           <RecipeOriginalPhotos

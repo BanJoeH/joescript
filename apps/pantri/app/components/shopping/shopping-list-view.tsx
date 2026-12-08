@@ -1,8 +1,9 @@
 import { BookOpen, Check, ChevronDown, ExternalLink, Plus, ShoppingCart, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-
+import { useLocation } from "react-router";
 import { Link } from "~/components/link";
 import { QuantityInput } from "~/components/recipes/quantity-input";
+import { DockActionSlot, ShellSlotFill, useHasShellSlot } from "~/components/shell-slot";
 import { ShoppingGotItSection } from "~/components/shopping/shopping-got-it-section";
 import { TickRow } from "~/components/shopping/tick-row";
 import { Button } from "~/components/ui/button";
@@ -303,20 +304,48 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
         </CardList>
       </section>
 
-      {isEmpty ? null : (
-        // On a phone it floats just above the dock, the list scrolling behind both; on
-        // desktop it's pinned to the bottom with the list fading out behind it.
-        <div className="pointer-events-none sticky bottom-[calc(var(--fixed-bottom-bar,0px)+0.5rem)] z-10 mt-auto -mx-1 px-1 pt-3 md:bottom-0 md:bg-linear-to-t md:from-background md:from-60% md:to-transparent md:pt-8 md:pb-2">
-          <Link
-            className="pointer-events-auto flex h-12 items-center justify-center gap-2 rounded-xl bg-primary text-base font-semibold text-primary-foreground shadow-lg hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            to={pantryPath(pantryId, "shopping/sorted")}
-          >
-            <ShoppingCart aria-hidden className="size-5" />
-            {toBuyCount > 0 ? `Start shopping · ${toBuyCount} to buy` : "Start shopping"}
-          </Link>
-        </div>
-      )}
+      {isEmpty ? null : <StartShopping pantryId={pantryId} toBuyCount={toBuyCount} />}
     </div>
+  );
+}
+
+/**
+ * On a phone, Start shopping joins the top of the dock as one floating panel, while the
+ * Menu tab is showing. On desktop it's pinned to the bottom, the list fading out behind it.
+ */
+function StartShopping({ pantryId, toBuyCount }: { pantryId: string; toBuyCount: number }) {
+  const location = useLocation();
+  const inDock = useHasShellSlot(DockActionSlot);
+  const menuShowing = location.pathname.replace(/\/$/, "") === pantryPath(pantryId, "shopping");
+  const link = (className: string) => (
+    <Link
+      className={cn(
+        "pointer-events-auto flex items-center justify-center gap-2 bg-primary font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        className,
+      )}
+      to={pantryPath(pantryId, "shopping/sorted")}
+    >
+      <ShoppingCart aria-hidden className="size-5" />
+      {toBuyCount > 0 ? `Start shopping · ${toBuyCount} to buy` : "Start shopping"}
+    </Link>
+  );
+
+  return (
+    <>
+      {inDock && menuShowing ? (
+        <ShellSlotFill slot={DockActionSlot}>
+          {link("h-12 whitespace-nowrap rounded-[1.25rem] px-5 text-sm")}
+        </ShellSlotFill>
+      ) : null}
+      <div
+        className={cn(
+          "pointer-events-none sticky bottom-0 z-10 mt-auto -mx-1 bg-linear-to-t from-background from-60% to-transparent px-1 pt-8 pb-2",
+          inDock && "hidden md:block",
+        )}
+      >
+        {link("h-12 rounded-xl text-base shadow-lg")}
+      </div>
+    </>
   );
 }
 
