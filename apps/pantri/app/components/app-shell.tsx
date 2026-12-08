@@ -8,10 +8,10 @@ import {
 import { useCallback, useMemo, useState } from "react";
 import { useLocation, useParams, useRouteLoaderData } from "react-router";
 
-import { DockActionProvider } from "~/components/dock-action";
 import { Link } from "~/components/link";
 import { PantriBrand } from "~/components/pantri-brand";
 import { SettingsSheet } from "~/components/settings-sheet";
+import { DockActionSlot, HeaderBackSlot } from "~/components/shell-slot";
 import {
   type HomeTab,
   HomeTabScrollProvider,
@@ -198,6 +198,13 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     () => ({ node: dock ? actionSlot : null, setShown: setActionShown }),
     [dock, actionSlot],
   );
+  // Without the dock, the page's back link moves into the fixed header on a phone.
+  const [backSlot, setBackSlot] = useState<HTMLDivElement | null>(null);
+  const [backShown, setBackShown] = useState(false);
+  const headerBack = useMemo(
+    () => ({ node: navItems && !dock ? backSlot : null, setShown: setBackShown }),
+    [navItems, dock, backSlot],
+  );
   // Planning and recipe pages widen on desktop; everything else keeps the phone column.
   const wide = pantryId ? usesWideLayout(location.pathname, pantryId) : false;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -232,7 +239,8 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
           wide && "lg:-mx-8 lg:px-8",
         )}
       >
-        <h1>
+        <div className="min-w-0 empty:hidden md:hidden" ref={setBackSlot} />
+        <h1 className={cn(backShown && "max-md:hidden")}>
           <Link to={pantryId ? pantryPath(pantryId, "shopping") : "/pantries"}>
             <PantriBrand titleClassName="text-base" />
           </Link>
@@ -266,9 +274,11 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         ) : null}
       </header>
 
-      <DockActionProvider value={dockAction}>
-        <MainScrollPane>{children}</MainScrollPane>
-      </DockActionProvider>
+      <HeaderBackSlot.Provider value={headerBack}>
+        <DockActionSlot.Provider value={dockAction}>
+          <MainScrollPane>{children}</MainScrollPane>
+        </DockActionSlot.Provider>
+      </HeaderBackSlot.Provider>
 
       {dock ? (
         <div

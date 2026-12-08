@@ -1,10 +1,9 @@
 import { BookOpen, Check, ChevronDown, ExternalLink, Plus, ShoppingCart, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router";
-
-import { DockAction, useHasDockAction } from "~/components/dock-action";
 import { Link } from "~/components/link";
 import { QuantityInput } from "~/components/recipes/quantity-input";
+import { DockActionSlot, ShellSlotFill, useHasShellSlot } from "~/components/shell-slot";
 import { ShoppingGotItSection } from "~/components/shopping/shopping-got-it-section";
 import { TickRow } from "~/components/shopping/tick-row";
 import { Button } from "~/components/ui/button";
@@ -316,7 +315,7 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
  */
 function StartShopping({ pantryId, toBuyCount }: { pantryId: string; toBuyCount: number }) {
   const location = useLocation();
-  const inDock = useHasDockAction();
+  const inDock = useHasShellSlot(DockActionSlot);
   const menuShowing = location.pathname.replace(/\/$/, "") === pantryPath(pantryId, "shopping");
   const link = (className: string) => (
     <Link
@@ -334,7 +333,9 @@ function StartShopping({ pantryId, toBuyCount }: { pantryId: string; toBuyCount:
   return (
     <>
       {inDock && menuShowing ? (
-        <DockAction>{link("h-12 whitespace-nowrap rounded-[1.25rem] px-5 text-sm")}</DockAction>
+        <ShellSlotFill slot={DockActionSlot}>
+          {link("h-12 whitespace-nowrap rounded-[1.25rem] px-5 text-sm")}
+        </ShellSlotFill>
       ) : null}
       <div
         className={cn(
