@@ -25,17 +25,29 @@ export function useHasShellSlot(slot: ShellSlot) {
   return Boolean(useContext(slot)?.node);
 }
 
-/** Renders its children into the slot, or nothing where the shell doesn't show it. */
-export function ShellSlotFill({ slot, children }: { slot: ShellSlot; children: React.ReactNode }) {
+/**
+ * Renders its children into the slot, or nothing where the shell doesn't show it.
+ * `shown` false keeps them in place but tucked away, so the shell can animate them in
+ * and out rather than have them pop.
+ */
+export function ShellSlotFill({
+  slot,
+  shown = true,
+  children,
+}: {
+  slot: ShellSlot;
+  shown?: boolean;
+  children: React.ReactNode;
+}) {
   const value = useContext(slot);
   const node = value?.node ?? null;
   const setShown = value?.setShown;
 
   useEffect(() => {
     if (!node || !setShown) return;
-    setShown(true);
+    setShown(shown);
     return () => setShown(false);
-  }, [node, setShown]);
+  }, [node, setShown, shown]);
 
   return node ? createPortal(children, node) : null;
 }

@@ -198,12 +198,13 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     () => ({ node: dock ? actionSlot : null, setShown: setActionShown }),
     [dock, actionSlot],
   );
-  // Without the dock, the page's back link moves into the fixed header on a phone.
+  // Without the dock (a recipe, its form, In the shop), the page's back link moves into
+  // the fixed header on a phone.
   const [backSlot, setBackSlot] = useState<HTMLDivElement | null>(null);
   const [backShown, setBackShown] = useState(false);
   const headerBack = useMemo(
-    () => ({ node: navItems && !dock ? backSlot : null, setShown: setBackShown }),
-    [navItems, dock, backSlot],
+    () => ({ node: pantryId && !dock ? backSlot : null, setShown: setBackShown }),
+    [pantryId, dock, backSlot],
   );
   // Planning and recipe pages widen on desktop; everything else keeps the phone column.
   const wide = pantryId ? usesWideLayout(location.pathname, pantryId) : false;
@@ -283,11 +284,26 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
       {dock ? (
         <div
           className={cn(
-            "fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 flex-col gap-1.5 border border-border bg-card/85 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.5)] backdrop-blur-md md:hidden",
-            actionShown ? "rounded-[1.75rem]" : "rounded-full",
+            "fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 flex-col rounded-[1.875rem] border border-border bg-card/85 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.5)] backdrop-blur-md md:hidden",
           )}
         >
-          <div className="empty:hidden" ref={setActionSlot} />
+          {/* The page's action grows out of the top of the dock: the row opens from nothing
+              (grid rows 0fr to 1fr) while the button fades and rises into it. */}
+          <div
+            className={cn(
+              "grid transition-[grid-template-rows,margin-bottom] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
+              actionShown ? "mb-1.5 grid-rows-[1fr]" : "mb-0 grid-rows-[0fr]",
+            )}
+            inert={!actionShown}
+          >
+            <div
+              className={cn(
+                "min-h-0 overflow-hidden transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
+                actionShown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
+              )}
+              ref={setActionSlot}
+            />
+          </div>
           <nav aria-label="Pantry" className="flex items-center justify-center gap-1">
             {dock.map((item) => (
               <DockLink key={item.href} {...item} />
