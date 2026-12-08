@@ -601,7 +601,10 @@ function RecipeFormFields({
       <input name="stepsJson" type="hidden" value={JSON.stringify(cleanSteps)} />
 
       {/* Pinned to the bottom of the page, so Save is always in reach on a phone. */}
-      <div className="sticky bottom-0 z-20 -mx-1 border-t border-border bg-background px-1 py-3">
+      <div
+        className="sticky bottom-0 z-20 -mx-1 border-t border-border bg-background px-1 pt-3 pb-[calc(var(--fixed-bottom-bar,0px)+0.75rem)]"
+        data-dock-bar
+      >
         <Button className="h-11 w-full sm:w-auto" disabled={posting} type="submit">
           {saving ? "Saving…" : submitLabel}
         </Button>

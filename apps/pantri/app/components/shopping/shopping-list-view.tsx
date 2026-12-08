@@ -304,8 +304,11 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
       </section>
 
       {isEmpty ? null : (
-        // Pinned above the dock; the list fades out behind it.
-        <div className="pointer-events-none sticky bottom-0 z-10 mt-auto -mx-1 bg-linear-to-t from-background from-60% to-transparent px-1 pt-8 pb-2">
+        // Pinned to the bottom, the button just above the dock; the list fades out behind it.
+        <div
+          className="pointer-events-none sticky bottom-0 z-10 mt-auto -mx-1 bg-linear-to-t from-background from-60% to-transparent px-1 pt-8 pb-[calc(var(--fixed-bottom-bar,0px)+0.5rem)]"
+          data-dock-bar
+        >
           <Link
             className="pointer-events-auto flex h-12 items-center justify-center gap-2 rounded-xl bg-primary text-base font-semibold text-primary-foreground shadow-lg hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             to={pantryPath(pantryId, "shopping/sorted")}

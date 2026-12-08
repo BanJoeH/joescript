@@ -85,7 +85,7 @@ function HomeTabPane({
   );
 
   return (
-    <PullToRefreshScroll className="home-slide-scroll px-0.5 pb-2" scrollRef={paneRef}>
+    <PullToRefreshScroll className="home-slide-scroll px-0.5 pb-2 max-md:pb-0" scrollRef={paneRef}>
       {children}
     </PullToRefreshScroll>
   );
