@@ -35,9 +35,30 @@ export function switchHomeTab(pantryId: string, tab: HomeTab) {
   emit();
 }
 
-/** The URL has caught up (or gone elsewhere): it says which tab shows again. */
-export function clearHomeTabSwitch() {
-  if (!pending) return;
+/**
+ * Whether a new URL ends a switch: it has caught up to the switch's tab, left the home
+ * tabs (or this pantry), or came from Back/Forward. A URL for the other tab doesn't: an
+ * earlier switch's URL can land after a later switch (two quick swipes), and the later
+ * switch's own URL is still on its way.
+ */
+export function homeTabSwitchSettles(
+  switching: PendingTab,
+  pathname: string,
+  pantryId: string | null | undefined,
+  fromHistory: boolean,
+) {
+  if (fromHistory || !pantryId || switching.pantryId !== pantryId) return true;
+  const tab = homeTabFromPath(pathname, pantryId);
+  return !tab || tab === switching.tab;
+}
+
+/** A new URL: drop the switch once the URL says which tab shows (homeTabSwitchSettles). */
+export function settleHomeTabSwitch(
+  pathname: string,
+  pantryId: string | null | undefined,
+  fromHistory: boolean,
+) {
+  if (!pending || !homeTabSwitchSettles(pending, pathname, pantryId, fromHistory)) return;
   pending = null;
   emit();
 }

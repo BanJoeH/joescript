@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { homeTabFromPath, resolveHomeTab } from "./home-tab-switch";
+import { homeTabFromPath, homeTabSwitchSettles, resolveHomeTab } from "./home-tab-switch";
 
 describe("homeTabFromPath", () => {
   it("names the home tab a path shows", () => {
@@ -31,5 +31,23 @@ describe("resolveHomeTab", () => {
     expect(resolveHomeTab("/p1/shopping", "p1", { pantryId: "p2", tab: "recipes" })).toBe(
       "shopping",
     );
+  });
+});
+
+describe("homeTabSwitchSettles", () => {
+  const toMenu = { pantryId: "p1", tab: "shopping" as const };
+
+  it("settles once the URL reaches the switch's tab", () => {
+    expect(homeTabSwitchSettles(toMenu, "/p1/shopping", "p1", false)).toBe(true);
+  });
+
+  it("waits through an earlier switch's URL for the other tab", () => {
+    expect(homeTabSwitchSettles(toMenu, "/p1/recipes", "p1", false)).toBe(false);
+  });
+
+  it("settles on leaving the home tabs, another pantry, or Back/Forward", () => {
+    expect(homeTabSwitchSettles(toMenu, "/p1/recipes/r1", "p1", false)).toBe(true);
+    expect(homeTabSwitchSettles(toMenu, "/p2/recipes", "p2", false)).toBe(true);
+    expect(homeTabSwitchSettles(toMenu, "/p1/recipes", "p1", true)).toBe(true);
   });
 });

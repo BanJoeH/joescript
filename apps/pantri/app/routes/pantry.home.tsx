@@ -1,5 +1,11 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { Outlet, type ShouldRevalidateFunctionArgs, useLocation, useNavigate } from "react-router";
+import {
+  Outlet,
+  type ShouldRevalidateFunctionArgs,
+  useLocation,
+  useNavigate,
+  useNavigation,
+} from "react-router";
 import type { Swiper as SwiperClass } from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
 
@@ -162,10 +168,13 @@ function HomeTabs({ activeIndex, ...data }: HomeTabData & { activeIndex: 0 | 1 }
   const desktop = useIsDesktop();
   const location = useLocation();
   const navigate = useNavigate();
+  const navigation = useNavigation();
   const swiperRef = useRef<SwiperClass | null>(null);
+  // Where the URL is heading: a navigation on its way, else where it is.
+  const pathname = navigation.location?.pathname ?? location.pathname;
   // Swiper keeps the handlers it was given first: they read the latest values from here.
-  const latest = useRef({ pathname: location.pathname, pantryId: data.pantryId, navigate });
-  latest.current = { pathname: location.pathname, pantryId: data.pantryId, navigate };
+  const latest = useRef({ pathname, pantryId: data.pantryId, navigate });
+  latest.current = { pathname, pantryId: data.pantryId, navigate };
   // Set while this component moves the swiper itself, to a tab that's already been chosen.
   const movingToChosenTab = useRef(false);
 
@@ -200,7 +209,8 @@ function HomeTabs({ activeIndex, ...data }: HomeTabData & { activeIndex: 0 | 1 }
       onSlideChangeTransitionEnd={(swiper) => {
         if (movingToChosenTab.current) return;
         // The URL follows once the slide has landed, so the page's redraw for the new URL
-        // doesn't stutter the slide.
+        // doesn't stutter the slide. Compared with where the URL is heading: after two quick
+        // swipes, the first one's URL may still be on its way to the other tab.
         const { pathname, pantryId, navigate } = latest.current;
         const nextPath = pantryPath(pantryId, HOME_TABS[swiper.activeIndex]);
         if (pathname !== nextPath) void navigate(nextPath);
