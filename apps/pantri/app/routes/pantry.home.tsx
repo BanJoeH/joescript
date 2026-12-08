@@ -85,7 +85,7 @@ function HomeTabPane({
   );
 
   return (
-    <PullToRefreshScroll className="home-slide-scroll px-0.5 pb-2" scrollRef={paneRef}>
+    <PullToRefreshScroll className="home-slide-scroll px-0.5 pb-2 max-md:pb-0" scrollRef={paneRef}>
       {children}
     </PullToRefreshScroll>
   );
@@ -101,8 +101,9 @@ type HomeTabData = {
 function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
   return (
     <HomeTabPane pantryId={pantryId} tab="shopping">
-      {/* Full height, so Start shopping sits at the bottom even on a short list. */}
-      <div className="flex min-h-full flex-col gap-3">
+      {/* Full height (less the dock's room at the end, so a short list doesn't scroll),
+          so Start shopping sits at the bottom even on a short list. */}
+      <div className="flex min-h-[calc(100%-var(--fixed-bottom-bar,0px))] flex-col gap-3">
         <ShoppingOfflineBanner pantryId={pantryId} />
         <ShoppingListView oddBits={oddBits} pantryId={pantryId} recipes={shoppingRecipes} />
       </div>

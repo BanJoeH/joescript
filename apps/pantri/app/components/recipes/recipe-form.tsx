@@ -600,9 +600,14 @@ function RecipeFormFields({
       <input name="ingredientsJson" type="hidden" value={JSON.stringify(cleanIngredients)} />
       <input name="stepsJson" type="hidden" value={JSON.stringify(cleanSteps)} />
 
-      {/* Pinned to the bottom of the page, so Save is always in reach on a phone. */}
-      <div className="sticky bottom-0 z-20 -mx-1 border-t border-border bg-background px-1 py-3">
-        <Button className="h-11 w-full sm:w-auto" disabled={posting} type="submit">
+      {/* Always in reach: on a phone Save floats just above the dock, with the form
+          scrolling behind both; on desktop it's a bar pinned to the bottom. */}
+      <div className="pointer-events-none sticky bottom-[calc(var(--fixed-bottom-bar,0px)+0.75rem)] z-20 -mx-1 px-1 md:pointer-events-auto md:bottom-0 md:border-t md:border-border md:bg-background md:py-3">
+        <Button
+          className="pointer-events-auto h-11 w-full shadow-[0_12px_32px_rgba(0,0,0,0.45)] sm:w-auto md:shadow-none"
+          disabled={posting}
+          type="submit"
+        >
           {saving ? "Saving…" : submitLabel}
         </Button>
       </div>

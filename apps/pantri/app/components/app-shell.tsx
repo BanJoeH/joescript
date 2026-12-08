@@ -201,7 +201,12 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         "fixed inset-0 mx-auto flex w-full max-w-180 flex-col overflow-clip px-[2.5%] pt-0",
         wide && "lg:max-w-295 lg:px-8",
         "gap-4 md:gap-6",
-        navItems ? "pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6" : "pb-4 md:pb-6",
+        // With the phone dock, pages scroll under it: the shell stops at the screen's edge and
+        // each scrolling pane ends with room for the dock (app.css, .pantri-dock-shell).
+        // --fixed-bottom-bar lifts sticky bars (save, Start shopping, cook mode) above it.
+        navItems
+          ? "pantri-dock-shell pb-0 [--fixed-bottom-bar:calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6 md:[--fixed-bottom-bar:0px]"
+          : "pb-4 md:pb-6",
       )}
     >
       <header
