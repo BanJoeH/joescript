@@ -209,7 +209,8 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   );
   useEffect(() => {
     if (!actionGhost) return;
-    const timer = window.setTimeout(() => setActionGhost(null), 350);
+    // Until the row has closed: its 150ms delay and 560ms close, with a little to spare.
+    const timer = window.setTimeout(() => setActionGhost(null), 760);
     return () => window.clearTimeout(timer);
   }, [actionGhost]);
   // Without the dock (a recipe, its form, In the shop), the page's back link moves into
@@ -306,16 +307,17 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
               its middle, up and down to full height (clip-path), and back on the way out. */}
           <div
             className={cn(
-              "grid transition-[grid-template-rows,margin-bottom] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
-              actionShown ? "mb-1.5 grid-rows-[1fr]" : "mb-0 grid-rows-[0fr]",
+              "grid transition-[grid-template-rows,margin-bottom] duration-[560ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
+              // Opening: the row first, the button after. Closing: the button first, then the row.
+              actionShown ? "mb-1.5 grid-rows-[1fr]" : "mb-0 grid-rows-[0fr] delay-150",
             )}
             inert={!actionShown}
           >
             <div
               className={cn(
-                "flex min-h-0 flex-col justify-center overflow-hidden transition-[clip-path] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
+                "flex min-h-0 flex-col justify-center overflow-hidden transition-[clip-path] duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
                 actionShown
-                  ? "[clip-path:inset(0_round_1.25rem)]"
+                  ? "delay-150 [clip-path:inset(0_round_1.25rem)]"
                   : "[clip-path:inset(calc(50%_-_1px)_0_round_999px)]",
               )}
             >
