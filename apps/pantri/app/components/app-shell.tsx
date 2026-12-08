@@ -5,9 +5,10 @@ import {
   Settings,
   UtensilsCrossed,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLocation, useParams, useRouteLoaderData } from "react-router";
 
+import { DockActionProvider } from "~/components/dock-action";
 import { Link } from "~/components/link";
 import { PantriBrand } from "~/components/pantri-brand";
 import { SettingsSheet } from "~/components/settings-sheet";
@@ -17,7 +18,7 @@ import {
   useHomeTabScroll,
   useMainScrollPaneRef,
 } from "~/lib/home-tab-scroll";
-import { pantryPath, usesWideLayout } from "~/lib/pantry-path";
+import { hidesPhoneDock, pantryPath, usesWideLayout } from "~/lib/pantry-path";
 import { openedFromMenu } from "~/lib/recipe-back-link";
 import { useRememberedScroll } from "~/lib/scroll-memory";
 import { cn } from "~/lib/utils";
@@ -186,6 +187,17 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     ? location.pathname.replace(/\/$/, "") === pantryPath(pantryId, "shopping/sorted")
     : false;
   const navItems = pantryId && !inShop ? getPantryNavItems(pantryId) : null;
+  // A recipe and its form are pages for one job: on a phone the dock gives way to their
+  // own floating bar (cook mode, Save). You leave them with the back link.
+  const dock =
+    navItems && pantryId && !hidesPhoneDock(location.pathname, pantryId) ? navItems : null;
+  // A page's main action (Start shopping) can join the top of the dock as one panel.
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
+  const [actionShown, setActionShown] = useState(false);
+  const dockAction = useMemo(
+    () => ({ node: dock ? actionSlot : null, setShown: setActionShown }),
+    [dock, actionSlot],
+  );
   // Planning and recipe pages widen on desktop; everything else keeps the phone column.
   const wide = pantryId ? usesWideLayout(location.pathname, pantryId) : false;
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -204,9 +216,14 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         // With the phone dock, pages scroll under it: the shell stops at the screen's edge and
         // each scrolling pane ends with room for the dock (app.css, .pantri-dock-shell).
         // --fixed-bottom-bar lifts sticky bars (save, Start shopping, cook mode) above it.
-        navItems
-          ? "pantri-dock-shell pb-0 [--fixed-bottom-bar:calc(5.5rem+env(safe-area-inset-bottom))] md:pb-6 md:[--fixed-bottom-bar:0px]"
-          : "pb-4 md:pb-6",
+        // Without the dock (a recipe, its form), the pages still scroll to the screen's edge.
+        navItems ? "pantri-dock-shell pb-0 md:pb-6 md:[--fixed-bottom-bar:0px]" : "pb-4 md:pb-6",
+        navItems &&
+          (!dock
+            ? "[--fixed-bottom-bar:env(safe-area-inset-bottom)]"
+            : actionShown
+              ? "[--fixed-bottom-bar:calc(9rem+env(safe-area-inset-bottom))]"
+              : "[--fixed-bottom-bar:calc(5.5rem+env(safe-area-inset-bottom))]"),
       )}
     >
       <header
@@ -249,25 +266,32 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         ) : null}
       </header>
 
-      <MainScrollPane>{children}</MainScrollPane>
+      <DockActionProvider value={dockAction}>
+        <MainScrollPane>{children}</MainScrollPane>
+      </DockActionProvider>
 
-      {navItems ? (
-        <nav
-          aria-label="Pantry"
-          className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-full border border-border bg-card/85 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.5)] backdrop-blur-md md:hidden"
+      {dock ? (
+        <div
+          className={cn(
+            "fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] left-1/2 z-40 flex -translate-x-1/2 flex-col gap-1.5 border border-border bg-card/85 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.5)] backdrop-blur-md md:hidden",
+            actionShown ? "rounded-[1.75rem]" : "rounded-full",
+          )}
         >
-          {navItems.map((item) => (
-            <DockLink key={item.href} {...item} />
-          ))}
-          <button
-            aria-label={settingsActive ? undefined : "Settings"}
-            className={dockItemClassName(settingsActive)}
-            onClick={() => setSettingsOpen(true)}
-            type="button"
-          >
-            <DockContent icon={Settings} isActive={settingsActive} label="Settings" />
-          </button>
-        </nav>
+          <div className="empty:hidden" ref={setActionSlot} />
+          <nav aria-label="Pantry" className="flex items-center justify-center gap-1">
+            {dock.map((item) => (
+              <DockLink key={item.href} {...item} />
+            ))}
+            <button
+              aria-label={settingsActive ? undefined : "Settings"}
+              className={dockItemClassName(settingsActive)}
+              onClick={() => setSettingsOpen(true)}
+              type="button"
+            >
+              <DockContent icon={Settings} isActive={settingsActive} label="Settings" />
+            </button>
+          </nav>
+        </div>
       ) : null}
 
       {pantryId ? (

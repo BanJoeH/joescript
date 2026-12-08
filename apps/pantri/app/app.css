@@ -249,7 +249,8 @@
       content: "";
       display: block;
       flex-shrink: 0;
-      height: var(--fixed-bottom-bar);
+      /* A little past the bar, so a floating Save or cook bar rests above the edge. */
+      height: calc(var(--fixed-bottom-bar) + 0.75rem);
       /* Cancels the page's flex gap before the room. */
       margin-top: -1rem;
     }
