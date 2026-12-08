@@ -245,6 +245,7 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
       />
 
       <RecipeCookView
+        doneTo={back.to}
         key={recipe.id}
         original={
           <RecipeOriginalPhotos
