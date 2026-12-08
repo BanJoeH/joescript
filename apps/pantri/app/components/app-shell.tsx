@@ -318,7 +318,7 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                 "flex min-h-0 flex-col justify-center overflow-hidden transition-[clip-path] duration-[600ms] ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
                 actionShown
                   ? "delay-150 [clip-path:inset(0_round_1.25rem)]"
-                  : "[clip-path:inset(calc(50%_-_1px)_0_round_999px)]",
+                  : "[clip-path:inset(50%_0_round_999px)]",
               )}
             >
               <div ref={setActionSlot} />
