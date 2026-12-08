@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Outlet, type ShouldRevalidateFunctionArgs, useLocation, useNavigate } from "react-router";
 import type { Swiper as SwiperClass } from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -98,7 +98,7 @@ type HomeTabData = {
   shoppingRecipes: Route.ComponentProps["loaderData"]["shoppingRecipes"];
 };
 
-function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
+const ShoppingTab = memo(function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
   return (
     <HomeTabPane pantryId={pantryId} tab="shopping">
       {/* Full height (less the dock's room at the end, so a short list doesn't scroll),
@@ -109,9 +109,9 @@ function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
       </div>
     </HomeTabPane>
   );
-}
+});
 
-function RecipesTab({ oddBits, pantryId, recipes, shoppingRecipes }: HomeTabData) {
+const RecipesTab = memo(function RecipesTab({ oddBits, pantryId, recipes, shoppingRecipes }: HomeTabData) {
   return (
     <HomeTabPane pantryId={pantryId} tab="recipes">
       <div className="flex flex-col gap-3">
@@ -125,7 +125,7 @@ function RecipesTab({ oddBits, pantryId, recipes, shoppingRecipes }: HomeTabData
       </div>
     </HomeTabPane>
   );
-}
+});
 
 function useClientReady() {
   return useSyncExternalStore(
