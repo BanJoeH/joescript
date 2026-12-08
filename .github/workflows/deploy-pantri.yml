@@ -16,13 +16,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Run the full CI suite first so a red commit never migrates or deploys.
+  # A pull request merge whose CI already passed on exactly this code deploys straight
+  # away. Anything else (the base moved on since, a direct push, a manual run) runs this
+  # app's CI first, so a red commit never migrates or deploys.
+  tested:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: .github/scripts
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/already-tested.sh
+
   ci:
+    needs: tested
+    if: needs.tested.outputs.tested != 'true'
     uses: ./.github/workflows/ci.yml
+    with:
+      apps: pantri
 
   deploy-dev:
-    needs: ci
-    if: github.ref == 'refs/heads/dev'
+    needs: [tested, ci]
+    # CI either passed or was skipped because the pull request's CI already had.
+    if: >-
+      !cancelled() && needs.tested.result == 'success' &&
+      (needs.ci.result == 'success' || needs.ci.result == 'skipped') &&
+      github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     environment: pantri-dev
     defaults:
@@ -60,8 +87,12 @@ jobs:
         run: pnpm deploy
 
   deploy-prod:
-    needs: ci
-    if: github.ref == 'refs/heads/main'
+    needs: [tested, ci]
+    # CI either passed or was skipped because the pull request's CI already had.
+    if: >-
+      !cancelled() && needs.tested.result == 'success' &&
+      (needs.ci.result == 'success' || needs.ci.result == 'skipped') &&
+      github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: pantri-production
     defaults:

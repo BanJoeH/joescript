@@ -1,12 +1,20 @@
 name: CI
 
 on:
-  push:
-    branches: [dev, main]
   pull_request:
     branches: [dev, main]
-  # Deploy workflows call this and only deploy when every job passes.
+  # Deploy workflows call this when a push wasn't already tested by its pull request
+  # (.github/scripts/already-tested.sh), for just the app they deploy, and only deploy
+  # when every job passes. There's no push trigger of its own: that ran it all again.
   workflow_call:
+    inputs:
+      apps:
+        description: The apps to check (e.g. "pantri"); empty checks every app.
+        type: string
+        default: ""
+
+env:
+  CI_SCOPE_APPS: ${{ inputs.apps }}
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -14,7 +22,7 @@ concurrency:
 
 # The jobs run side by side. Each sets itself up with .github/actions/setup-workspace,
 # which also decides which apps to check: on a pull request that only touches
-# apps/<name>/, just those apps; otherwise (and on every push) all of them.
+# apps/<name>/, just those apps; from a deploy, the app it deploys; otherwise all of them.
 # CI_FILTER holds the matching pnpm --filter arguments ("" for all apps).
 jobs:
   check:
