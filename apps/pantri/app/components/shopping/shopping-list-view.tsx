@@ -1,6 +1,5 @@
 import { BookOpen, Check, ChevronDown, ExternalLink, Plus, ShoppingCart, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { useLocation } from "react-router";
 import { Link } from "~/components/link";
 import { QuantityInput } from "~/components/recipes/quantity-input";
 import { DockActionSlot, ShellSlotFill, useHasShellSlot } from "~/components/shell-slot";
@@ -11,6 +10,7 @@ import { CardList, CardListItem } from "~/components/ui/card-list";
 import { Input } from "~/components/ui/input";
 import { Pill } from "~/components/ui/pill";
 import { capitalizeFirst } from "~/lib/display-case";
+import { useHomeTab } from "~/lib/home-tab-switch";
 import { cancelPendingOddBitAdd, queuedOddBitAddIds } from "~/lib/offline/outbox";
 import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
@@ -323,9 +323,9 @@ function StartShopping({
   pantryId: string;
   toBuyCount: number;
 }) {
-  const location = useLocation();
   const inDock = useHasShellSlot(DockActionSlot);
-  const menuShowing = location.pathname.replace(/\/$/, "") === pantryPath(pantryId, "shopping");
+  // Follows a tab switch at once, ahead of the URL.
+  const menuShowing = useHomeTab(pantryId) === "shopping";
   const link = (className: string) => (
     <Link
       className={cn(
@@ -358,6 +358,9 @@ function StartShopping({
           {link("h-12 rounded-xl text-base shadow-lg")}
         </div>
       )}
+      {/* Room at the end for the dock's taller panel while Start shopping sits in it (the
+          shell's room only covers the plain dock). */}
+      {inDock && !empty ? <div aria-hidden className="h-14 shrink-0 md:hidden" /> : null}
     </>
   );
 }

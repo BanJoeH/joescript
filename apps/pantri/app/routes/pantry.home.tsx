@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { Outlet, type ShouldRevalidateFunctionArgs, useLocation, useNavigate } from "react-router";
 import type { Swiper as SwiperClass } from "swiper";
 import { Swiper, SwiperSlide } from "swiper/react";
@@ -9,13 +9,14 @@ import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
 import { ShoppingListView } from "~/components/shopping/shopping-list-view";
 import { resolveHomeRecipes } from "~/lib/home-recipes-cache";
 import { type HomeTab, useHomeTabPaneRef } from "~/lib/home-tab-scroll";
+import { switchHomeTab, useHomeTab } from "~/lib/home-tab-switch";
 import {
   loadOfflineShoppingSnapshot,
   writeSnapshotBaseAndApply,
 } from "~/lib/offline/hydrate-shopping";
 import { listRecipesFromSnapshot, writeRecipesSnapshot } from "~/lib/offline/recipes-snapshot";
 import { deserializeShoppingRecipes } from "~/lib/offline/types";
-import { getHomeTabIndex, pantryPath } from "~/lib/pantry-path";
+import { pantryPath } from "~/lib/pantry-path";
 import { useRememberedScroll } from "~/lib/scroll-memory";
 import { shouldRevalidateShoppingLoaders } from "~/lib/shopping-local-merge";
 import { useIsDesktop } from "~/lib/use-media-query";
@@ -98,7 +99,7 @@ type HomeTabData = {
   shoppingRecipes: Route.ComponentProps["loaderData"]["shoppingRecipes"];
 };
 
-function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
+const ShoppingTab = memo(function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
   return (
     <HomeTabPane pantryId={pantryId} tab="shopping">
       {/* Full height (less the dock's room at the end, so a short list doesn't scroll),
@@ -109,9 +110,14 @@ function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
       </div>
     </HomeTabPane>
   );
-}
+});
 
-function RecipesTab({ oddBits, pantryId, recipes, shoppingRecipes }: HomeTabData) {
+const RecipesTab = memo(function RecipesTab({
+  oddBits,
+  pantryId,
+  recipes,
+  shoppingRecipes,
+}: HomeTabData) {
   return (
     <HomeTabPane pantryId={pantryId} tab="recipes">
       <div className="flex flex-col gap-3">
@@ -125,7 +131,7 @@ function RecipesTab({ oddBits, pantryId, recipes, shoppingRecipes }: HomeTabData
       </div>
     </HomeTabPane>
   );
-}
+});
 
 function useClientReady() {
   return useSyncExternalStore(
@@ -149,19 +155,31 @@ function HomeSplit(data: HomeTabData) {
   );
 }
 
+const HOME_TABS: HomeTab[] = ["shopping", "recipes"];
+
 function HomeTabs({ activeIndex, ...data }: HomeTabData & { activeIndex: 0 | 1 }) {
   const clientReady = useClientReady();
   const desktop = useIsDesktop();
   const location = useLocation();
   const navigate = useNavigate();
   const swiperRef = useRef<SwiperClass | null>(null);
+  // Swiper keeps the handlers it was given first: they read the latest values from here.
+  const latest = useRef({ pathname: location.pathname, pantryId: data.pantryId, navigate });
+  latest.current = { pathname: location.pathname, pantryId: data.pantryId, navigate };
+  // Set while this component moves the swiper itself, to a tab that's already been chosen.
+  const movingToChosenTab = useRef(false);
+
+  const slideToTab = useCallback((index: number) => {
+    const swiper = swiperRef.current;
+    if (!swiper || swiper.activeIndex === index) return;
+    movingToChosenTab.current = true;
+    swiper.slideTo(index, 0);
+    movingToChosenTab.current = false;
+  }, []);
 
   useLayoutEffect(() => {
-    const swiper = swiperRef.current;
-    if (swiper && swiper.activeIndex !== activeIndex) {
-      swiper.slideTo(activeIndex, 0);
-    }
-  }, [activeIndex]);
+    slideToTab(activeIndex);
+  }, [activeIndex, slideToTab]);
 
   if (desktop) return <HomeSplit {...data} />;
 
@@ -175,19 +193,21 @@ function HomeTabs({ activeIndex, ...data }: HomeTabData & { activeIndex: 0 | 1 }
       focusableElements="input[type=text], input[type=search], input[type=email], input[type=password], input[type=number], input:not([type]), textarea, select"
       initialSlide={activeIndex}
       onSlideChange={(swiper) => {
-        const nextPath =
-          swiper.activeIndex === 0
-            ? pantryPath(data.pantryId, "shopping")
-            : pantryPath(data.pantryId, "recipes");
-        if (location.pathname !== nextPath) {
-          void navigate(nextPath);
-        }
+        if (movingToChosenTab.current) return;
+        // A swipe: the dock and Start shopping follow at once.
+        switchHomeTab(latest.current.pantryId, HOME_TABS[swiper.activeIndex]);
+      }}
+      onSlideChangeTransitionEnd={(swiper) => {
+        if (movingToChosenTab.current) return;
+        // The URL follows once the slide has landed, so the page's redraw for the new URL
+        // doesn't stutter the slide.
+        const { pathname, pantryId, navigate } = latest.current;
+        const nextPath = pantryPath(pantryId, HOME_TABS[swiper.activeIndex]);
+        if (pathname !== nextPath) void navigate(nextPath);
       }}
       onSwiper={(swiper) => {
         swiperRef.current = swiper;
-        if (swiper.activeIndex !== activeIndex) {
-          swiper.slideTo(activeIndex, 0);
-        }
+        slideToTab(activeIndex);
       }}
       slidesPerView={1}
       touchEventsTarget="container"
@@ -209,8 +229,8 @@ export default function PantryHomePage({ loaderData }: Route.ComponentProps) {
     () => resolveHomeRecipes(pantryId, loaderRecipes),
     [pantryId, loaderRecipes],
   );
-  const location = useLocation();
-  const activeIndex = getHomeTabIndex(location.pathname, pantryId);
+  // The tab showing: ahead of the URL while a switch is on its way (home-tab-switch).
+  const activeIndex = useHomeTab(pantryId) === "recipes" ? 1 : 0;
 
   return (
     <>

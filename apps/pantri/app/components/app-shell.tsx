@@ -18,6 +18,7 @@ import {
   useHomeTabScroll,
   useMainScrollPaneRef,
 } from "~/lib/home-tab-scroll";
+import { clearHomeTabSwitch, switchHomeTab, useHomeTab } from "~/lib/home-tab-switch";
 import { hidesPhoneDock, pantryPath, usesWideLayout } from "~/lib/pantry-path";
 import { openedFromMenu } from "~/lib/recipe-back-link";
 import { useRememberedScroll } from "~/lib/scroll-memory";
@@ -65,8 +66,33 @@ function isNavItemActive(
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function isOnNavBaseRoute(pathname: string, href: string) {
-  return pathname === href;
+/**
+ * A home tab's link: on Menu or Recipes it switches tabs at once (the URL follows), and
+ * on the tab already showing it scrolls back to the top. Elsewhere it's a plain link.
+ */
+function useHomeTabLink({ href, exact, tab }: Pick<PantryNavItem, "href" | "exact" | "tab">) {
+  const location = useLocation();
+  const params = useParams();
+  const homeTabScroll = useHomeTabScroll();
+  const pantryId = params.pantryId;
+  const showing = useHomeTab(pantryId);
+  const isActive = showing ? showing === tab : isNavItemActive(location, { href, exact, tab });
+
+  const onClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!showing || !pantryId) return;
+    if (showing === tab) {
+      event.preventDefault();
+      homeTabScroll?.scrollToTop(tab);
+      return;
+    }
+    // A plain click only: a new tab or window leaves this page as it is.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    switchHomeTab(pantryId, tab);
+  };
+
+  return { isActive, onClick };
 }
 
 function topNavClassName(isActive: boolean) {
@@ -79,21 +105,13 @@ function topNavClassName(isActive: boolean) {
 }
 
 function TopNavLink({ href, label, exact, tab }: PantryNavItem) {
-  const location = useLocation();
-  const homeTabScroll = useHomeTabScroll();
-  const isActive = isNavItemActive(location, { href, exact, tab });
-  const isOnBaseRoute = isOnNavBaseRoute(location.pathname, href);
+  const { isActive, onClick } = useHomeTabLink({ href, exact, tab });
 
   return (
     <Link
       aria-current={isActive ? "page" : undefined}
       className={topNavClassName(isActive)}
-      onClick={(event) => {
-        if (isOnBaseRoute) {
-          event.preventDefault();
-          homeTabScroll?.scrollToTop(tab);
-        }
-      }}
+      onClick={onClick}
       prefetch="viewport"
       to={href}
     >
@@ -200,10 +218,7 @@ function DockPill() {
 }
 
 function DockLink({ href, label, exact, icon, tab }: PantryNavItem) {
-  const location = useLocation();
-  const homeTabScroll = useHomeTabScroll();
-  const isActive = isNavItemActive(location, { href, exact, tab });
-  const isOnBaseRoute = isOnNavBaseRoute(location.pathname, href);
+  const { isActive, onClick } = useHomeTabLink({ href, exact, tab });
 
   return (
     <Link
@@ -211,12 +226,7 @@ function DockLink({ href, label, exact, icon, tab }: PantryNavItem) {
       aria-label={isActive ? undefined : label}
       className={dockItemClassName(isActive)}
       data-dock-current={isActive ? "" : undefined}
-      onClick={(event) => {
-        if (isOnBaseRoute) {
-          event.preventDefault();
-          homeTabScroll?.scrollToTop(tab);
-        }
-      }}
+      onClick={onClick}
       prefetch="viewport"
       to={href}
     >
@@ -296,6 +306,12 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const wide = pantryId ? usesWideLayout(location.pathname, pantryId) : false;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsActive = settingsOpen || location.pathname.includes("/settings");
+  // A tab switch shown ahead of its URL ends when the URL changes: it has caught up, or
+  // gone somewhere else.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new location
+  useEffect(() => {
+    clearHomeTabSwitch();
+  }, [location.key]);
 
   return (
     <div
@@ -312,12 +328,13 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
         // --fixed-bottom-bar lifts sticky bars (save, Start shopping, cook mode) above it.
         // Without the dock (a recipe, its form), the pages still scroll to the screen's edge.
         navItems ? "pantri-dock-shell pb-0 md:pb-6 md:[--fixed-bottom-bar:0px]" : "pb-4 md:pb-6",
+        // It doesn't change as the dock's action opens and closes: a change here restyles
+        // and lays out every page under it, which held up each Menu/Recipes switch. The
+        // Menu makes the extra room for Start shopping itself (StartShopping).
         navItems &&
           (!dock
             ? "[--fixed-bottom-bar:env(safe-area-inset-bottom)]"
-            : actionShown
-              ? "[--fixed-bottom-bar:calc(9rem+env(safe-area-inset-bottom))]"
-              : "[--fixed-bottom-bar:calc(5.5rem+env(safe-area-inset-bottom))]"),
+            : "[--fixed-bottom-bar:calc(5.5rem+env(safe-area-inset-bottom))]"),
       )}
     >
       <header
