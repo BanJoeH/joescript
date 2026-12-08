@@ -241,6 +241,27 @@
     overflow: hidden;
   }
 
+  /* Phone dock: content scrolls under it, and each scrolling pane ends with room for it,
+     so the last row clears the dock once scrolled to the bottom. The home tabs scroll in
+     their own slides, so the page around them gets no room of its own. */
+  @media (width < 48rem) {
+    .pantri-dock-shell .pantri-page:not(:has(.home-swiper-shell))::after {
+      content: "";
+      display: block;
+      flex-shrink: 0;
+      /* A little past the bar, so a floating Save or cook bar rests above the edge. */
+      height: calc(var(--fixed-bottom-bar) + 0.75rem);
+      /* Cancels the page's flex gap before the room. */
+      margin-top: -1rem;
+    }
+
+    .pantri-dock-shell .home-slide-scroll::after {
+      content: "";
+      display: block;
+      height: var(--fixed-bottom-bar);
+    }
+  }
+
   .home-slide-scroll {
     width: 100%;
     max-width: 100%;

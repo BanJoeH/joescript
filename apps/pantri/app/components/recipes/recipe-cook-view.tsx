@@ -11,6 +11,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { KeepScreenOnToggle } from "~/components/keep-screen-on-toggle";
+import { Link } from "~/components/link";
 import { Button } from "~/components/ui/button";
 import {
   COOK_INGREDIENT_TEXT_CLASS,
@@ -435,10 +436,13 @@ function CookStepBar({
   steps,
   progress,
   className,
+  doneTo,
 }: {
   steps: RecipeStep[];
   progress: CookProgress;
   className?: string;
+  /** Where Done goes once every step is done; without it the bar offers Start again. */
+  doneTo?: string;
 }) {
   const { current, count, goTo, scrollToStep } = progress;
   const finished = current === count;
@@ -448,7 +452,9 @@ function CookStepBar({
     current == null
       ? plainStepText(steps[0])
       : finished
-        ? "Every step is done."
+        ? doneTo
+          ? "Tap a step to go back to it."
+          : "Every step is done."
         : plainStepText(steps[current]);
   const nextLabel =
     current == null
@@ -488,14 +494,23 @@ function CookStepBar({
         </span>
         <span className="block truncate text-sm text-muted-foreground">{text}</span>
       </button>
-      <Button
-        className="h-11 shrink-0 rounded-xl px-4"
-        onClick={() => goTo(current == null || finished ? 0 : current + 1, true)}
-        type="button"
-      >
-        {nextLabel}
-        {finished ? null : <ChevronRight className="size-4" />}
-      </Button>
+      {finished && doneTo ? (
+        <Button asChild className="h-11 shrink-0 rounded-xl px-4">
+          <Link to={doneTo}>
+            <Check className="size-4" strokeWidth={2.5} />
+            Done
+          </Link>
+        </Button>
+      ) : (
+        <Button
+          className="h-11 shrink-0 rounded-xl px-4"
+          onClick={() => goTo(current == null || finished ? 0 : current + 1, true)}
+          type="button"
+        >
+          {nextLabel}
+          {finished ? null : <ChevronRight className="size-4" />}
+        </Button>
+      )}
     </div>
   );
 }
@@ -548,11 +563,14 @@ export function RecipeCookView({
   recipe,
   className,
   original,
+  doneTo,
 }: {
   recipe: CookViewRecipe;
   className?: string;
   /** The original page photos and source link, shown under the description. */
   original?: ReactNode;
+  /** Where the step bar's Done goes once every step is done (the page you came from). */
+  doneTo?: string;
 }) {
   const { textSize } = useCookTextSize();
   const idPrefix = useId().replaceAll(":", "");
@@ -608,7 +626,12 @@ export function RecipeCookView({
             textSize={textSize}
           />
           {hasSteps && !started ? (
-            <CookStepBar className="mt-3" progress={progress} steps={recipe.steps} />
+            <CookStepBar
+              className="mt-3"
+              doneTo={doneTo}
+              progress={progress}
+              steps={recipe.steps}
+            />
           ) : null}
         </section>
       </div>
@@ -617,6 +640,7 @@ export function RecipeCookView({
         // Lined up under the steps column when the ingredients sit beside it.
         <CookStepBar
           className="@2xl:ml-[19.5rem] @5xl:ml-[23rem]"
+          doneTo={doneTo}
           progress={progress}
           steps={recipe.steps}
         />
