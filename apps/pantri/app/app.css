@@ -97,7 +97,14 @@
     z-index: -1;
     pointer-events: none;
     background-color: var(--color-charcoal-0);
-    background-image: url("/background-dark.png");
+    /* The pattern at 60% strength: a 40% wash of the page colour over it, so text that
+       sits straight on the background (recipe steps, headings) stays easy to read. */
+    background-image:
+      linear-gradient(
+        color-mix(in srgb, var(--color-charcoal-0) 40%, transparent),
+        color-mix(in srgb, var(--color-charcoal-0) 40%, transparent)
+      ),
+      url("/background-dark.png");
     background-repeat: repeat;
     background-size: 40vmin;
   }
