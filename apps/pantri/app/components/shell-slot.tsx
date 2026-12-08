@@ -1,4 +1,4 @@
-import { type Context, createContext, useContext, useEffect } from "react";
+import { type Context, createContext, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
 /**
@@ -8,6 +8,8 @@ import { createPortal } from "react-dom";
 type ShellSlotValue = {
   node: HTMLElement | null;
   setShown: (shown: boolean) => void;
+  /** Given a copy of what was showing when the page leaves, so it can animate away. */
+  leave?: (snapshot: Node) => void;
 };
 type ShellSlot = Context<ShellSlotValue | null>;
 
@@ -48,6 +50,19 @@ export function ShellSlotFill({
     setShown(shown);
     return () => setShown(false);
   }, [node, setShown, shown]);
+
+  // On unmount (leaving the page), hand the shell a copy of what was showing: the real
+  // content goes with the page, the copy stays while the slot animates closed. Layout
+  // cleanup runs before React takes the portal's content out of the DOM.
+  const latest = useRef({ node, shown, leave: value?.leave });
+  latest.current = { node, shown, leave: value?.leave };
+  useLayoutEffect(
+    () => () => {
+      const { node, shown, leave } = latest.current;
+      if (node && shown && leave) leave(node.cloneNode(true));
+    },
+    [],
+  );
 
   return node ? createPortal(children, node) : null;
 }

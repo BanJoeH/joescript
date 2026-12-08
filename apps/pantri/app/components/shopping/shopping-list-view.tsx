@@ -304,7 +304,7 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
         </CardList>
       </section>
 
-      {isEmpty ? null : <StartShopping pantryId={pantryId} toBuyCount={toBuyCount} />}
+      <StartShopping empty={isEmpty} pantryId={pantryId} toBuyCount={toBuyCount} />
     </div>
   );
 }
@@ -313,7 +313,16 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
  * On a phone, Start shopping joins the top of the dock as one floating panel, while the
  * Menu tab is showing. On desktop it's pinned to the bottom, the list fading out behind it.
  */
-function StartShopping({ pantryId, toBuyCount }: { pantryId: string; toBuyCount: number }) {
+function StartShopping({
+  empty,
+  pantryId,
+  toBuyCount,
+}: {
+  /** Nothing on the list: no button (in the dock it tucks away rather than vanishing). */
+  empty: boolean;
+  pantryId: string;
+  toBuyCount: number;
+}) {
   const location = useLocation();
   const inDock = useHasShellSlot(DockActionSlot);
   const menuShowing = location.pathname.replace(/\/$/, "") === pantryPath(pantryId, "shopping");
@@ -333,20 +342,22 @@ function StartShopping({ pantryId, toBuyCount }: { pantryId: string; toBuyCount:
   return (
     <>
       {inDock ? (
-        // Kept in the dock on both home tabs, tucked away on Recipes, so swiping between
-        // them slides it in and out.
-        <ShellSlotFill shown={menuShowing} slot={DockActionSlot}>
+        // Kept in the dock on both home tabs, tucked away on Recipes or an empty list, so
+        // swiping between them slides it in and out.
+        <ShellSlotFill shown={menuShowing && !empty} slot={DockActionSlot}>
           {link("h-12 whitespace-nowrap rounded-[1.25rem] px-5 text-sm")}
         </ShellSlotFill>
       ) : null}
-      <div
-        className={cn(
-          "pointer-events-none sticky bottom-0 z-10 mt-auto -mx-1 bg-linear-to-t from-background from-60% to-transparent px-1 pt-8 pb-2",
-          inDock && "hidden md:block",
-        )}
-      >
-        {link("h-12 rounded-xl text-base shadow-lg")}
-      </div>
+      {empty ? null : (
+        <div
+          className={cn(
+            "pointer-events-none sticky bottom-0 z-10 mt-auto -mx-1 bg-linear-to-t from-background from-60% to-transparent px-1 pt-8 pb-2",
+            inDock && "hidden md:block",
+          )}
+        >
+          {link("h-12 rounded-xl text-base shadow-lg")}
+        </div>
+      )}
     </>
   );
 }

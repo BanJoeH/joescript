@@ -5,7 +5,7 @@ import {
   Settings,
   UtensilsCrossed,
 } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useParams, useRouteLoaderData } from "react-router";
 
 import { Link } from "~/components/link";
@@ -194,10 +194,24 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   // A page's main action (Start shopping) can join the top of the dock as one panel.
   const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
   const [actionShown, setActionShown] = useState(false);
+  // A copy of the action left behind by a page that's gone, shown while the row closes.
+  const [actionGhost, setActionGhost] = useState<Node | null>(null);
   const dockAction = useMemo(
-    () => ({ node: dock ? actionSlot : null, setShown: setActionShown }),
+    () => ({
+      node: dock ? actionSlot : null,
+      setShown: (shown: boolean) => {
+        setActionShown(shown);
+        if (shown) setActionGhost(null);
+      },
+      leave: setActionGhost,
+    }),
     [dock, actionSlot],
   );
+  useEffect(() => {
+    if (!actionGhost) return;
+    const timer = window.setTimeout(() => setActionGhost(null), 350);
+    return () => window.clearTimeout(timer);
+  }, [actionGhost]);
   // Without the dock (a recipe, its form, In the shop), the page's back link moves into
   // the fixed header on a phone.
   const [backSlot, setBackSlot] = useState<HTMLDivElement | null>(null);
@@ -301,8 +315,12 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
                 "min-h-0 overflow-hidden transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
                 actionShown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
               )}
-              ref={setActionSlot}
-            />
+            >
+              <div ref={setActionSlot} />
+              {actionGhost ? (
+                <div aria-hidden ref={(element) => element?.replaceChildren(actionGhost)} />
+              ) : null}
+            </div>
           </div>
           <nav aria-label="Pantry" className="flex items-center justify-center gap-1">
             {dock.map((item) => (
