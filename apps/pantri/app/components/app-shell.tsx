@@ -302,7 +302,8 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
           )}
         >
           {/* The page's action grows out of the top of the dock: the row opens from nothing
-              (grid rows 0fr to 1fr) while the button fades and rises into it. */}
+              (grid rows 0fr to 1fr) while the button, centred in it, opens from a line across
+              its middle, up and down to full height (clip-path), and back on the way out. */}
           <div
             className={cn(
               "grid transition-[grid-template-rows,margin-bottom] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
@@ -312,8 +313,10 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
           >
             <div
               className={cn(
-                "min-h-0 overflow-hidden transition-[opacity,translate] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
-                actionShown ? "translate-y-0 opacity-100" : "translate-y-2 opacity-0",
+                "flex min-h-0 flex-col justify-center overflow-hidden transition-[clip-path] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)] motion-reduce:transition-none",
+                actionShown
+                  ? "[clip-path:inset(0_round_1.25rem)]"
+                  : "[clip-path:inset(calc(50%_-_1px)_0_round_999px)]",
               )}
             >
               <div ref={setActionSlot} />
