@@ -111,7 +111,12 @@ const ShoppingTab = memo(function ShoppingTab({ oddBits, pantryId, shoppingRecip
   );
 });
 
-const RecipesTab = memo(function RecipesTab({ oddBits, pantryId, recipes, shoppingRecipes }: HomeTabData) {
+const RecipesTab = memo(function RecipesTab({
+  oddBits,
+  pantryId,
+  recipes,
+  shoppingRecipes,
+}: HomeTabData) {
   return (
     <HomeTabPane pantryId={pantryId} tab="recipes">
       <div className="flex flex-col gap-3">
