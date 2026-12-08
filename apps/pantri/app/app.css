@@ -243,10 +243,9 @@
 
   /* Phone dock: content scrolls under it, and each scrolling pane ends with room for it,
      so the last row clears the dock once scrolled to the bottom. The home tabs scroll in
-     their own slides, so the page around them gets no room of its own. A pane with a
-     sticky bottom bar ([data-dock-bar], padded for the dock itself) needs none either. */
+     their own slides, so the page around them gets no room of its own. */
   @media (width < 48rem) {
-    .pantri-dock-shell .pantri-page:not(:has(.home-swiper-shell, [data-dock-bar]))::after {
+    .pantri-dock-shell .pantri-page:not(:has(.home-swiper-shell))::after {
       content: "";
       display: block;
       flex-shrink: 0;
@@ -255,7 +254,7 @@
       margin-top: -1rem;
     }
 
-    .pantri-dock-shell .home-slide-scroll:not(:has([data-dock-bar]))::after {
+    .pantri-dock-shell .home-slide-scroll::after {
       content: "";
       display: block;
       height: var(--fixed-bottom-bar);
