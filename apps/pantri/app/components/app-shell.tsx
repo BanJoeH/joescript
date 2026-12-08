@@ -6,7 +6,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useParams, useRouteLoaderData } from "react-router";
+import { useLocation, useNavigationType, useParams, useRouteLoaderData } from "react-router";
 
 import { Link } from "~/components/link";
 import { PantriBrand } from "~/components/pantri-brand";
@@ -18,7 +18,7 @@ import {
   useHomeTabScroll,
   useMainScrollPaneRef,
 } from "~/lib/home-tab-scroll";
-import { clearHomeTabSwitch, switchHomeTab, useHomeTab } from "~/lib/home-tab-switch";
+import { settleHomeTabSwitch, switchHomeTab, useHomeTab } from "~/lib/home-tab-switch";
 import { hidesPhoneDock, pantryPath, usesWideLayout } from "~/lib/pantry-path";
 import { openedFromMenu } from "~/lib/recipe-back-link";
 import { useRememberedScroll } from "~/lib/scroll-memory";
@@ -306,11 +306,12 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
   const wide = pantryId ? usesWideLayout(location.pathname, pantryId) : false;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsActive = settingsOpen || location.pathname.includes("/settings");
-  // A tab switch shown ahead of its URL ends when the URL changes: it has caught up, or
-  // gone somewhere else.
+  // A tab switch shown ahead of its URL ends when the URL catches up with it, or goes
+  // somewhere else.
+  const navigationType = useNavigationType();
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on each new location
   useEffect(() => {
-    clearHomeTabSwitch();
+    settleHomeTabSwitch(location.pathname, pantryId, navigationType === "POP");
   }, [location.key]);
 
   return (
