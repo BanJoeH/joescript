@@ -1,7 +1,7 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
-
+import { BackLink } from "~/components/back-header";
 import { KeepScreenOnToggle } from "~/components/keep-screen-on-toggle";
 import { Link } from "~/components/link";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
@@ -475,13 +475,7 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
     >
       <ShoppingOfflineBanner pantryId={pantryId} />
       <header className="flex flex-col gap-3 pt-1">
-        <Link
-          className="-ml-1 inline-flex w-fit items-center gap-0.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          to={pantryPath(pantryId, "shopping")}
-        >
-          <ChevronLeft aria-hidden className="size-4" />
-          Menu
-        </Link>
+        <BackLink label="Menu" to={pantryPath(pantryId, "shopping")} />
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-extrabold uppercase tracking-[0.08em]">In the shop</h1>
           <KeepScreenOnToggle />

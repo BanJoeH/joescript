@@ -198,12 +198,13 @@ function AppShellContent({ children }: { children: React.ReactNode }) {
     () => ({ node: dock ? actionSlot : null, setShown: setActionShown }),
     [dock, actionSlot],
   );
-  // Without the dock, the page's back link moves into the fixed header on a phone.
+  // Without the dock (a recipe, its form, In the shop), the page's back link moves into
+  // the fixed header on a phone.
   const [backSlot, setBackSlot] = useState<HTMLDivElement | null>(null);
   const [backShown, setBackShown] = useState(false);
   const headerBack = useMemo(
-    () => ({ node: navItems && !dock ? backSlot : null, setShown: setBackShown }),
-    [navItems, dock, backSlot],
+    () => ({ node: pantryId && !dock ? backSlot : null, setShown: setBackShown }),
+    [pantryId, dock, backSlot],
   );
   // Planning and recipe pages widen on desktop; everything else keeps the phone column.
   const wide = pantryId ? usesWideLayout(location.pathname, pantryId) : false;
