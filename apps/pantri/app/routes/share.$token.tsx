@@ -1,6 +1,6 @@
 import { ArrowRight, BookPlus } from "lucide-react";
-import { useCallback } from "react";
-import { Form } from "react-router";
+import { Suspense, useCallback } from "react";
+import { Await, Form } from "react-router";
 
 import { Link } from "~/components/link";
 import { PantriBrand } from "~/components/pantri-brand";
@@ -79,10 +79,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function SharedRecipePage({ loaderData, actionData }: Route.ComponentProps) {
-  const { recipe, coverUrl, token, signedIn, pantries, homePantryId, existing } = loaderData;
+  const { recipe, coverUrl, token, save } = loaderData;
   const cookRecipe = toCookRecipe(token, recipe);
   const sharePath = `/r/${token}`;
-  const defaultPantryId = homePantryId ?? pantries[0]?.id ?? "";
 
   return (
     <>
@@ -111,14 +110,21 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
         />
       </main>
 
-      <ShareImportDock
-        defaultPantryId={defaultPantryId}
-        error={actionData?.error}
-        existing={existing}
-        pantries={pantries}
-        sharePath={sharePath}
-        signedIn={signedIn}
-      />
+      {/* Who's looking (and where they could save it) streams in after the recipe. */}
+      <Suspense fallback={null}>
+        <Await errorElement={null} resolve={save}>
+          {({ signedIn, pantries, homePantryId, existing }) => (
+            <ShareImportDock
+              defaultPantryId={homePantryId ?? pantries[0]?.id ?? ""}
+              error={actionData?.error}
+              existing={existing}
+              pantries={pantries}
+              sharePath={sharePath}
+              signedIn={signedIn}
+            />
+          )}
+        </Await>
+      </Suspense>
     </>
   );
 }

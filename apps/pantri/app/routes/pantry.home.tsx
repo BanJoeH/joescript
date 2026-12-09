@@ -13,7 +13,7 @@ import { PullToRefreshScroll } from "~/components/pull-to-refresh-scroll";
 import { RecipesListView } from "~/components/recipes/recipes-list-view";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
 import { ShoppingListView } from "~/components/shopping/shopping-list-view";
-import { resolveHomeRecipes } from "~/lib/home-recipes-cache";
+import { rememberHomeShopping, resolveHomeRecipes } from "~/lib/home-recipes-cache";
 import { type HomeTab, useHomeTabPaneRef } from "~/lib/home-tab-scroll";
 import { switchHomeTab, useHomeTab } from "~/lib/home-tab-switch";
 import {
@@ -35,7 +35,18 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
   return shouldRevalidateShoppingLoaders(args);
 }
 
-export async function clientLoader({ serverLoader, params }: Route.ClientLoaderArgs) {
+export async function clientLoader(args: Route.ClientLoaderArgs) {
+  const data = await loadHome(args);
+  // Kept for a recipe opened from here, which shows at once with its "on list" count.
+  rememberHomeShopping(data.pantryId, {
+    shoppingRecipes: data.shoppingRecipes,
+    oddBits: data.oddBits,
+  });
+  return data;
+}
+clientLoader.hydrate = true;
+
+async function loadHome({ serverLoader, params }: Route.ClientLoaderArgs) {
   const pantryId = params.pantryId;
   try {
     const data = await serverLoader();
@@ -70,7 +81,6 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
     };
   }
 }
-clientLoader.hydrate = true;
 
 function HomeTabPane({
   tab,

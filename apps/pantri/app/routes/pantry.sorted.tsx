@@ -49,8 +49,33 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 
 export async function clientLoader({ serverLoader, params }: Route.ClientLoaderArgs) {
   const pantryId = params.pantryId;
+  const fromServer = serverLoader();
+
+  // The list is already on this device (the home page keeps it in step with the server):
+  // show it at once. The server's copy is saved over it when it lands, and the page, which
+  // reads the on-device list, updates then (category changes made on another device, say).
+  const onDevice = await loadOfflineShoppingSnapshot(pantryId).catch(() => null);
+  if (onDevice) {
+    fromServer
+      .then((data) =>
+        writeSnapshotBaseAndApply(pantryId, {
+          shoppingRecipes: data.shoppingRecipes,
+          oddBits: data.oddBits,
+          categoryOverrides: data.categoryOverrides,
+        }),
+      )
+      .catch(() => {});
+    return {
+      sections: sectionsFromSnapshot(onDevice.applied),
+      pantryId,
+      shoppingRecipes: deserializeShoppingRecipes(onDevice.applied.shoppingRecipes),
+      oddBits: onDevice.applied.oddBits,
+      categoryOverrides: onDevice.applied.categoryOverrides,
+    };
+  }
+
   try {
-    const data = await serverLoader();
+    const data = await fromServer;
     try {
       const applied = await writeSnapshotBaseAndApply(pantryId, {
         shoppingRecipes: data.shoppingRecipes,
