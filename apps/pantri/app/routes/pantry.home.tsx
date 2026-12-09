@@ -1,4 +1,12 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import {
   Outlet,
   type ShouldRevalidateFunctionArgs,
@@ -13,7 +21,7 @@ import { PullToRefreshScroll } from "~/components/pull-to-refresh-scroll";
 import { RecipesListView } from "~/components/recipes/recipes-list-view";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
 import { ShoppingListView } from "~/components/shopping/shopping-list-view";
-import { resolveHomeRecipes } from "~/lib/home-recipes-cache";
+import { rememberHomeShopping, resolveHomeRecipes } from "~/lib/home-recipes-cache";
 import { type HomeTab, useHomeTabPaneRef } from "~/lib/home-tab-scroll";
 import { switchHomeTab, useHomeTab } from "~/lib/home-tab-switch";
 import {
@@ -239,6 +247,10 @@ export default function PantryHomePage({ loaderData }: Route.ComponentProps) {
     () => resolveHomeRecipes(pantryId, loaderRecipes),
     [pantryId, loaderRecipes],
   );
+  // Kept for a recipe opened from here, which shows at once from these (its page).
+  useEffect(() => {
+    rememberHomeShopping(pantryId, { shoppingRecipes, oddBits });
+  }, [pantryId, shoppingRecipes, oddBits]);
   // The tab showing: ahead of the URL while a switch is on its way (home-tab-switch).
   const activeIndex = useHomeTab(pantryId) === "recipes" ? 1 : 0;
 

@@ -31,7 +31,15 @@ type Seed = {
  * Local mutation refreshes are urgent; server-pull refreshes use startTransition
  * so checkbox toggles are not blocked by loader data commits.
  */
-export function useShoppingLocalState(pantryId: string, seed: Seed): ShoppingLocalState {
+/**
+ * With `enabled` false (the seed is still on its way), nothing is read or seeded yet: the
+ * state stays the seed and `ready` stays false.
+ */
+export function useShoppingLocalState(
+  pantryId: string,
+  seed: Seed,
+  { enabled = true }: { enabled?: boolean } = {},
+): ShoppingLocalState {
   const seedRef = useRef(seed);
   seedRef.current = seed;
 
@@ -89,11 +97,12 @@ export function useShoppingLocalState(pantryId: string, seed: Seed): ShoppingLoc
   );
 
   useEffect(() => {
+    if (!enabled) return;
     void refresh("urgent");
     return subscribeShoppingOfflineChange((detail) => {
       void refresh(detail.priority === "transition" ? "transition" : "urgent");
     });
-  }, [refresh]);
+  }, [refresh, enabled]);
 
   return state;
 }

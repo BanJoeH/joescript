@@ -14,6 +14,7 @@ import { Button } from "~/components/ui/button";
 import { CountBadge } from "~/components/ui/count-badge";
 import { Menu, type MenuItem } from "~/components/ui/menu";
 import { capitalizeFirst } from "~/lib/display-case";
+import { findHomeRecipe, findHomeShopping, updateHomeRecipe } from "~/lib/home-recipes-cache";
 import { enqueueAddRecipeToShopping } from "~/lib/offline/add-recipe-to-shopping";
 import {
   loadOfflineShoppingSnapshot,
@@ -26,35 +27,59 @@ import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
 import { recipeBackLink } from "~/lib/recipe-back-link";
 import { countShoppingCopiesByRecipe, shoppingCopiesLabel } from "~/lib/shopping-copies";
+import { useSettled } from "~/lib/use-settled";
 import { cn } from "~/lib/utils";
 
 import type { Route } from "./+types/pantry.recipes.$recipeId";
 
 export { action, loader } from "./pantry.recipes.$recipeId.server";
 
+/** The recipe this page is showing: loading it again is a revalidation, not an arrival. */
+let recipeOnScreen: string | null = null;
+
+/** Keep the server's copy for offline use and for opening the recipe again. */
+function persistFromServer(
+  pantryId: string,
+  data: Awaited<ReturnType<Route.ClientLoaderArgs["serverLoader"]>>,
+) {
+  updateHomeRecipe(data.recipe);
+  upsertRecipeInSnapshot(data.recipe).catch(() => {});
+  Promise.resolve(data.shopping)
+    .then((shopping) => writeSnapshotBaseAndApply(pantryId, shopping))
+    .catch(() => {});
+}
+
+/** A promise handed to the page, which may never read it: its failure isn't left unhandled. */
+function handed<T>(promise: Promise<T>) {
+  promise.catch(() => {});
+  return promise;
+}
+
 export async function clientLoader({ serverLoader, params }: Route.ClientLoaderArgs) {
   const pantryId = params.pantryId;
   const recipeId = params.recipeId;
+  const fromServer = serverLoader();
+  fromServer.then(
+    (data) => persistFromServer(pantryId, data),
+    () => {},
+  );
+
+  // Opened from the home page: show the copy it already loaded at once, and swap in the
+  // server's when it lands (a change made on another device, the original's photos).
+  const cached = recipeOnScreen === recipeId ? null : findHomeRecipe(pantryId, recipeId);
+  if (cached) {
+    return {
+      recipe: cached,
+      pantryId,
+      cover: cached.coverPhotoId ? { id: cached.coverPhotoId } : null,
+      photos: handed(fromServer.then((data) => data.photos)),
+      shopping: findHomeShopping(pantryId) ?? handed(fromServer.then((data) => data.shopping)),
+      fresh: handed(fromServer.then(({ recipe, cover }) => ({ recipe, cover }))),
+    };
+  }
+
   try {
-    const data = await serverLoader();
-    try {
-      await upsertRecipeInSnapshot(data.recipe);
-    } catch {
-      // Keep serving loader data even if IDB write fails.
-    }
-    try {
-      const applied = await writeSnapshotBaseAndApply(pantryId, {
-        shoppingRecipes: data.shoppingRecipes,
-        oddBits: data.oddBits,
-      });
-      return {
-        ...data,
-        shoppingRecipes: deserializeShoppingRecipes(applied.shoppingRecipes),
-        oddBits: applied.oddBits,
-      };
-    } catch {
-      return data;
-    }
+    return { ...(await fromServer), fresh: null };
   } catch (error) {
     const recipe = await readRecipeFromSnapshot(pantryId, recipeId);
     if (!recipe) throw error;
@@ -65,8 +90,11 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
       // Photos are only served online.
       photos: [],
       cover: null,
-      shoppingRecipes: offline ? deserializeShoppingRecipes(offline.applied.shoppingRecipes) : [],
-      oddBits: offline?.applied.oddBits ?? [],
+      shopping: {
+        shoppingRecipes: offline ? deserializeShoppingRecipes(offline.applied.shoppingRecipes) : [],
+        oddBits: offline?.applied.oddBits ?? [],
+      },
+      fresh: null,
     };
   }
 }
@@ -79,7 +107,21 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
-  const { recipe, pantryId, photos, cover, shoppingRecipes, oddBits } = loaderData;
+  const { pantryId } = loaderData;
+  // The copy shown first (from the home page, when opened from it), then the server's.
+  const fresh = useSettled("fresh" in loaderData ? loaderData.fresh : null, loaderData.recipe.id);
+  const recipe = fresh?.recipe ?? loaderData.recipe;
+  const cover = fresh ? fresh.cover : loaderData.cover;
+  // Streamed in after the recipe shows.
+  const photos = useSettled(loaderData.photos, recipe.id) ?? [];
+  const shoppingSeed = useSettled(loaderData.shopping, pantryId);
+
+  useEffect(() => {
+    recipeOnScreen = recipe.id;
+    return () => {
+      if (recipeOnScreen === recipe.id) recipeOnScreen = null;
+    };
+  }, [recipe.id]);
   const { toast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -95,7 +137,11 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   const coverPhoto = useRecipeCover({ pantryId, cover, recipeName: displayName });
 
   // Local-first view of the list, so the count includes adds still queued offline.
-  const shopping = useShoppingLocalState(pantryId, { recipes: shoppingRecipes, oddBits });
+  const shopping = useShoppingLocalState(
+    pantryId,
+    { recipes: shoppingSeed?.shoppingRecipes ?? [], oddBits: shoppingSeed?.oddBits ?? [] },
+    { enabled: shoppingSeed !== undefined },
+  );
   const copyCount = useMemo(
     () => countShoppingCopiesByRecipe(shopping.recipes).get(recipe.id) ?? 0,
     [shopping.recipes, recipe.id],
@@ -206,10 +252,13 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
               type="button"
             >
               Add to list
-              <CountBadge
-                className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary"
-                count={copyCount}
-              />
+              {/* Once the menu's known, so it doesn't pop in as if one had just been added. */}
+              {shopping.ready ? (
+                <CountBadge
+                  className="flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-foreground px-1.5 text-xs font-bold text-primary"
+                  count={copyCount}
+                />
+              ) : null}
             </Button>
             <ShareRecipeButton
               className="h-11 rounded-xl px-4"
