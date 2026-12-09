@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { clearHomeRecipesCache, resolveHomeRecipes } from "~/lib/home-recipes-cache";
+import {
+  clearHomeRecipesCache,
+  findHomeRecipe,
+  forgetHomeRecipe,
+  resolveHomeRecipes,
+} from "~/lib/home-recipes-cache";
 import type { RecipeRecord } from "~/services/recipes.service";
 
 function recipe(id: string): RecipeRecord {
@@ -34,5 +39,21 @@ describe("resolveHomeRecipes", () => {
   it("returns empty when loader and cache are both empty", () => {
     clearHomeRecipesCache("pantry-2");
     expect(resolveHomeRecipes("pantry-2", [])).toEqual([]);
+  });
+});
+
+describe("findHomeRecipe and forgetHomeRecipe", () => {
+  it("finds a recipe the home page loaded, until this device changes it", () => {
+    clearHomeRecipesCache();
+    const loaded = [recipe("r1"), recipe("r2")];
+    resolveHomeRecipes("pantry-1", loaded);
+    expect(findHomeRecipe("pantry-1", "r1")?.name).toBe("Recipe r1");
+    expect(findHomeRecipe("pantry-1", "missing")).toBeNull();
+
+    forgetHomeRecipe("pantry-1", "r1");
+    expect(findHomeRecipe("pantry-1", "r1")).toBeNull();
+    expect(findHomeRecipe("pantry-1", "r2")?.name).toBe("Recipe r2");
+    // The home page's own data is left alone.
+    expect(loaded).toHaveLength(2);
   });
 });

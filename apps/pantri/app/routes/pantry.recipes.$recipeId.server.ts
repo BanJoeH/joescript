@@ -10,27 +10,35 @@ import type { Route } from "./+types/pantry.recipes.$recipeId";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { pantri, pantryId } = await requirePantriService(request, getPantriEnv(), params.pantryId);
-  const recipe = await pantri.recipes.get(params.recipeId);
+  const recipeId = params.recipeId;
+
+  // Every query starts at once. The page waits only for the recipe and its cover (the top
+  // of the page); the original's photos and the menu (for the "on list" count) stream in.
+  const photos = pantri.photos
+    .listForRecipe(recipeId)
+    .then((rows) => rows.map((photo) => ({ id: photo.id })));
+  const shopping = Promise.all([pantri.shopping.list(), pantri.oddBits.list()]).then(
+    ([shoppingRecipes, oddBits]) => ({ shoppingRecipes, oddBits }),
+  );
+  // Not left unhandled if the recipe isn't found and they're never handed over.
+  photos.catch(() => {});
+  shopping.catch(() => {});
+
+  const [recipe, cover] = await Promise.all([
+    pantri.recipes.get(recipeId),
+    pantri.photos.getCover(recipeId),
+  ]);
 
   if (!recipe) {
     throw new Response("Recipe not found", { status: 404 });
   }
 
-  // The shopping list feeds the "on list" count on the Add to list button.
-  const [photos, cover, shoppingRecipes, oddBits] = await Promise.all([
-    pantri.photos.listForRecipe(recipe.id),
-    pantri.photos.getCover(recipe.id),
-    pantri.shopping.list(),
-    pantri.oddBits.list(),
-  ]);
-
   return {
     recipe,
     pantryId,
-    photos: photos.map((photo) => ({ id: photo.id })),
     cover: cover ? { id: cover.id } : null,
-    shoppingRecipes,
-    oddBits,
+    photos,
+    shopping,
   };
 }
 

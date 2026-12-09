@@ -3,12 +3,19 @@ import { BackHeader } from "~/components/back-header";
 import { ConfirmSheet } from "~/components/confirm-sheet";
 import { DeleteForm } from "~/components/delete-form";
 import { RecipeForm } from "~/components/recipes/recipe-form";
+import { forgetHomeRecipe } from "~/lib/home-recipes-cache";
 import { pantryPath } from "~/lib/pantry-path";
 import { recipeDraftKey } from "~/lib/recipe-draft";
 
 import type { Route } from "./+types/pantry.recipes.$recipeId.edit";
 
 export { action, loader } from "./pantry.recipes.$recipeId.edit.server";
+
+/** Saving changes the recipe: the home page's copy is out of date until it reloads. */
+export async function clientAction({ serverAction, params }: Route.ClientActionArgs) {
+  forgetHomeRecipe(params.pantryId, params.recipeId);
+  return serverAction();
+}
 
 export function meta(_args: Route.MetaArgs) {
   return [{ title: "Edit recipe · Pantri" }];
