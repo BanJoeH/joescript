@@ -1,12 +1,4 @@
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useSyncExternalStore,
-} from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import {
   Outlet,
   type ShouldRevalidateFunctionArgs,
@@ -43,7 +35,18 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
   return shouldRevalidateShoppingLoaders(args);
 }
 
-export async function clientLoader({ serverLoader, params }: Route.ClientLoaderArgs) {
+export async function clientLoader(args: Route.ClientLoaderArgs) {
+  const data = await loadHome(args);
+  // Kept for a recipe opened from here, which shows at once with its "on list" count.
+  rememberHomeShopping(data.pantryId, {
+    shoppingRecipes: data.shoppingRecipes,
+    oddBits: data.oddBits,
+  });
+  return data;
+}
+clientLoader.hydrate = true;
+
+async function loadHome({ serverLoader, params }: Route.ClientLoaderArgs) {
   const pantryId = params.pantryId;
   try {
     const data = await serverLoader();
@@ -78,7 +81,6 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
     };
   }
 }
-clientLoader.hydrate = true;
 
 function HomeTabPane({
   tab,
@@ -247,10 +249,6 @@ export default function PantryHomePage({ loaderData }: Route.ComponentProps) {
     () => resolveHomeRecipes(pantryId, loaderRecipes),
     [pantryId, loaderRecipes],
   );
-  // Kept for a recipe opened from here, which shows at once from these (its page).
-  useEffect(() => {
-    rememberHomeShopping(pantryId, { shoppingRecipes, oddBits });
-  }, [pantryId, shoppingRecipes, oddBits]);
   // The tab showing: ahead of the URL while a switch is on its way (home-tab-switch).
   const activeIndex = useHomeTab(pantryId) === "recipes" ? 1 : 0;
 

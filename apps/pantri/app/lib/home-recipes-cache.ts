@@ -34,16 +34,14 @@ export function findHomeShopping(pantryId: string): HomeShopping | null {
   return shoppingByPantry.get(pantryId) ?? null;
 }
 
-/** A fresher copy of one recipe (from its own page), so opening it again shows that. */
-export function updateHomeRecipe(recipe: RecipeRecord) {
-  const recipes = recipesByPantry.get(recipe.pantryId);
-  if (!recipes) return;
-  const index = recipes.findIndex((entry) => entry.id === recipe.id);
-  if (index === -1) return;
-  const next = recipes.slice();
-  // The page's copy doesn't carry the cover id: keep the list's.
-  next[index] = { ...recipe, coverPhotoId: recipe.coverPhotoId ?? recipes[index].coverPhotoId };
-  recipesByPantry.set(recipe.pantryId, next);
+/** This device changed a recipe: the home page's copy is out of date until it reloads. */
+export function forgetHomeRecipe(pantryId: string, recipeId: string) {
+  const recipes = recipesByPantry.get(pantryId);
+  if (!recipes?.some((recipe) => recipe.id === recipeId)) return;
+  recipesByPantry.set(
+    pantryId,
+    recipes.filter((recipe) => recipe.id !== recipeId),
+  );
 }
 
 export function clearHomeRecipesCache(pantryId?: string) {
