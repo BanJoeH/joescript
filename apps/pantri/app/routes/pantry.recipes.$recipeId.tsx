@@ -191,7 +191,10 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
             <Suspense
               fallback={<AddToListButton count={null} pantryId={pantryId} recipe={recipe} />}
             >
-              <Await resolve={loaderData.shopping}>
+              <Await
+                errorElement={<AddToListButton count={null} pantryId={pantryId} recipe={recipe} />}
+                resolve={loaderData.shopping}
+              >
                 {(menu) => <AddToListWithCount menu={menu} pantryId={pantryId} recipe={recipe} />}
               </Await>
             </Suspense>
@@ -228,7 +231,10 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
         original={
           // The original's photos stream in after the recipe shows.
           <Suspense fallback={<OriginalPhotos photos={[]} recipe={recipe} />}>
-            <Await resolve={loaderData.photos}>
+            <Await
+              errorElement={<OriginalPhotos photos={[]} recipe={recipe} />}
+              resolve={loaderData.photos}
+            >
               {(photos) => <OriginalPhotos photos={photos} recipe={recipe} />}
             </Await>
           </Suspense>

@@ -37,6 +37,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     throw new Response("Recipe not found", { status: 404 });
   }
 
+  // Saving a copy is the dock at the bottom: its queries start alongside the recipe's and
+  // stream in after the recipe shows.
+  const save = loadSaveOptions(request, params.token);
+  save.catch(() => {});
+
   const shared = await getSharedRecipe(env.RECIPE_SHARES, params.token);
   if (!shared) {
     throw new Response("Recipe not found", { status: 404 });
@@ -46,26 +51,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const coverUrl = coverKey ? shareCoverPath(params.token, recipe.updatedAt) : null;
 
   const baseUrl = env.BETTER_AUTH_URL.replace(/\/+$/, "");
-  const sessionResult = await getOptionalPantriSession(request, getPantriEnv());
-
-  if (!sessionResult) {
-    return {
-      recipe,
-      coverUrl,
-      token: params.token,
-      url: buildShareUrl(baseUrl, params.token),
-      imageUrl: buildShareOgImageUrl(baseUrl, params.token, recipe.updatedAt),
-      signedIn: false as const,
-      pantries: [] as Array<{ id: string; name: string }>,
-      homePantryId: null as string | null,
-      existing: null as { pantryId: string; recipeId: string } | null,
-    };
-  }
-
-  const { session, db } = sessionResult;
-  const pantries = await listPantriesForUser(db, session.user.id);
-  const favoriteId = await getFavoritePantryId(db, session.user.id);
-  const existing = await findRecipeByShareTokenForUser(db, session.user.id, params.token);
 
   return {
     recipe,
@@ -73,7 +58,33 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     token: params.token,
     url: buildShareUrl(baseUrl, params.token),
     imageUrl: buildShareOgImageUrl(baseUrl, params.token, recipe.updatedAt),
-    signedIn: true as const,
+    save,
+  };
+}
+
+type SaveOptions = {
+  signedIn: boolean;
+  pantries: Array<{ id: string; name: string }>;
+  homePantryId: string | null;
+  existing: { pantryId: string; recipeId: string } | null;
+};
+
+/** Who's looking and where they could save it: the session, then three queries at once. */
+async function loadSaveOptions(request: Request, token: string): Promise<SaveOptions> {
+  const sessionResult = await getOptionalPantriSession(request, getPantriEnv());
+  if (!sessionResult) {
+    return { signedIn: false, pantries: [], homePantryId: null, existing: null };
+  }
+
+  const { session, db } = sessionResult;
+  const [pantries, favoriteId, existing] = await Promise.all([
+    listPantriesForUser(db, session.user.id),
+    getFavoritePantryId(db, session.user.id),
+    findRecipeByShareTokenForUser(db, session.user.id, token),
+  ]);
+
+  return {
+    signedIn: true,
     pantries,
     homePantryId: homePantryIdFrom(pantries, favoriteId),
     existing,

@@ -3,6 +3,7 @@ import {
   type ClipboardEvent,
   type KeyboardEvent,
   type ReactNode,
+  Suspense,
   useEffect,
   useId,
   useMemo,
@@ -10,7 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Form, useNavigation } from "react-router";
+import { Await, Form, useNavigation } from "react-router";
 
 import { IngredientEditorRow } from "~/components/recipes/ingredient-editor-row";
 import { Button } from "~/components/ui/button";
@@ -68,7 +69,8 @@ type RecipeFormProps = {
   submitLabel: string;
   error?: string;
   /** Cookbook titles already used in this pantry, suggested in the Cookbook field. */
-  books?: string[];
+  /** Cookbook titles to suggest; may still be on its way (streamed from the loader). */
+  books?: string[] | Promise<string[]>;
   /** Where to post the Link field to read the recipe from it (new recipes only). */
   importLinkAction?: string;
   /**
@@ -444,18 +446,23 @@ function RecipeFormFields({
                 autoComplete="off"
                 defaultValue={defaultValues.book}
                 id={`${formId}-book`}
-                list={books.length > 0 ? `${formId}-books` : undefined}
+                list={`${formId}-books`}
                 maxLength={RECIPE_BOOK_MAX_LENGTH}
                 name="book"
                 placeholder="Ottolenghi Simple"
               />
-              {books.length > 0 ? (
-                <datalist id={`${formId}-books`}>
-                  {books.map((book) => (
-                    <option key={book} value={book} />
-                  ))}
-                </datalist>
-              ) : null}
+              {/* Suggestions are a nicety: the field works before (or without) them. */}
+              <Suspense fallback={null}>
+                <Await errorElement={null} resolve={books}>
+                  {(titles) => (
+                    <datalist id={`${formId}-books`}>
+                      {titles.map((book) => (
+                        <option key={book} value={book} />
+                      ))}
+                    </datalist>
+                  )}
+                </Await>
+              </Suspense>
             </div>
             <div className="space-y-2">
               <Label htmlFor={`${formId}-page`}>Page</Label>

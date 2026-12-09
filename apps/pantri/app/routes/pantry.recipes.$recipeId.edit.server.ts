@@ -11,13 +11,17 @@ import type { Route } from "./+types/pantry.recipes.$recipeId.edit";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { pantri, pantryId } = await requirePantriService(request, getPantriEnv(), params.pantryId);
+  // Both start at once; the form waits only for the recipe. The cookbook titles (for the
+  // book field's suggestions) stream in.
+  const books = pantri.recipes.listBooks();
+  books.catch(() => {});
   const recipe = await pantri.recipes.get(params.recipeId);
 
   if (!recipe) {
     throw new Response("Recipe not found", { status: 404 });
   }
 
-  return { recipe, pantryId, books: await pantri.recipes.listBooks() };
+  return { recipe, pantryId, books };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
