@@ -1,3 +1,4 @@
+import { waitUntil } from "cloudflare:workers";
 import { redirect } from "react-router";
 
 import { getPantriEnv, getWorkerEnv } from "~/lib/context.server";
@@ -7,19 +8,25 @@ import { RecipeUrlError } from "~/lib/recipe-url";
 import { requirePantriService } from "~/services";
 import { consumeAiUnits } from "~/services/ai-quota.server";
 import { extractRecipeFromPhotos, extractRecipeFromUrl } from "~/services/extract.server";
+import { PENDING_PHOTO_TTL_MS } from "~/services/photos.service";
 import { notifyPantryMutation } from "~/services/realtime.server";
 
 import type { Route } from "./+types/pantry.recipes.add";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { pantri, pantryId } = await requirePantriService(request, getPantriEnv(), params.pantryId);
-  // Opportunistic sweep: abandoned import uploads and photos of deleted recipes.
-  try {
-    await pantri.photos.purgeStale();
-  } catch (error) {
-    console.warn("[pantri:photos] purge failed", error);
-  }
-  const pendingPhotos = await pantri.photos.listPending();
+  // Opportunistic sweep: abandoned import uploads and photos of deleted recipes. It runs
+  // after the response (the page doesn't wait for it); uploads it would sweep are left
+  // out of the page below.
+  waitUntil(
+    pantri.photos.purgeStale().catch((error) => {
+      console.warn("[pantri:photos] purge failed", error);
+    }),
+  );
+  const cutoff = Date.now() - PENDING_PHOTO_TTL_MS;
+  const pendingPhotos = (await pantri.photos.listPending()).filter(
+    (photo) => photo.createdAt.getTime() >= cutoff,
+  );
 
   return { pendingPhotos, pantryId };
 }

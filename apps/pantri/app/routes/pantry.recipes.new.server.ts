@@ -11,7 +11,10 @@ import type { Route } from "./+types/pantry.recipes.new";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { pantri } = await requirePantriService(request, getPantriEnv(), params.pantryId);
-  return { books: await pantri.recipes.listBooks() };
+  // The cookbook titles only feed the book field's suggestions: they stream in.
+  const books = pantri.recipes.listBooks();
+  books.catch(() => {});
+  return { books };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {

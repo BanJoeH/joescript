@@ -12,7 +12,7 @@ export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
   try {
     return await serverLoader();
   } catch {
-    return { books: [] as string[] };
+    return { books: [] as string[] | Promise<string[]> };
   }
 }
 
