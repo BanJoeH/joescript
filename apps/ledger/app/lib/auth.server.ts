@@ -8,6 +8,12 @@ import { assertEmailAllowed } from "~/lib/access.server";
 import { createDb } from "~/lib/db.server";
 import type { LedgerEnv } from "~/lib/env.server";
 
+/**
+ * One day from sign-in, never extended by use: Ledger holds a household's
+ * finances and signing in again is quick, so it asks once a day.
+ */
+export const SESSION_SECONDS = 60 * 60 * 24;
+
 export function createAuth(env: LedgerEnv) {
   const db = createDb(env);
 
@@ -19,6 +25,10 @@ export function createAuth(env: LedgerEnv) {
       provider: "sqlite",
       schema,
     }),
+    session: {
+      expiresIn: SESSION_SECONDS,
+      disableSessionRefresh: true,
+    },
     socialProviders: {
       google: {
         clientId: env.GOOGLE_CLIENT_ID,
