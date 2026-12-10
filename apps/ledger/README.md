@@ -45,7 +45,8 @@ for charts. The Monzo sheet is read-only to Ledger: it never writes back.
    expiry) and checks the email against the allow list. It fails closed: no
    Access config means every request gets a 503.
 3. Better Auth then needs a Google session for an allow-listed email on every
-   page, the export and the Sync action.
+   page, the export and the Sync action. A session lasts 24 hours from sign-in
+   and is not extended by use, so Ledger asks you to sign in once a day.
 4. Cross-site form posts are refused, and every response carries a strict CSP
    and `Cache-Control: private, no-store`.
 
@@ -280,7 +281,7 @@ Cloudflare moves them now and then.
      Policies): action **Allow**, Include → **Emails** → your email.
    - **Login methods:** the One-time PIN provider. With only one, turn on
      instant authentication to skip the chooser.
-   - **Session duration:** 1 month.
+   - **Session duration:** 24 hours, to match the app's own daily sign-in.
    - Don't use the one-click "Cloudflare Access" toggle in the Worker's own
      settings: it protects `workers.dev` and preview URLs, which Ledger turns
      off (`workers_dev` and `preview_urls` are `false` in `wrangler.jsonc`).
