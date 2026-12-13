@@ -64,3 +64,17 @@ describe("normalizeExtracted (photo / structure JSON)", () => {
     expect(recipe("12", "null").book).toBeUndefined();
   });
 });
+
+describe("normalizeExtracted recipe name", () => {
+  it("gives a title printed in capitals normal capitals", () => {
+    expect(
+      normalizeExtracted({ name: "PORK & APPLE SAUCE GLAZED CARROTS, BROWN RICE & GREENS" }).name,
+    ).toBe("Pork & apple sauce glazed carrots, brown rice & greens");
+  });
+
+  it("leaves a mixed-case title alone", () => {
+    expect(normalizeExtracted({ name: "Rich Slow-Cooked Bolognese" }).name).toBe(
+      "Rich Slow-Cooked Bolognese",
+    );
+  });
+});
