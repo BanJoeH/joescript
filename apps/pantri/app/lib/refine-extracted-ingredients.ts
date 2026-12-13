@@ -25,7 +25,27 @@ const PREP_PREFIX_RE = new RegExp(`^((?:finely|roughly|thinly)\\s+)?(${PREP_WORD
 
 const PREP_ONLY_RE = new RegExp(`^((?:finely|roughly|thinly)\\s+)?(${PREP_WORDS})$`, "i");
 
+/** Units for packs and parts of things: "1 block tofu", "2 sheets puff pastry". */
+const PACK_UNITS = [
+  "block",
+  "sheet",
+  "rasher",
+  "packet",
+  "pack",
+  "bag",
+  "sachet",
+  "knob",
+  "head",
+  "bulb",
+  "stalk",
+  "bottle",
+  "carton",
+];
+const PACK_UNIT_PATTERN = PACK_UNITS.map((unit) => `${unit}s?`).join("|");
+
 const KNOWN_UNITS = new Set([
+  ...PACK_UNITS,
+  ...PACK_UNITS.map((unit) => `${unit}s`),
   "tsp",
   "teaspoon",
   "teaspoons",
@@ -55,8 +75,16 @@ const KNOWN_UNITS = new Set([
   "tins",
   "can",
   "cans",
+  "jar",
+  "jars",
   "pinch",
   "pinches",
+  "slice",
+  "slices",
+  "sprig",
+  "sprigs",
+  "leaf",
+  "leaves",
   "dash",
   "handful",
   "package",
@@ -75,8 +103,8 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
   if (unit == null) return null;
   const trimmed = unit.trim().toLowerCase().replace(/\s+/g, " ");
   if (!trimmed) return null;
-  // Model noise like unit: "1"
-  if (/^\d+(\.\d+)?$/.test(trimmed)) return null;
+  // Model noise like unit: "1", or "whole" for "1 whole lemon"
+  if (/^\d+(\.\d+)?$/.test(trimmed) || trimmed === "whole") return null;
   if (/^\d+-ounce$/.test(trimmed) || /^\d+ ounce$/.test(trimmed)) return "oz";
   if (KNOWN_UNITS.has(trimmed)) {
     if (trimmed.startsWith("tea")) return "tsp";
@@ -87,6 +115,15 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
     if (trimmed === "cloves") return "clove";
     if (trimmed === "tins") return "tin";
     if (trimmed === "cans") return "can";
+    if (trimmed === "jars") return "jar";
+    if (trimmed === "pinches") return "pinch";
+    if (trimmed === "slices") return "slice";
+    if (trimmed === "sprigs") return "sprig";
+    if (trimmed === "sticks") return "stick";
+    if (trimmed === "leaves") return "leaf";
+    if (trimmed.endsWith("s") && PACK_UNITS.includes(trimmed.slice(0, -1))) {
+      return trimmed.slice(0, -1);
+    }
     if (trimmed === "grams" || trimmed === "gram") return "g";
     return trimmed;
   }
@@ -95,12 +132,40 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
   return null;
 }
 
-const LEADING_UNIT_RE =
-  /^(tablespoons?|teaspoons?|tbsp\.?|tsp\.?|cups?|pounds?|lbs?\.?|ounces?|oz\.?|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|bunch(?:es)?|handfuls?)\b\s*/i;
+// The unit must end the word ("1 large egg" has no unit) and may carry a full stop ("1 lb.").
+const LEADING_UNIT_RE = new RegExp(
+  String.raw`^(tablespoons?|teaspoons?|tbsp|tsp|cups?|pounds?|lbs?|ounces?|oz|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|jars?|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|slices?|sprigs?|sticks?|leaf|leaves|${PACK_UNIT_PATTERN})(?![a-z-])\.?\s*`,
+  "i",
+);
+
+const AMOUNT_PATTERN = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?`;
+
+/** "1-2 ", "1 – 2 ", "2 to 3 " at the start of a line. */
+const RANGE_RE = new RegExp(`^(${AMOUNT_PATTERN})\\s*(?:-|–|to)\\s*(?:${AMOUNT_PATTERN})\\s+`, "i");
+
+/** "salt and pepper" and its usual variants: two ingredients on one line. */
+const SALT_AND_PEPPER_RE =
+  /^((?:sea |kosher |flaky |table )?salt)\s*(?:and|&)\s*((?:freshly )?(?:ground |cracked )?(?:black |white )?pepper)$/i;
+
+/** A size in brackets straight after the amount: "1 (15-ounce) can beans". */
+const LEADING_SIZE_RE = /^\(([^()]*)\)\s*/;
+
+/** Asides in brackets, including one that is never closed. */
+const BRACKETED_RE = /\s*\(([^()]*)(?:\)|$)/g;
 
 const METRIC_CAN_RE = /^(\d+(?:\.\d+)?)\s*(g|kg|ml|l)\s+(?:can|cans|tin|tins)\s+(?:of\s+)?(.+)$/i;
 
 const SIZE_PIECE_RE = /^(small|medium|large)\s+piece\s+of\s+(.+)$/i;
+
+/** "1cm piece of ginger": one piece, with its size kept as a note. */
+const MEASURED_PIECE_RE = /^(\d+(?:\.\d+)?\s*(?:cm|mm|in|inch|inches))\s+piece\s+(?:of\s+)?(.+)$/i;
+
+/** "piece of pork fillet" after a weight: the cut, bought whole. */
+const PIECE_OF_RE = /^piece\s+of\s+(.+)$/i;
+
+/** What can follow the last comma of a line and is a note, not another ingredient. */
+const TRAILING_NOTE_RE =
+  /^(?:for|to|plus|optional|divided|or|about|approx(?:imately)?|at|if|such as|as needed)\b/i;
 
 function normalizeUnicodeFractions(line: string): string {
   return line
@@ -164,6 +229,17 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
   let rest = normalizeUnicodeFractions(line.trim()).replace(/\s+/g, " ");
   if (!rest) return null;
 
+  const measuredPiece = rest.match(MEASURED_PIECE_RE);
+  if (measuredPiece) {
+    const refined = refineOneIngredient({
+      name: measuredPiece[2].trim(),
+      amount: 1,
+      unit: "piece",
+      notes: measuredPiece[1].replace(/\s+/g, ""),
+    });
+    return refined[0] ?? null;
+  }
+
   const metricCan = rest.match(METRIC_CAN_RE);
   if (metricCan) {
     const weightNote = `${metricCan[1]}${metricCan[2].toLowerCase()}`;
@@ -180,8 +256,17 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
   rest = rest.replace(/^(\d+(?:\.\d+)?)(g|kg|ml|l|oz|lbs?)\b/i, "$1 $2");
 
   let amount: number | null = null;
-  const amountMatch = rest.match(/^(?:(\d+)\s+(\d+\/\d+)|(\d+\/\d+)|(\d+(?:\.\d+)?))\s+/);
-  if (amountMatch) {
+  let rangeNote: string | undefined;
+  const rangeMatch = rest.match(RANGE_RE);
+  const amountMatch = rangeMatch
+    ? null
+    : rest.match(/^(?:(\d+)\s+(\d+\/\d+)|(\d+\/\d+)|(\d+(?:\.\d+)?))\s+/);
+  if (rangeMatch) {
+    // "1-2 tsp": the first number is the amount, the range goes to notes.
+    amount = parseNumericAmount(rangeMatch[1].replace(/\s+/g, " "));
+    rangeNote = rangeMatch[0].trim();
+    rest = rest.slice(rangeMatch[0].length).trim();
+  } else if (amountMatch) {
     if (amountMatch[1] && amountMatch[2]) {
       amount = parseNumericAmount(`${amountMatch[1]} ${amountMatch[2]}`);
     } else if (amountMatch[3]) {
@@ -190,6 +275,13 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
       amount = parseNumericAmount(amountMatch[4]);
     }
     rest = rest.slice(amountMatch[0].length).trim();
+  }
+
+  let sizeNote: string | undefined;
+  const sizeMatch = rest.match(LEADING_SIZE_RE);
+  if (sizeMatch) {
+    sizeNote = sizeMatch[1].trim() || undefined;
+    rest = rest.slice(sizeMatch[0].length).trim();
   }
 
   let unit: string | null = null;
@@ -203,7 +295,12 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
 
   if (!rest) return null;
 
-  const refined = refineOneIngredient({ name: rest, amount, unit, notes: undefined });
+  const refined = refineOneIngredient({
+    name: rest,
+    amount,
+    unit,
+    notes: joinNotes(rangeNote, sizeNote),
+  });
   return refined[0] ?? null;
 }
 
@@ -216,7 +313,21 @@ function isPrepOnly(part: string): boolean {
  * and move prep phrases into `notes`.
  */
 export function refineExtractedIngredients(ingredients: RecipeIngredient[]): RecipeIngredient[] {
-  return ingredients.flatMap((ingredient) => refineOneIngredient(ingredient));
+  return ingredients
+    .flatMap(splitSaltAndPepper)
+    .flatMap((ingredient) => refineOneIngredient(ingredient));
+}
+
+/** "salt and black pepper, to taste" is two ingredients with the same notes. */
+function splitSaltAndPepper(ingredient: RecipeIngredient): RecipeIngredient[] {
+  const match = ingredient.name.trim().match(SALT_AND_PEPPER_RE);
+  if (!match) return [ingredient];
+  return [match[1], match[2]].map((name) => ({
+    name,
+    amount: null,
+    unit: null,
+    ...(ingredient.notes ? { notes: ingredient.notes } : {}),
+  }));
 }
 
 function mergeIngredientNotes(
@@ -233,6 +344,11 @@ function looksLikeFullIngredientLine(name: string): boolean {
 }
 
 /** Normalize one vision/structure ingredient row (string or partial JSON). */
+/** A length given as the unit: "cm", "cm piece", "inch piece". */
+const SIZE_UNIT_RE = /^(cm|mm|inch|in)\.?(?:\s+piece)?$/i;
+const JUICE_OF_RE = /^(?:juice|zest|juice and zest) of (\d+\/\d+|\d+(?:\.\d+)?|[½¼¾])/i;
+const SIZE_WORD_RE = /^(small|medium|large|big|extra[- ]large)$/i;
+
 export function coerceVisionIngredient(item: unknown): RecipeIngredient | null {
   if (typeof item === "string") {
     const trimmed = item.trim();
@@ -253,13 +369,57 @@ export function coerceVisionIngredient(item: unknown): RecipeIngredient | null {
   const nameRaw = typeof record.name === "string" ? record.name.trim() : "";
   if (!nameRaw) return null;
 
-  const amountFromField = parseAmountFromUnknown(record.amount);
+  // "lemon juice" with notes "juice of 1": the count sits in the notes.
+  const juiceOf =
+    record.amount == null && extraNotes ? JUICE_OF_RE.exec(extraNotes)?.[1] : undefined;
+  const amountFromField = parseAmountFromUnknown(record.amount ?? juiceOf);
+
+  // "2cm piece of ginger" split as amount 2, unit "cm piece": one piece, its size a note.
+  const sizeUnit = typeof record.unit === "string" ? SIZE_UNIT_RE.exec(record.unit.trim()) : null;
+  if (sizeUnit && amountFromField != null) {
+    const length = sizeUnit[1].toLowerCase();
+    const size = length.startsWith("in")
+      ? `${amountFromField} inch`
+      : `${amountFromField}${length}`;
+    const refined = refineOneIngredient({
+      name: nameRaw,
+      amount: 1,
+      unit: "piece",
+      notes: extraNotes ? `${size}, ${extraNotes}` : size,
+    });
+    return refined[0] ?? null;
+  }
+
+  // "8 small tortillas" split as unit "small": a size is a note, not a unit.
+  const sizeWord =
+    typeof record.unit === "string" ? SIZE_WORD_RE.exec(record.unit.trim())?.[0] : undefined;
+  if (sizeWord) {
+    const size = sizeWord.toLowerCase();
+    return coerceVisionIngredient({
+      ...record,
+      unit: null,
+      notes: extraNotes ? `${size}, ${extraNotes}` : size,
+    });
+  }
+
   const unitFromField =
     record.unit == null || record.unit === "" ? null : cleanExtractedUnit(String(record.unit));
 
   if (looksLikeFullIngredientLine(nameRaw) || (amountFromField == null && !unitFromField)) {
     const fromName = parseIngredientLine(nameRaw);
     if (fromName) return mergeIngredientNotes(fromName, extraNotes);
+  }
+
+  // The model already split the line: keep its unit, even one the line parser doesn't know
+  // ("block", "rasher"). Rebuilding the line would push an unknown unit into the name.
+  if (unitFromField) {
+    const refined = refineOneIngredient({
+      name: nameRaw,
+      amount: amountFromField,
+      unit: unitFromField,
+      notes: extraNotes,
+    });
+    return refined[0] ?? null;
   }
 
   const rebuilt = [amountFromField, unitFromField, nameRaw]
@@ -285,12 +445,52 @@ function refineOneIngredient(ingredient: RecipeIngredient): RecipeIngredient[] {
   const amount = ingredient.amount;
   let unit = cleanExtractedUnit(ingredient.unit);
 
+  const asides: string[] = [];
+  const withoutAsides = name
+    .replace(BRACKETED_RE, (_, inner: string) => {
+      if (inner.trim()) asides.push(inner.trim());
+      return " ";
+    })
+    .replace(/^[\s.,;:]+|[\s,;:]+$/g, "")
+    .replace(/\s+/g, " ");
+  if (withoutAsides && withoutAsides !== name) {
+    return refineOneIngredient({
+      name: withoutAsides,
+      amount,
+      unit,
+      notes: joinNotes(notes, ...asides),
+    });
+  }
+
   const suffixPrep = name.match(PREP_SUFFIX_RE);
   if (suffixPrep) {
     name = suffixPrep[1].trim();
     const prep = [suffixPrep[2]?.trim(), suffixPrep[3]?.trim()].filter(Boolean).join(" ");
     notes = joinNotes(notes, prep);
     return refineOneIngredient({ name, amount, unit, notes });
+  }
+
+  const pieceOf = name.match(PIECE_OF_RE);
+  if (pieceOf) {
+    return refineOneIngredient({
+      name: pieceOf[1].trim(),
+      amount,
+      unit,
+      notes: joinNotes("in one piece", notes),
+    });
+  }
+
+  const lastComma = name.lastIndexOf(",");
+  if (lastComma > 0) {
+    const tail = name.slice(lastComma + 1).trim();
+    if (TRAILING_NOTE_RE.test(tail)) {
+      return refineOneIngredient({
+        name: name.slice(0, lastComma).trim(),
+        amount,
+        unit,
+        notes: joinNotes(tail, notes),
+      });
+    }
   }
 
   const sizePiece = name.match(SIZE_PIECE_RE);

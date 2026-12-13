@@ -1,0 +1,17 @@
+{
+  "about": "Both readings have the full list with a small misreading in one ('chillie' for 'chipotle'), and the ingredient reading also copied the method. Each ingredient once, rice from the method is not an ingredient, and three steps.",
+  "name": "Chickpea & spinach curry",
+  "servings": 4,
+  "ingredients": [
+    { "name": "vegetable oil", "amount": 1, "unit": "tbsp" },
+    { "name": "onion", "amount": 1 },
+    { "name": "garlic", "amount": 2, "unit": "clove", "alternatives": ["garlic clove"] },
+    { "name": "medium curry paste", "amount": 2, "unit": "tbsp", "alternatives": ["curry paste"] },
+    { "name": "chickpeas", "amount": 400, "unit": "g", "alternatives": ["chickpea"] },
+    { "name": "coconut milk", "amount": 400, "unit": "ml" },
+    { "name": "baby spinach", "amount": 200, "unit": "g", "alternatives": ["spinach"] },
+    { "name": "chilli flakes", "amount": 1, "unit": "tsp" }
+  ],
+  "forbidden": ["rice"],
+  "steps": { "min": 3, "max": 3 }
+}

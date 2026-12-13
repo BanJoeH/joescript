@@ -21,7 +21,11 @@
     }
   ],
   "vars": {
-    "BETTER_AUTH_URL": "https://pantri-dev.joescript.io"
+    "BETTER_AUTH_URL": "https://pantri-dev.joescript.io",
+    // Dev only: shows a switch on the add-recipe page that makes a URL import
+    // go through the AI even when the page has schema.org data, and logs how
+    // the two compare. Leave it out of env.production.
+    "PANTRI_URL_IMPORT_AI_SWITCH": "1"
   },
   "ai": {
     "binding": "AI"

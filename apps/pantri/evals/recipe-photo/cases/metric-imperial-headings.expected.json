@@ -1,0 +1,20 @@
+{
+  "about": "Metric/imperial pairs, a bracketed weight, a 'For the dressing' heading, a step mentioning water that is not an ingredient line, and 'serves 2 as a main'.",
+  "name": "Roast squash salad with tahini dressing",
+  "servings": 2,
+  "description": { "present": true, "maxLength": 250 },
+  "ingredients": [
+    { "name": "butternut squash", "amount": 1 },
+    { "name": "olive oil", "amount": 2, "unit": "tbsp" },
+    { "name": "smoked paprika", "amount": 1, "unit": "tsp" },
+    { "name": "baby spinach", "amount": 100, "unit": "g", "alternatives": ["spinach"] },
+    { "name": "feta", "amount": 50, "unit": "g" },
+    { "name": "pumpkin seeds", "amount": 2, "unit": "tbsp", "alternatives": ["pumpkin seed"] },
+    { "name": "tahini", "amount": 2, "unit": "tbsp" },
+    { "name": "maple syrup", "amount": 1, "unit": "tbsp" },
+    { "name": "lemon", "amount": 1, "alternatives": ["lemon juice"] }
+  ],
+  "forbidden": ["3½oz", "water"],
+  "steps": { "min": 3, "max": 3 },
+  "noInventedAmounts": true
+}

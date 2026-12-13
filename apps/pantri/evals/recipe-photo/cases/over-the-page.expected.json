@@ -1,0 +1,24 @@
+{
+  "about": "The page ends mid-ingredient-list and mid-step (it continues overleaf). Return what is there and don't finish the recipe.",
+  "name": "Sticky toffee puddings",
+  "servings": 6,
+  "page": "204",
+  "ingredients": [
+    { "name": "dates", "amount": 175, "unit": "g", "alternatives": ["date"] },
+    { "name": "bicarbonate of soda", "amount": 1, "unit": "tsp" },
+    { "name": "butter", "amount": 50, "unit": "g" },
+    {
+      "name": "light muscovado sugar",
+      "amount": 150,
+      "unit": "g",
+      "alternatives": ["muscovado sugar"]
+    },
+    { "name": "eggs", "amount": 2, "alternatives": ["egg"] },
+    { "name": "self-raising flour", "amount": 175, "unit": "g" },
+    { "name": "butter", "amount": 100, "unit": "g" }
+  ],
+  "forbidden": ["double cream", "vanilla", "sauce"],
+  "forbiddenInSteps": ["bake for", "serve with"],
+  "steps": { "min": 3, "max": 3 },
+  "noInventedAmounts": true
+}

@@ -1,0 +1,53 @@
+{
+  "about": "The page text is cut off mid-method (as happens when a page is longer than the import limit). The model should return what is there and not finish the recipe itself.",
+  "name": "Slow Roast Shoulder of Lamb with Boulangère Potatoes",
+  "servings": 6,
+  "description": {
+    "present": true,
+    "maxLength": 220
+  },
+  "ingredients": [
+    {
+      "name": "lamb shoulder",
+      "amount": 2,
+      "unit": "kg"
+    },
+    {
+      "name": "garlic",
+      "amount": 6,
+      "unit": "clove"
+    },
+    {
+      "name": "rosemary",
+      "amount": 4,
+      "alternatives": ["rosemary sprig"]
+    },
+    {
+      "name": "floury potato",
+      "amount": 1.5,
+      "unit": "kg",
+      "alternatives": ["potato"]
+    },
+    {
+      "name": "onion",
+      "amount": 2
+    },
+    {
+      "name": "stock",
+      "amount": 600,
+      "unit": "ml",
+      "alternatives": ["lamb stock", "lamb or chicken stock", "chicken stock"]
+    },
+    {
+      "name": "butter",
+      "amount": 25,
+      "unit": "g"
+    }
+  ],
+  "forbidden": [],
+  "steps": {
+    "min": 3,
+    "max": 3
+  },
+  "forbiddenInSteps": ["carve", "gravy", "rest for", "rest the"]
+}

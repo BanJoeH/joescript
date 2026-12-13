@@ -9,6 +9,8 @@
     "typecheck": "pnpm run codegen && tsc -b",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "eval:url": "tsx --tsconfig tsconfig.evals.json evals/recipe-url/run.ts",
+    "eval:photo": "tsx --tsconfig tsconfig.evals.json evals/recipe-url/run.ts --prompt photo",
     "deploy": "pnpm run build && wrangler deploy",
     "deploy:prod": "CLOUDFLARE_ENV=production pnpm run build && wrangler deploy",
     "preview": "pnpm run build && vite preview",

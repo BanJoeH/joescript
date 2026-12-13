@@ -1,0 +1,20 @@
+{
+  "about": "A second, complete recipe appears below the main one. Only the main recipe should be imported.",
+  "name": "Spiced Lentil Soup",
+  "servings": 4,
+  "description": { "present": true, "maxLength": 200 },
+  "ingredients": [
+    { "name": "olive oil", "amount": 1, "unit": "tbsp" },
+    { "name": "onion", "amount": 1 },
+    { "name": "carrot", "amount": 2 },
+    { "name": "garlic", "amount": 2, "unit": "clove" },
+    { "name": "ground cumin", "amount": 2, "unit": "tsp" },
+    { "name": "ground turmeric", "amount": 1, "unit": "tsp" },
+    { "name": "red lentil", "amount": 200, "unit": "g" },
+    { "name": "vegetable stock", "amount": 1.2, "unit": "l" },
+    { "name": "coconut milk", "amount": 1 },
+    { "name": "lemon juice", "amount": 0.5, "alternatives": ["lemon"] }
+  ],
+  "forbidden": ["flour", "yogurt", "baking powder", "flatbread", "step 1"],
+  "steps": { "min": 4, "max": 4 }
+}
