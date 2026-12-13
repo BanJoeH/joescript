@@ -1,0 +1,26 @@
+{
+  "about": "Ingredient section headings (For the fish / For the salsa / To serve), a range (2-3 limes), unicode fractions and a combined 'salt and pepper' line.",
+  "name": "Fish Tacos with Mango Salsa",
+  "servings": 4,
+  "description": { "present": true, "maxLength": 200 },
+  "ingredients": [
+    { "name": "white fish", "amount": 600, "unit": "g" },
+    { "name": "smoked paprika", "amount": 1, "unit": "tsp" },
+    { "name": "ground cumin", "amount": 1, "unit": "tsp" },
+    { "name": "garlic powder", "amount": 0.5, "unit": "tsp" },
+    { "name": "vegetable oil", "amount": 2, "unit": "tbsp" },
+    { "name": "mango", "amount": 1 },
+    { "name": "red onion", "amount": 0.5 },
+    { "name": "red chilli", "amount": 1 },
+    { "name": "coriander" },
+    { "name": "lime", "amount": 2 },
+    { "name": "soured cream", "amount": 150, "unit": "ml" },
+    { "name": "lime zest", "alternatives": ["lime"] },
+    { "name": "flour tortilla", "amount": 8 },
+    { "name": "red cabbage", "amount": 0.25 },
+    { "name": "salt" },
+    { "name": "pepper", "alternatives": ["black pepper"] }
+  ],
+  "forbidden": ["for the", "to serve", "nutrition", "kcal", "salt and pepper"],
+  "steps": { "min": 5, "max": 5 }
+}

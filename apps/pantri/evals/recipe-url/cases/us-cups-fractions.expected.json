@@ -1,0 +1,23 @@
+{
+  "about": "US measures: spelled-out units, fractions, mixed numbers (2 1/4), can sizes in brackets, a servings range (4 to 6) and 'divided'.",
+  "name": "One-Pot Chili Mac",
+  "servings": 4,
+  "description": { "present": true, "maxLength": 200 },
+  "ingredients": [
+    { "name": "vegetable oil", "amount": 1, "unit": "tbsp" },
+    { "name": "ground beef", "amount": 1, "unit": "lb" },
+    { "name": "yellow onion", "amount": 1, "alternatives": ["onion"] },
+    { "name": "chili powder", "amount": 2, "unit": "tsp" },
+    { "name": "ground cumin", "amount": 1, "unit": "tsp" },
+    { "name": "kosher salt", "amount": 0.5, "unit": "tsp" },
+    { "name": "kidney beans", "amount": 1, "unit": "can" },
+    { "name": "diced tomatoes", "amount": 1, "unit": "can" },
+    { "name": "beef broth", "amount": 2.25, "unit": "cup" },
+    { "name": "elbow macaroni", "amount": 1.5, "unit": "cup" },
+    { "name": "sour cream", "amount": 0.33, "unit": "cup" },
+    { "name": "cheddar cheese", "amount": 1, "unit": "cup" },
+    { "name": "green onion", "amount": 2 }
+  ],
+  "forbidden": [],
+  "steps": { "min": 5, "max": 5 }
+}

@@ -57,6 +57,10 @@ const KNOWN_UNITS = new Set([
   "cans",
   "pinch",
   "pinches",
+  "slice",
+  "slices",
+  "sprig",
+  "sprigs",
   "dash",
   "handful",
   "package",
@@ -87,6 +91,10 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
     if (trimmed === "cloves") return "clove";
     if (trimmed === "tins") return "tin";
     if (trimmed === "cans") return "can";
+    if (trimmed === "pinches") return "pinch";
+    if (trimmed === "slices") return "slice";
+    if (trimmed === "sprigs") return "sprig";
+    if (trimmed === "sticks") return "stick";
     if (trimmed === "grams" || trimmed === "gram") return "g";
     return trimmed;
   }
@@ -96,7 +104,7 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
 }
 
 const LEADING_UNIT_RE =
-  /^(tablespoons?|teaspoons?|tbsp\.?|tsp\.?|cups?|pounds?|lbs?\.?|ounces?|oz\.?|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|bunch(?:es)?|handfuls?)\b\s*/i;
+  /^(tablespoons?|teaspoons?|tbsp\.?|tsp\.?|cups?|pounds?|lbs?\.?|ounces?|oz\.?|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|slices?|sprigs?|sticks?)\b\s*/i;
 
 const METRIC_CAN_RE = /^(\d+(?:\.\d+)?)\s*(g|kg|ml|l)\s+(?:can|cans|tin|tins)\s+(?:of\s+)?(.+)$/i;
 

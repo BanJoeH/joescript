@@ -161,3 +161,27 @@ describe("parseIngredientLine metric units", () => {
     });
   });
 });
+
+describe("coerceVisionIngredient keeps the model's unit", () => {
+  it.each([
+    ["pinch", null, "chilli flakes"],
+    ["sprig", 4, "rosemary"],
+    ["slice", 2, "bread"],
+    ["stick", 1, "butter"],
+  ])("unit %s stays out of the name", (unit, amount, name) => {
+    expect(coerceVisionIngredient({ name, amount, unit, notes: null })).toEqual({
+      name,
+      amount,
+      unit,
+      notes: undefined,
+    });
+  });
+
+  it("reads the same units in a free-text line", () => {
+    expect(parseIngredientLine("2 sprigs thyme")).toMatchObject({
+      name: "thyme",
+      amount: 2,
+      unit: "sprig",
+    });
+  });
+});

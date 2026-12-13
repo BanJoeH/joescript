@@ -1,0 +1,18 @@
+{
+  "about": "Dual metric/imperial amounts (125g/4½oz), a yield instead of servings (Makes 12), mixed numbers and a range amount.",
+  "name": "Classic Lemon Fairy Cakes",
+  "servings": 12,
+  "description": { "present": true, "maxLength": 200 },
+  "ingredients": [
+    { "name": "butter", "amount": 125, "unit": "g" },
+    { "name": "caster sugar", "amount": 125, "unit": "g" },
+    { "name": "egg", "amount": 2 },
+    { "name": "self-raising flour", "amount": 125, "unit": "g" },
+    { "name": "milk", "amount": 1.5, "unit": "tbsp" },
+    { "name": "lemon zest", "alternatives": ["lemon"] },
+    { "name": "icing sugar", "amount": 150, "unit": "g" },
+    { "name": "lemon juice", "amount": 1.5, "unit": "tbsp" }
+  ],
+  "forbidden": ["for the icing", "bun tin", "paper case", "equipment"],
+  "steps": { "min": 5, "max": 5 }
+}

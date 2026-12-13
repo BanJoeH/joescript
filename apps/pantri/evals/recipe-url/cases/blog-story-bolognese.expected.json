@@ -1,0 +1,28 @@
+{
+  "about": "Long personal story, ads, FAQ, comments that mention extra ingredients and related links around one recipe card.",
+  "name": "Rich Slow-Cooked Bolognese",
+  "servings": 6,
+  "description": {
+    "present": true,
+    "maxLength": 200,
+    "mustNotInclude": ["nonna", "husband", "seven"]
+  },
+  "ingredients": [
+    { "name": "olive oil", "amount": 2, "unit": "tbsp" },
+    { "name": "onion", "amount": 1 },
+    { "name": "carrot", "amount": 2 },
+    { "name": "celery", "amount": 2 },
+    { "name": "garlic", "amount": 3, "unit": "clove" },
+    { "name": "beef mince", "amount": 500, "unit": "g" },
+    { "name": "pork mince", "amount": 250, "unit": "g" },
+    { "name": "whole milk", "amount": 200, "unit": "ml" },
+    { "name": "red wine", "amount": 250, "unit": "ml" },
+    { "name": "chopped tomatoes", "amount": 2 },
+    { "name": "tomato purée", "amount": 2, "unit": "tbsp" },
+    { "name": "bay leaf", "amount": 1 },
+    { "name": "tagliatelle", "amount": 600, "unit": "g" },
+    { "name": "parmesan" }
+  ],
+  "forbidden": ["mushroom", "sugar", "lentil", "turkey", "tikka", "lemon"],
+  "steps": { "min": 6, "max": 8 }
+}
