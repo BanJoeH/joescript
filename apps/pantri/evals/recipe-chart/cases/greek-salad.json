@@ -1,0 +1,62 @@
+{
+  "name": "Greek salad",
+  "ingredients": [
+    {
+      "name": "tomatoes",
+      "amount": 4,
+      "unit": null,
+      "notes": "cut into wedges"
+    },
+    {
+      "name": "cucumber",
+      "amount": 1,
+      "unit": null,
+      "notes": "chunks"
+    },
+    {
+      "name": "red onion",
+      "amount": 1,
+      "unit": null,
+      "notes": "thinly sliced"
+    },
+    {
+      "name": "kalamata olives",
+      "amount": 100,
+      "unit": "g"
+    },
+    {
+      "name": "feta",
+      "amount": 200,
+      "unit": "g"
+    },
+    {
+      "name": "olive oil",
+      "amount": 3,
+      "unit": "tbsp"
+    },
+    {
+      "name": "red wine vinegar",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "dried oregano",
+      "amount": 1,
+      "unit": "tsp"
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Put the tomatoes, cucumber, onion and olives in a bowl."
+    },
+    {
+      "order": 2,
+      "text": "Whisk the oil, vinegar and oregano together and pour over."
+    },
+    {
+      "order": 3,
+      "text": "Top with the feta in one piece."
+    }
+  ]
+}

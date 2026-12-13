@@ -1,6 +1,7 @@
 import { Check, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
 import {
   type ReactNode,
+  Suspense,
   useEffect,
   useId,
   useLayoutEffect,
@@ -9,6 +10,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { Await } from "react-router";
 
 import { KeepScreenOnToggle } from "~/components/keep-screen-on-toggle";
 import { Link } from "~/components/link";
@@ -550,6 +552,51 @@ function RecipeDescription({ text }: { text: string }) {
   );
 }
 
+/** The recipe's method as a chart, offered beside the list (see `RecipeChart`). */
+export type CookViewChart = {
+  /** Resolves to whether the chart switch is offered; it shows once it resolves true. */
+  enabled: Promise<boolean>;
+  /** The chart for these (scaled) ingredients, or its loading or error state. */
+  render: (ingredients: RecipeIngredient[]) => ReactNode;
+  /** Called when the person switches to the chart, e.g. to make one. */
+  onShow: () => void;
+};
+
+type CookViewMode = "list" | "chart";
+
+function CookViewSwitch({
+  mode,
+  onChange,
+}: {
+  mode: CookViewMode;
+  onChange: (mode: CookViewMode) => void;
+}) {
+  const options: Array<{ value: CookViewMode; label: string }> = [
+    { value: "list", label: "List" },
+    { value: "chart", label: "Chart" },
+  ];
+  return (
+    <fieldset className="m-0 flex self-start rounded-xl border border-border bg-background p-0.5">
+      <legend className="sr-only">Show the recipe as</legend>
+      {options.map((option) => (
+        <button
+          aria-pressed={mode === option.value}
+          className={cn(
+            "min-h-10 rounded-[10px] px-4 text-sm font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            mode === option.value &&
+              "bg-primary text-primary-foreground hover:text-primary-foreground",
+          )}
+          key={option.value}
+          onClick={() => onChange(option.value)}
+          type="button"
+        >
+          {option.label}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 /**
  * The recipe on one page: description and original, ingredients, then every step. When
  * the view is wide enough the ingredients sit in a sticky column beside the steps. Layout
@@ -564,9 +611,12 @@ export function RecipeCookView({
   className,
   original,
   doneTo,
+  chart,
 }: {
   recipe: CookViewRecipe;
   className?: string;
+  /** Offers a List / Chart switch; the chart replaces the ingredients and steps. */
+  chart?: CookViewChart;
   /** The original page photos and source link, shown under the description. */
   original?: ReactNode;
   /** Where the step bar's Done goes once every step is done (the page you came from). */
@@ -584,6 +634,8 @@ export function RecipeCookView({
   const canScale = recipe.ingredients.some((ingredient) => ingredient.amount != null);
   const hasSteps = recipe.steps.length > 0;
   const started = progress.current != null;
+  const [mode, setMode] = useState<CookViewMode>("list");
+  const showChart = mode === "chart" && chart;
 
   return (
     <div className={cn("@container flex flex-col gap-5", className)}>
@@ -594,57 +646,87 @@ export function RecipeCookView({
         </div>
       ) : null}
 
-      <div className="grid gap-6 @2xl:grid-cols-[17.5rem_minmax(0,1fr)] @2xl:gap-8 @5xl:grid-cols-[21rem_minmax(0,1fr)]">
-        <section
-          aria-labelledby={`${idPrefix}-ingredients`}
-          className="flex flex-col gap-3 self-start rounded-2xl border border-border bg-card p-4 @2xl:sticky @2xl:top-0 @2xl:max-h-[calc(100dvh-8rem)] @2xl:overflow-y-auto"
-        >
-          <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-ingredients`}>
-            Ingredients
-          </h2>
+      {chart ? (
+        <Suspense fallback={null}>
+          <Await errorElement={null} resolve={chart.enabled}>
+            {(enabled) =>
+              enabled ? (
+                <CookViewSwitch
+                  mode={mode}
+                  onChange={(next) => {
+                    setMode(next);
+                    if (next === "chart") chart.onShow();
+                  }}
+                />
+              ) : null
+            }
+          </Await>
+        </Suspense>
+      ) : null}
+
+      {showChart ? (
+        <section aria-label="Recipe chart" className="flex flex-col gap-3">
           {canScale ? (
             <ScaleControl onChange={setScale} scale={scale} servings={recipe.servings} />
           ) : null}
           {scale !== 1 ? <ScaleNotice onReset={() => setScale(1)} scale={scale} /> : null}
-          <CookIngredientsList ingredients={scaledIngredients} textSize={textSize} />
+          {chart.render(scaledIngredients)}
         </section>
+      ) : (
+        <>
+          <div className="grid gap-6 @2xl:grid-cols-[17.5rem_minmax(0,1fr)] @2xl:gap-8 @5xl:grid-cols-[21rem_minmax(0,1fr)]">
+            <section
+              aria-labelledby={`${idPrefix}-ingredients`}
+              className="flex flex-col gap-3 self-start rounded-2xl border border-border bg-card p-4 @2xl:sticky @2xl:top-0 @2xl:max-h-[calc(100dvh-8rem)] @2xl:overflow-y-auto"
+            >
+              <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-ingredients`}>
+                Ingredients
+              </h2>
+              {canScale ? (
+                <ScaleControl onChange={setScale} scale={scale} servings={recipe.servings} />
+              ) : null}
+              {scale !== 1 ? <ScaleNotice onReset={() => setScale(1)} scale={scale} /> : null}
+              <CookIngredientsList ingredients={scaledIngredients} textSize={textSize} />
+            </section>
 
-        <section aria-labelledby={`${idPrefix}-steps`} className="flex min-w-0 flex-col gap-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-steps`}>
-              Steps
-            </h2>
-            <div className="flex items-center gap-2">
-              <KeepScreenOnToggle labelled />
-              <TextSizeControl />
-            </div>
+            <section aria-labelledby={`${idPrefix}-steps`} className="flex min-w-0 flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-steps`}>
+                  Steps
+                </h2>
+                <div className="flex items-center gap-2">
+                  <KeepScreenOnToggle labelled />
+                  <TextSizeControl />
+                </div>
+              </div>
+              <CookStepList
+                ingredients={scaledIngredients}
+                progress={progress}
+                steps={recipe.steps}
+                textSize={textSize}
+              />
+              {hasSteps && !started ? (
+                <CookStepBar
+                  className="mt-3"
+                  doneTo={doneTo}
+                  progress={progress}
+                  steps={recipe.steps}
+                />
+              ) : null}
+            </section>
           </div>
-          <CookStepList
-            ingredients={scaledIngredients}
-            progress={progress}
-            steps={recipe.steps}
-            textSize={textSize}
-          />
-          {hasSteps && !started ? (
+
+          {hasSteps && started ? (
+            // Lined up under the steps column when the ingredients sit beside it.
             <CookStepBar
-              className="mt-3"
+              className="@2xl:ml-[19.5rem] @5xl:ml-[23rem]"
               doneTo={doneTo}
               progress={progress}
               steps={recipe.steps}
             />
           ) : null}
-        </section>
-      </div>
-
-      {hasSteps && started ? (
-        // Lined up under the steps column when the ingredients sit beside it.
-        <CookStepBar
-          className="@2xl:ml-[19.5rem] @5xl:ml-[23rem]"
-          doneTo={doneTo}
-          progress={progress}
-          steps={recipe.steps}
-        />
-      ) : null}
+        </>
+      )}
     </div>
   );
 }

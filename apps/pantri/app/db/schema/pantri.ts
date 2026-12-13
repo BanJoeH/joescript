@@ -46,6 +46,22 @@ export const recipes = sqliteTable(
   (table) => [uniqueIndex("recipes_share_token_unique").on(table.shareToken)],
 );
 
+/**
+ * A recipe's chart (see `~/lib/recipe-chart`): the plan the text model made
+ * of which ingredients and steps each step combines. `sourceKey` fingerprints
+ * the ingredients and steps it was made from; once the recipe is edited the
+ * key no longer matches and the next view makes a new chart.
+ */
+export const recipeCharts = sqliteTable("recipe_charts", {
+  recipeId: text("recipe_id")
+    .primaryKey()
+    .references(() => recipes.id, { onDelete: "cascade" }),
+  sourceKey: text("source_key").notNull(),
+  /** RecipeChartPlan as JSON. */
+  plan: text("plan").notNull(),
+  createdAt: createdAtColumn(),
+});
+
 export const shoppingRecipes = sqliteTable("shopping_recipes", {
   id: idColumn(),
   pantryId: text("pantry_id")

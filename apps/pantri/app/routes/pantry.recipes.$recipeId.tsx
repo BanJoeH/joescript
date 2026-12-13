@@ -1,10 +1,17 @@
 import { Camera, ImageOff, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { Await, useFetcher, useLocation, useNavigate } from "react-router";
+import {
+  Await,
+  type ShouldRevalidateFunctionArgs,
+  useFetcher,
+  useLocation,
+  useNavigate,
+} from "react-router";
 
 import { BackLink } from "~/components/back-header";
 import { ConfirmSheet } from "~/components/confirm-sheet";
-import { RecipeCookView } from "~/components/recipes/recipe-cook-view";
+import { RecipeChart } from "~/components/recipes/recipe-chart";
+import { type CookViewChart, RecipeCookView } from "~/components/recipes/recipe-cook-view";
 import { RecipeCoverImage, useRecipeCover } from "~/components/recipes/recipe-cover";
 import { RecipeOriginalPhotos } from "~/components/recipes/recipe-original-photos";
 import { ShareRecipeButton } from "~/components/recipes/share-recipe-button";
@@ -26,7 +33,8 @@ import { deserializeShoppingRecipes } from "~/lib/offline/types";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
 import { recipeBackLink } from "~/lib/recipe-back-link";
-import type { OddBit } from "~/lib/recipe-schema";
+import type { RecipeChartPlan } from "~/lib/recipe-chart";
+import type { OddBit, RecipeIngredient } from "~/lib/recipe-schema";
 import { countShoppingCopiesByRecipe, shoppingCopiesLabel } from "~/lib/shopping-copies";
 import { cn } from "~/lib/utils";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
@@ -73,6 +81,7 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
       // Only the server has the original's photos.
       photos: handed(fromServer.then((data) => data.photos)),
       shopping: findHomeShopping(pantryId) ?? handed(fromServer.then((data) => data.shopping)),
+      chart: handed(fromServer.then((data) => data.chart)),
     };
   }
 
@@ -92,6 +101,8 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
         shoppingRecipes: offline ? deserializeShoppingRecipes(offline.applied.shoppingRecipes) : [],
         oddBits: offline?.applied.oddBits ?? [],
       },
+      // Charts are made and kept on the server.
+      chart: Promise.resolve(null),
     };
   }
 }
@@ -101,6 +112,15 @@ clientLoader.hydrate = true;
 export async function clientAction({ serverAction, params }: Route.ClientActionArgs) {
   forgetHomeRecipe(params.pantryId, params.recipeId);
   return serverAction();
+}
+
+/** Making a chart changes nothing else on the page: the fetcher's reply is the chart. */
+export function shouldRevalidate({
+  formData,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  if (formData?.get("intent") === "make-chart") return false;
+  return defaultShouldRevalidate;
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -115,6 +135,7 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
   const { toast } = useToast();
   const back = recipeBackLink(location.state, pantryId);
+  const chart = useRecipeChart(loaderData.chart);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const pinFetcher = useFetcher<{ pinned?: boolean; error?: string }>();
   const pendingPinned = pinFetcher.formData?.get("pinned");
@@ -240,7 +261,85 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
           </Suspense>
         }
         recipe={recipe}
+        chart={chart}
       />
+    </div>
+  );
+}
+
+type SavedChart = Promise<{ plan: RecipeChartPlan | null } | null>;
+type ChartFetcherData = { chart?: RecipeChartPlan; chartError?: string };
+
+/**
+ * The cook view's chart: the saved one, or one the server is making. A chart is
+ * made when the person switches to it (see `onShow`), not when the page loads.
+ */
+function useRecipeChart(saved: SavedChart): CookViewChart {
+  const fetcher = useFetcher<ChartFetcherData>();
+  const enabled = useMemo(() => saved.then((state) => state !== null), [saved]);
+  const make = () => fetcher.submit({ intent: "make-chart" }, { method: "post" });
+
+  return {
+    enabled,
+    onShow: () => {
+      if (fetcher.data?.chart || fetcher.state !== "idle") return;
+      saved.then(
+        (state) => {
+          if (state && !state.plan) make();
+        },
+        () => make(),
+      );
+    },
+    render: (ingredients) => (
+      <RecipeChartPanel fetcher={fetcher} ingredients={ingredients} onRetry={make} saved={saved} />
+    ),
+  };
+}
+
+function RecipeChartPanel({
+  ingredients,
+  saved,
+  fetcher,
+  onRetry,
+}: {
+  ingredients: RecipeIngredient[];
+  saved: SavedChart;
+  fetcher: ReturnType<typeof useFetcher<ChartFetcherData>>;
+  onRetry: () => void;
+}) {
+  const made = fetcher.data?.chart;
+  if (made) return <RecipeChart ingredients={ingredients} plan={made} />;
+  if (fetcher.state !== "idle") return <ChartMessage>Drawing the chart…</ChartMessage>;
+  const error = fetcher.data?.chartError;
+  if (error) return <ChartMessage onRetry={onRetry}>{error}</ChartMessage>;
+
+  return (
+    <Suspense fallback={<ChartMessage>Loading the chart…</ChartMessage>}>
+      <Await
+        errorElement={<ChartMessage onRetry={onRetry}>Couldn't load the chart.</ChartMessage>}
+        resolve={saved}
+      >
+        {(state) =>
+          state?.plan ? (
+            <RecipeChart ingredients={ingredients} plan={state.plan} />
+          ) : (
+            <ChartMessage>Drawing the chart…</ChartMessage>
+          )
+        }
+      </Await>
+    </Suspense>
+  );
+}
+
+function ChartMessage({ children, onRetry }: { children: string; onRetry?: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
+      <p className="m-0">{children}</p>
+      {onRetry ? (
+        <Button className="h-10 rounded-xl" onClick={onRetry} type="button" variant="outline">
+          Try again
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -1,0 +1,73 @@
+{
+  "name": "Lemon drizzle loaf",
+  "ingredients": [
+    {
+      "name": "butter",
+      "amount": 225,
+      "unit": "g",
+      "notes": "softened"
+    },
+    {
+      "name": "caster sugar",
+      "amount": 225,
+      "unit": "g"
+    },
+    {
+      "name": "eggs",
+      "amount": 4,
+      "unit": null
+    },
+    {
+      "name": "self-raising flour",
+      "amount": 225,
+      "unit": "g"
+    },
+    {
+      "name": "lemons",
+      "amount": 2,
+      "unit": null,
+      "notes": "zest only"
+    },
+    {
+      "name": "lemons",
+      "amount": 2,
+      "unit": null,
+      "notes": "juice only"
+    },
+    {
+      "name": "icing sugar",
+      "amount": 85,
+      "unit": "g"
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Heat the oven to 180C and line a 900g loaf tin."
+    },
+    {
+      "order": 2,
+      "text": "Beat the butter and caster sugar until pale and fluffy."
+    },
+    {
+      "order": 3,
+      "text": "Beat in the eggs one at a time."
+    },
+    {
+      "order": 4,
+      "text": "Fold in the flour and lemon zest."
+    },
+    {
+      "order": 5,
+      "text": "Spoon into the tin and bake for 45-50 minutes."
+    },
+    {
+      "order": 6,
+      "text": "Mix the lemon juice with the icing sugar."
+    },
+    {
+      "order": 7,
+      "text": "Prick the warm cake all over and pour over the drizzle."
+    }
+  ]
+}
