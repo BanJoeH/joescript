@@ -1,0 +1,17 @@
+{
+  "about": "A range amount (1-2 teaspoon), a unit the parser doesn't know (block), 'salt and black pepper' on one line, and a garnish with alternatives under its own heading.",
+  "name": "Creamy Boursin Pasta Bake",
+  "servings": 4,
+  "description": { "present": true, "maxLength": 200 },
+  "ingredients": [
+    { "name": "olive oil", "amount": 1, "unit": "tsp" },
+    { "name": "plant-based boursin cheese", "amount": 1, "unit": "block", "alternatives": ["boursin cheese", "boursin"] },
+    { "name": "fusilli pasta", "amount": 1, "unit": "cup", "alternatives": ["uncooked fusilli pasta", "fusilli"] },
+    { "name": "cherry tomatoes", "amount": 1, "unit": "can" },
+    { "name": "salt", "amount": null },
+    { "name": "black pepper", "amount": null },
+    { "name": "fresh basil or fresh parsley", "alternatives": ["basil or parsley", "basil or fresh parsley", "fresh basil or parsley"] }
+  ],
+  "forbidden": ["garnish", "salt and"],
+  "steps": { "min": 6, "max": 6 }
+}

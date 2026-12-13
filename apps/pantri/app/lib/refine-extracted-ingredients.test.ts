@@ -242,3 +242,53 @@ describe("ingredient lines from recipe sites", () => {
     });
   });
 });
+
+describe("Boursin pasta bake lines (romylondonuk.com)", () => {
+  it("reads a range as its first number and keeps the range in notes", () => {
+    expect(parseIngredientLine("1-2 teaspoon olive oil (for greasing the baking dish)")).toEqual({
+      name: "olive oil",
+      amount: 1,
+      unit: "tsp",
+      notes: "1-2; for greasing the baking dish",
+    });
+    expect(parseIngredientLine("2 to 3 cloves garlic")).toMatchObject({
+      name: "garlic",
+      amount: 2,
+      unit: "clove",
+      notes: "2 to 3",
+    });
+  });
+
+  it("splits salt and pepper into two ingredients", () => {
+    const line = parseIngredientLine("salt and black pepper (to taste)");
+    expect(refineExtractedIngredients(line ? [line] : [])).toEqual([
+      { name: "salt", amount: null, unit: null, notes: "to taste" },
+      { name: "black pepper", amount: null, unit: null, notes: "to taste" },
+    ]);
+  });
+
+  it("keeps an ingredient with alternatives as one item", () => {
+    expect(parseIngredientLine("fresh basil or fresh parsley")).toMatchObject({
+      name: "fresh basil or fresh parsley",
+    });
+  });
+
+  it("keeps a unit the model gave, even one the parser doesn't know", () => {
+    expect(
+      coerceVisionIngredient({
+        name: "plant-based boursin cheese",
+        amount: 1,
+        unit: "block",
+        notes: null,
+      }),
+    ).toEqual({ name: "plant-based boursin cheese", amount: 1, unit: "block", notes: undefined });
+    expect(
+      coerceVisionIngredient({
+        name: "streaky bacon",
+        amount: 6,
+        unit: "rasher",
+        notes: "chopped",
+      }),
+    ).toEqual({ name: "streaky bacon", amount: 6, unit: "rasher", notes: "chopped" });
+  });
+});

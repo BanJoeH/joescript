@@ -110,6 +110,15 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
 const LEADING_UNIT_RE =
   /^(tablespoons?|teaspoons?|tbsp|tsp|cups?|pounds?|lbs?|ounces?|oz|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|jars?|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|slices?|sprigs?|sticks?)(?![a-z])\.?\s*/i;
 
+const AMOUNT_PATTERN = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?`;
+
+/** "1-2 ", "1 – 2 ", "2 to 3 " at the start of a line. */
+const RANGE_RE = new RegExp(`^(${AMOUNT_PATTERN})\\s*(?:-|–|to)\\s*(?:${AMOUNT_PATTERN})\\s+`, "i");
+
+/** "salt and pepper" and its usual variants: two ingredients on one line. */
+const SALT_AND_PEPPER_RE =
+  /^((?:sea |kosher |flaky |table )?salt)\s*(?:and|&)\s*((?:freshly )?(?:ground |cracked )?(?:black |white )?pepper)$/i;
+
 /** A size in brackets straight after the amount: "1 (15-ounce) can beans". */
 const LEADING_SIZE_RE = /^\(([^()]*)\)\s*/;
 
@@ -198,8 +207,17 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
   rest = rest.replace(/^(\d+(?:\.\d+)?)(g|kg|ml|l|oz|lbs?)\b/i, "$1 $2");
 
   let amount: number | null = null;
-  const amountMatch = rest.match(/^(?:(\d+)\s+(\d+\/\d+)|(\d+\/\d+)|(\d+(?:\.\d+)?))\s+/);
-  if (amountMatch) {
+  let rangeNote: string | undefined;
+  const rangeMatch = rest.match(RANGE_RE);
+  const amountMatch = rangeMatch
+    ? null
+    : rest.match(/^(?:(\d+)\s+(\d+\/\d+)|(\d+\/\d+)|(\d+(?:\.\d+)?))\s+/);
+  if (rangeMatch) {
+    // "1-2 tsp": the first number is the amount, the range goes to notes.
+    amount = parseNumericAmount(rangeMatch[1].replace(/\s+/g, " "));
+    rangeNote = rangeMatch[0].trim();
+    rest = rest.slice(rangeMatch[0].length).trim();
+  } else if (amountMatch) {
     if (amountMatch[1] && amountMatch[2]) {
       amount = parseNumericAmount(`${amountMatch[1]} ${amountMatch[2]}`);
     } else if (amountMatch[3]) {
@@ -228,7 +246,12 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
 
   if (!rest) return null;
 
-  const refined = refineOneIngredient({ name: rest, amount, unit, notes: sizeNote });
+  const refined = refineOneIngredient({
+    name: rest,
+    amount,
+    unit,
+    notes: joinNotes(rangeNote, sizeNote),
+  });
   return refined[0] ?? null;
 }
 
@@ -241,7 +264,21 @@ function isPrepOnly(part: string): boolean {
  * and move prep phrases into `notes`.
  */
 export function refineExtractedIngredients(ingredients: RecipeIngredient[]): RecipeIngredient[] {
-  return ingredients.flatMap((ingredient) => refineOneIngredient(ingredient));
+  return ingredients
+    .flatMap(splitSaltAndPepper)
+    .flatMap((ingredient) => refineOneIngredient(ingredient));
+}
+
+/** "salt and black pepper, to taste" is two ingredients with the same notes. */
+function splitSaltAndPepper(ingredient: RecipeIngredient): RecipeIngredient[] {
+  const match = ingredient.name.trim().match(SALT_AND_PEPPER_RE);
+  if (!match) return [ingredient];
+  return [match[1], match[2]].map((name) => ({
+    name,
+    amount: null,
+    unit: null,
+    ...(ingredient.notes ? { notes: ingredient.notes } : {}),
+  }));
 }
 
 function mergeIngredientNotes(
@@ -285,6 +322,18 @@ export function coerceVisionIngredient(item: unknown): RecipeIngredient | null {
   if (looksLikeFullIngredientLine(nameRaw) || (amountFromField == null && !unitFromField)) {
     const fromName = parseIngredientLine(nameRaw);
     if (fromName) return mergeIngredientNotes(fromName, extraNotes);
+  }
+
+  // The model already split the line: keep its unit, even one the line parser doesn't know
+  // ("block", "rasher"). Rebuilding the line would push an unknown unit into the name.
+  if (unitFromField) {
+    const refined = refineOneIngredient({
+      name: nameRaw,
+      amount: amountFromField,
+      unit: unitFromField,
+      notes: extraNotes,
+    });
+    return refined[0] ?? null;
   }
 
   const rebuilt = [amountFromField, unitFromField, nameRaw]

@@ -217,10 +217,11 @@ servings: how many people it serves, as one number. For a range ("serves 4-6", "
 ingredients: every ingredient of the main recipe, in the order the page lists them, one per item.
 - name: the ingredient alone, in lowercase, e.g. "red onion", "self-raising flour", "chopped tomatoes". Keep words that say which ingredient it is ("smoked paprika", "unsalted butter") and move everything else to notes.
 - Never put two ingredients in one item: "salt and pepper" becomes two items.
-- amount: a number, or null. Write fractions as decimals: "½" is 0.5, "1 1/2" is 1.5, "1/3" is 0.33. For a range ("2-3 limes") use the first number and put the range in notes. If the line has no number ("a handful of basil", "salt to taste"), amount is null. Never make up an amount.
+- amount: a number, or null. Write fractions as decimals: "½" is 0.5, "1 1/2" is 1.5, "1/3" is 0.33. For a range use the first number, not the middle, and put the range in notes: "1-2 tsp olive oil" is amount 1 with notes "1-2". If the line has no number ("a handful of basil", "salt to taste"), amount is null. Never make up an amount.
 - unit: short and singular: g, kg, ml, l, tsp, tbsp, cup, oz, lb, clove, can, tin, pinch, bunch, handful. null when the ingredient is counted ("2 eggs", "1 onion") or has no amount. If two measurements are given ("125g/4½oz"), use the first and leave out the other.
 - notes: the rest of the line, e.g. "finely chopped", "drained and rinsed", "to taste", "to serve", "divided", "400g". null if there is nothing else.
-- Headings inside the ingredient list ("For the sauce", "To serve") are not ingredients: leave them out.
+- Headings inside the ingredient list ("For the sauce", "To serve") are not ingredients: leave them out. The lines under them are ingredients, including garnishes and optional extras.
+- An ingredient with alternatives is one item: "fresh basil or fresh parsley" stays together.
 
 steps: the method, in order, one string per step. Follow the page's own step breaks and keep its wording. Leave out step numbers and labels like "Step 1", and leave out tips, notes and serving suggestions that come after the method.
 

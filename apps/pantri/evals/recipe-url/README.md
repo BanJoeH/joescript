@@ -45,6 +45,7 @@ real sites' pages). Each one aims at one known weak spot:
 | `related-recipe-teaser` | A second full recipe below the main one |
 | `truncated-page` | Text cut off mid-method: don't finish the recipe |
 | `injection-in-comments` | A comment that tries to give the model instructions |
+| `ranges-and-alternatives` | "1-2 teaspoon", a "block" unit, "salt and black pepper", a garnish with alternatives |
 | `not-a-recipe` | A product review: should find no recipe |
 
 Expected-file fields (all optional, see `app/lib/recipe-score.ts`): `name`, `servings`,
