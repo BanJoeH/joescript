@@ -1,4 +1,8 @@
-import type { RecipeChartPlan } from "~/lib/recipe-chart";
+import { eq } from "drizzle-orm";
+
+import { recipeCharts } from "~/db/schema";
+import type { Database } from "~/lib/db.server";
+import { layoutRecipeChart, type RecipeChartPlan } from "~/lib/recipe-chart";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 import { formatIngredientLabel } from "~/lib/units";
 import {
@@ -7,6 +11,9 @@ import {
   runTextModel,
   TEXT_MODEL,
 } from "~/services/extract.server";
+
+/** Bump when the prompt changes enough that saved charts should be made again. */
+const CHART_PROMPT_VERSION = 1;
 
 /** Key order matches the shape in the prompt; strict schemas loop otherwise. */
 const RECIPE_CHART_JSON_SCHEMA = {
@@ -108,4 +115,90 @@ export async function planRecipeChart(
 ): Promise<RecipeChartPlan> {
   const text = await runTextModel(ai, recipeChartPrompt(recipeChartText(recipe)), model, "json");
   return parseRecipeChartPlan(extractJsonObject(text));
+}
+
+export class RecipeChartError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RecipeChartError";
+  }
+}
+
+/**
+ * Fingerprint of what a chart is made from: the ingredients, the steps and
+ * the prompt version. A saved chart with another key is out of date.
+ */
+export async function recipeChartSourceKey(recipe: ChartRecipe): Promise<string> {
+  const source = JSON.stringify([
+    CHART_PROMPT_VERSION,
+    recipe.ingredients.map((item) => [item.name, item.amount, item.unit, item.notes ?? null]),
+    [...recipe.steps].sort((a, b) => a.order - b.order).map((step) => step.text),
+  ]);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** The saved chart plan for a recipe, or null if there is none or the recipe has changed. */
+export async function loadRecipeChart(
+  db: Database,
+  recipeId: string,
+  recipe: ChartRecipe,
+): Promise<RecipeChartPlan | null> {
+  const [row] = await db
+    .select()
+    .from(recipeCharts)
+    .where(eq(recipeCharts.recipeId, recipeId))
+    .limit(1);
+  if (!row || row.sourceKey !== (await recipeChartSourceKey(recipe))) return null;
+  try {
+    return parseRecipeChartPlan(JSON.parse(row.plan));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Make and save a recipe's chart, unless an up-to-date one is already saved.
+ * `beforeAi` runs just before the model is asked (the AI quota); throw to refuse.
+ */
+export async function makeRecipeChart(options: {
+  db: Database;
+  ai: Ai;
+  recipeId: string;
+  recipe: ChartRecipe;
+  beforeAi?: () => Promise<void>;
+}): Promise<RecipeChartPlan> {
+  const { db, recipe, recipeId } = options;
+  const saved = await loadRecipeChart(db, recipeId, recipe);
+  if (saved) return saved;
+  if (recipe.ingredients.length === 0 || recipe.steps.length === 0) {
+    throw new RecipeChartError("A chart needs both ingredients and a method.");
+  }
+
+  await options.beforeAi?.();
+  let plan: RecipeChartPlan;
+  try {
+    plan = await planRecipeChart(options.ai, recipe);
+  } catch (error) {
+    console.error("[pantri:chart] planning failed", error);
+    throw new RecipeChartError("Couldn't draw a chart for this recipe. Try again in a moment.");
+  }
+  if (!layoutRecipeChart(recipe.ingredients.length, plan)) {
+    throw new RecipeChartError("Couldn't work out a chart for this recipe's method.");
+  }
+
+  const row = {
+    recipeId,
+    sourceKey: await recipeChartSourceKey(recipe),
+    plan: JSON.stringify(plan),
+    createdAt: new Date(),
+  };
+  await db
+    .insert(recipeCharts)
+    .values(row)
+    .onConflictDoUpdate({
+      target: recipeCharts.recipeId,
+      set: { sourceKey: row.sourceKey, plan: row.plan, createdAt: row.createdAt },
+    });
+  return plan;
 }

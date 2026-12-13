@@ -1,0 +1,156 @@
+import { createClient } from "@libsql/client";
+import { drizzle } from "drizzle-orm/libsql";
+import { migrate } from "drizzle-orm/libsql/migrator";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import * as schema from "~/db/schema";
+import type { Database } from "~/lib/db.server";
+import type { RecipeChartPlan } from "~/lib/recipe-chart";
+import { createRecipesService } from "~/services/recipes.service";
+import {
+  type ChartRecipe,
+  loadRecipeChart,
+  makeRecipeChart,
+  parseRecipeChartPlan,
+  RecipeChartError,
+  recipeChartPrompt,
+  recipeChartText,
+} from "~/services/recipe-chart.server";
+
+vi.mock("~/lib/context.server", () => ({
+  getPantriEnv: () => ({ BETTER_AUTH_URL: "https://pantri.test" }),
+  getWorkerEnv: () => ({}),
+}));
+
+const TOAST: ChartRecipe = {
+  name: "Cinnamon toast",
+  ingredients: [
+    { name: "bread", amount: 2, unit: "slice" },
+    { name: "butter", amount: 20, unit: "g", notes: "soft" },
+    { name: "sugar", amount: 1, unit: "tbsp" },
+    { name: "cinnamon", amount: 0.5, unit: "tsp" },
+  ],
+  steps: [
+    { order: 2, text: "Spread the toast with butter and sprinkle over the cinnamon sugar." },
+    { order: 1, text: "Toast the bread. Mix the sugar and cinnamon." },
+  ],
+};
+
+const PLAN: RecipeChartPlan = {
+  setup: [],
+  steps: [
+    { inputs: ["I1"], action: "toast" },
+    { inputs: ["I3", "I4"], action: "mix" },
+    { inputs: ["S1", "I2", "S2"], action: "spread, sprinkle" },
+  ],
+};
+
+function fakeAi(reply: unknown) {
+  return vi.fn(async () => ({
+    choices: [{ message: { role: "assistant", content: JSON.stringify(reply) } }],
+  }));
+}
+
+let db: Database;
+let recipeId: string;
+
+beforeEach(async () => {
+  const client = createClient({ url: ":memory:" });
+  const local = drizzle({ client, schema });
+  await migrate(local, { migrationsFolder: "./drizzle" });
+  await local
+    .insert(schema.user)
+    .values({ id: "user-1", name: "Test", email: "test@example.com", emailVerified: true });
+  await local.insert(schema.pantries).values({ id: "pantry-a", name: "A" });
+  db = local as unknown as Database;
+  const recipes = createRecipesService({
+    db,
+    userId: "user-1",
+    pantryId: "pantry-a",
+    photosBucket: {} as R2Bucket,
+    recipeShares: {} as KVNamespace,
+  });
+  recipeId = (await recipes.create({ ...TOAST })).id;
+});
+
+describe("recipe chart prompt", () => {
+  it("numbers ingredients and lists the method in order", () => {
+    const text = recipeChartText(TOAST);
+    expect(text).toContain("I1: 2 slices bread");
+    expect(text).toContain("I2: 20g butter (soft)");
+    expect(text.indexOf("1. Toast the bread")).toBeLessThan(text.indexOf("2. Spread"));
+    const prompt = recipeChartPrompt(text);
+    expect(prompt.user).toMatch(/<recipe>\n[\s\S]*I4: [\s\S]*<\/recipe>/);
+  });
+
+  it("reads only the expected shape from a reply", () => {
+    expect(
+      parseRecipeChartPlan({
+        setup: ["Preheat", 3],
+        steps: [{ inputs: ["I1", 2], action: "fry" }, { inputs: ["I2"] }, "junk"],
+      }),
+    ).toEqual({ setup: ["Preheat"], steps: [{ inputs: ["I1"], action: "fry" }] });
+    expect(parseRecipeChartPlan(null)).toEqual({ setup: [], steps: [] });
+  });
+});
+
+describe("makeRecipeChart", () => {
+  it("makes a chart once, then serves the saved one until the recipe changes", async () => {
+    const run = fakeAi(PLAN);
+    const beforeAi = vi.fn(async () => {});
+    const ai = { run } as unknown as Ai;
+
+    expect(await loadRecipeChart(db, recipeId, TOAST)).toBeNull();
+    expect(await makeRecipeChart({ db, ai, recipeId, recipe: TOAST, beforeAi })).toEqual(PLAN);
+    expect(await loadRecipeChart(db, recipeId, TOAST)).toEqual(PLAN);
+
+    // Asking again costs nothing.
+    await makeRecipeChart({ db, ai, recipeId, recipe: TOAST, beforeAi });
+    expect(run).toHaveBeenCalledOnce();
+    expect(beforeAi).toHaveBeenCalledOnce();
+
+    // An edited recipe no longer matches its saved chart; a new one replaces it.
+    const edited = { ...TOAST, steps: [...TOAST.steps, { order: 3, text: "Eat warm." }] };
+    expect(await loadRecipeChart(db, recipeId, edited)).toBeNull();
+    await makeRecipeChart({ db, ai, recipeId, recipe: edited, beforeAi });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(await loadRecipeChart(db, recipeId, edited)).toEqual(PLAN);
+  });
+
+  it("refuses a recipe without a method, without asking the AI", async () => {
+    const run = fakeAi(PLAN);
+    await expect(
+      makeRecipeChart({
+        db,
+        ai: { run } as unknown as Ai,
+        recipeId,
+        recipe: { ...TOAST, steps: [] },
+      }),
+    ).rejects.toBeInstanceOf(RecipeChartError);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("doesn't save a plan that can't be drawn", async () => {
+    const ai = { run: fakeAi({ setup: [], steps: [{ inputs: ["X9"], action: "?" }] }) };
+    await expect(
+      makeRecipeChart({ db, ai: ai as unknown as Ai, recipeId, recipe: TOAST }),
+    ).rejects.toBeInstanceOf(RecipeChartError);
+    expect(await loadRecipeChart(db, recipeId, TOAST)).toBeNull();
+  });
+
+  it("stops when the quota hook refuses", async () => {
+    const run = fakeAi(PLAN);
+    await expect(
+      makeRecipeChart({
+        db,
+        ai: { run } as unknown as Ai,
+        recipeId,
+        recipe: TOAST,
+        beforeAi: async () => {
+          throw new Error("over quota");
+        },
+      }),
+    ).rejects.toThrow("over quota");
+    expect(run).not.toHaveBeenCalled();
+  });
+});
