@@ -13,7 +13,7 @@ import {
 } from "~/services/extract.server";
 
 /** Bump when the prompt changes enough that saved charts should be made again. */
-export const CHART_PROMPT_VERSION = 4;
+export const CHART_PROMPT_VERSION = 5;
 
 /** Key order matches the shape in the prompt; strict schemas loop otherwise. */
 const RECIPE_CHART_JSON_SCHEMA = {
@@ -53,8 +53,8 @@ steps: in the order they happen.
 - What every step makes, except the last, is an input of exactly one later step.
 - Parts made separately (a sauce, a topping, the pasta) are separate branches until the step that brings them together.
 - A step that puts something made earlier onto or into something else ("rub the paste over the lamb", "pour the dressing over") lists both: the earlier step and the new ingredient.
-- Greasing or lining a tin, dish or pan with an ingredient ("oil a baking dish", "butter the tin") makes the greased tin or dish; the step that puts food into it lists it as an input.
-- action: what happens in the step, as a short label for a chart cell: a verb with the key detail, at most 6 words. Keep temperatures and times. "melt", "whisk until pale", "simmer 10 min", "bake 180°C 25–30 min".
+- Greasing or lining a tin, dish or pan with an ingredient ("oil a baking dish", "butter the tin") makes the greased tin or dish; the step that puts food into it lists it as an input. If that ingredient also goes into the food ("butter the tin" for a cake made with butter), the greasing is a setup step instead.
+- action: what happens in the step, as a short label for a chart cell: a verb with the key detail, at most 6 words. Keep temperatures and times. "melt", "whisk until pale", "simmer 10 min", "bake 180°C 25–30 min". A label has at most one time in it: where the method cooks for one time and then another, make a step for each, the second taking the first ("cook 3 min", then a step "simmer 10 min"; "bake 5 min", then a step "grill 2 min").
 - One action per step. A method step that adds things in stages ("fry the onion for 5 min, add the garlic and chilli and cook 2 min, then stir in the tomatoes") is a chain of steps, one per stage, each taking the one before. Split a method step that does two things to different ingredients; leave out steps that change nothing ("set aside").
 - Ingredients added to finish or serve ("to garnish", "to serve") go into the step where they are added, often the last.
 
