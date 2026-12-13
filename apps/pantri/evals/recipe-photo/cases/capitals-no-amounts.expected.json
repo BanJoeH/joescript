@@ -1,0 +1,25 @@
+{
+  "about": "A title in capitals, an ingredient with no amount (olive oil), '2cm piece', 'leaves of', 'sprigs of', 'whole lemon, for squeezing', salt and pepper on one line, and a book and page.",
+  "name": "Lamb & rosemary skewers",
+  "servings": 4,
+  "description": { "present": true, "maxLength": 250 },
+  "book": "The Weekend Grill",
+  "page": "112",
+  "ingredients": [
+    {
+      "name": "lamb neck fillet",
+      "amount": 600,
+      "unit": "g",
+      "alternatives": ["lamb neck", "lamb"]
+    },
+    { "name": "ginger", "amount": 1, "alternatives": ["fresh ginger"] },
+    { "name": "lemon", "amount": 1 },
+    { "name": "olive oil", "amount": null },
+    { "name": "rosemary", "amount": 6, "unit": "sprig" },
+    { "name": "mint", "amount": 12, "unit": "leaf", "alternatives": ["fresh mint"] },
+    { "name": "sea salt", "amount": null, "alternatives": ["salt"] },
+    { "name": "black pepper", "amount": null, "alternatives": ["pepper"] }
+  ],
+  "steps": { "min": 4, "max": 4 },
+  "noInventedAmounts": true
+}

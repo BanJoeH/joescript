@@ -356,6 +356,38 @@ describe("cookbook photo lines", () => {
     });
   });
 
+  it("turns a size the model gave as the unit into one piece", () => {
+    expect(
+      coerceVisionIngredient({
+        name: "fresh ginger",
+        amount: 2,
+        unit: "cm piece",
+        notes: "grated",
+      }),
+    ).toEqual({ name: "fresh ginger", amount: 1, unit: "piece", notes: "2cm, grated" });
+    expect(coerceVisionIngredient({ name: "ginger", amount: 1, unit: "inch" })).toEqual({
+      name: "ginger",
+      amount: 1,
+      unit: "piece",
+      notes: "1 inch",
+    });
+  });
+
+  it("moves a size the model gave as the unit into the notes", () => {
+    expect(coerceVisionIngredient({ name: "corn tortillas", amount: 8, unit: "small" })).toEqual({
+      name: "corn tortillas",
+      amount: 8,
+      unit: null,
+      notes: "small",
+    });
+  });
+
+  it("drops 'whole' as a unit", () => {
+    expect(
+      coerceVisionIngredient({ name: "lemon", amount: 1, unit: "whole", notes: "for squeezing" }),
+    ).toMatchObject({ name: "lemon", amount: 1, unit: null, notes: "for squeezing" });
+  });
+
   it("reads leaves as a unit", () => {
     expect(parseIngredientLine("8 leaves of fresh sage")).toEqual({
       name: "fresh sage",

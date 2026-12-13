@@ -16,6 +16,9 @@ export type ExpectedRecipe = {
   empty?: boolean;
   name?: string;
   servings?: number | null;
+  /** Cookbook title and printed page number, for photo imports. */
+  book?: string | null;
+  page?: string | null;
   description?: { present: boolean; maxLength?: number; mustNotInclude?: string[] };
   ingredients?: ExpectedIngredient[];
   /** Must not appear in the recipe name or any ingredient name. */
@@ -113,6 +116,18 @@ export function scoreRecipe(recipe: ExtractedRecipe | null, expected: ExpectedRe
       label: "servings",
       pass: pass ? 1 : 0,
       detail: pass ? undefined : `got ${recipe.servings}, want ${expected.servings}`,
+    });
+  }
+
+  for (const field of ["book", "page"] as const) {
+    const want = expected[field];
+    if (want === undefined) continue;
+    const got = recipe[field] ?? null;
+    const pass = (got?.trim().toLowerCase() ?? null) === (want?.trim().toLowerCase() ?? null);
+    checks.push({
+      label: field,
+      pass: pass ? 1 : 0,
+      detail: pass ? undefined : `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`,
     });
   }
 

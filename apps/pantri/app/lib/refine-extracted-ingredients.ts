@@ -103,8 +103,8 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
   if (unit == null) return null;
   const trimmed = unit.trim().toLowerCase().replace(/\s+/g, " ");
   if (!trimmed) return null;
-  // Model noise like unit: "1"
-  if (/^\d+(\.\d+)?$/.test(trimmed)) return null;
+  // Model noise like unit: "1", or "whole" for "1 whole lemon"
+  if (/^\d+(\.\d+)?$/.test(trimmed) || trimmed === "whole") return null;
   if (/^\d+-ounce$/.test(trimmed) || /^\d+ ounce$/.test(trimmed)) return "oz";
   if (KNOWN_UNITS.has(trimmed)) {
     if (trimmed.startsWith("tea")) return "tsp";
@@ -344,6 +344,10 @@ function looksLikeFullIngredientLine(name: string): boolean {
 }
 
 /** Normalize one vision/structure ingredient row (string or partial JSON). */
+/** A length given as the unit: "cm", "cm piece", "inch piece". */
+const SIZE_UNIT_RE = /^(cm|mm|inch|in)\.?(?:\s+piece)?$/i;
+const SIZE_WORD_RE = /^(small|medium|large|big|extra[- ]large)$/i;
+
 export function coerceVisionIngredient(item: unknown): RecipeIngredient | null {
   if (typeof item === "string") {
     const trimmed = item.trim();
@@ -365,6 +369,35 @@ export function coerceVisionIngredient(item: unknown): RecipeIngredient | null {
   if (!nameRaw) return null;
 
   const amountFromField = parseAmountFromUnknown(record.amount);
+
+  // "2cm piece of ginger" split as amount 2, unit "cm piece": one piece, its size a note.
+  const sizeUnit = typeof record.unit === "string" ? SIZE_UNIT_RE.exec(record.unit.trim()) : null;
+  if (sizeUnit && amountFromField != null) {
+    const length = sizeUnit[1].toLowerCase();
+    const size = length.startsWith("in")
+      ? `${amountFromField} inch`
+      : `${amountFromField}${length}`;
+    const refined = refineOneIngredient({
+      name: nameRaw,
+      amount: 1,
+      unit: "piece",
+      notes: extraNotes ? `${size}, ${extraNotes}` : size,
+    });
+    return refined[0] ?? null;
+  }
+
+  // "8 small tortillas" split as unit "small": a size is a note, not a unit.
+  const sizeWord =
+    typeof record.unit === "string" ? SIZE_WORD_RE.exec(record.unit.trim())?.[0] : undefined;
+  if (sizeWord) {
+    const size = sizeWord.toLowerCase();
+    return coerceVisionIngredient({
+      ...record,
+      unit: null,
+      notes: extraNotes ? `${size}, ${extraNotes}` : size,
+    });
+  }
+
   const unitFromField =
     record.unit == null || record.unit === "" ? null : cleanExtractedUnit(String(record.unit));
 
