@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "~/db/schema";
 import type { Database } from "~/lib/db.server";
 import type { RecipeChartPlan } from "~/lib/recipe-chart";
+import { AiQuotaError } from "~/services/ai-quota.server";
 import {
   type ChartRecipe,
   loadRecipeChart,
@@ -14,6 +15,7 @@ import {
   RecipeChartError,
   recipeChartPrompt,
   recipeChartText,
+  redrawRecipeChartIfCharted,
 } from "~/services/recipe-chart.server";
 import { createRecipesService } from "~/services/recipes.service";
 
@@ -176,5 +178,70 @@ describe("makeRecipeChart", () => {
       }),
     ).rejects.toThrow("over quota");
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("redrawRecipeChartIfCharted", () => {
+  const EDITED: ChartRecipe = {
+    ...TOAST,
+    steps: [...TOAST.steps, { order: 3, text: "Eat warm." }],
+  };
+
+  it("leaves a recipe that has never been charted alone", async () => {
+    const run = fakeAi(PLAN);
+    await redrawRecipeChartIfCharted({
+      db,
+      ai: { run } as unknown as Ai,
+      recipeId,
+      recipe: EDITED,
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(await loadRecipeChart(db, recipeId, EDITED)).toBeNull();
+  });
+
+  it("redraws a charted recipe after an edit, and only when it changed", async () => {
+    const run = fakeAi(PLAN);
+    const ai = { run } as unknown as Ai;
+    await makeRecipeChart({ db, ai, recipeId, recipe: TOAST });
+
+    await redrawRecipeChartIfCharted({ db, ai, recipeId, recipe: TOAST });
+    expect(run).toHaveBeenCalledOnce();
+
+    await redrawRecipeChartIfCharted({ db, ai, recipeId, recipe: EDITED });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(await loadRecipeChart(db, recipeId, EDITED)).toEqual(PLAN);
+  });
+
+  it("never rejects: a spent budget or a failing model is only logged", async () => {
+    const ai = { run: fakeAi(PLAN) } as unknown as Ai;
+    await makeRecipeChart({ db, ai, recipeId, recipe: TOAST });
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      redrawRecipeChartIfCharted({
+        db,
+        ai,
+        recipeId,
+        recipe: EDITED,
+        beforeAi: async () => {
+          throw new AiQuotaError();
+        },
+      }),
+    ).resolves.toBeUndefined();
+
+    const broken = {
+      run: vi.fn(async () => {
+        throw new Error("model down");
+      }),
+    } as unknown as Ai;
+    await expect(
+      redrawRecipeChartIfCharted({ db, ai: broken, recipeId, recipe: EDITED }),
+    ).resolves.toBeUndefined();
+
+    // The old chart is kept until a redraw succeeds.
+    expect(await loadRecipeChart(db, recipeId, TOAST)).toEqual(PLAN);
+    info.mockRestore();
+    error.mockRestore();
   });
 });
