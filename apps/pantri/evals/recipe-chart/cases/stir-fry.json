@@ -1,0 +1,95 @@
+{
+  "name": "Ginger beef stir-fry",
+  "ingredients": [
+    {
+      "name": "beef steak",
+      "amount": 300,
+      "unit": "g",
+      "notes": "thinly sliced"
+    },
+    {
+      "name": "cornflour",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "soy sauce",
+      "amount": 2,
+      "unit": "tbsp"
+    },
+    {
+      "name": "oyster sauce",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "sugar",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "vegetable oil",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "ginger",
+      "amount": 1,
+      "unit": "tbsp",
+      "notes": "grated"
+    },
+    {
+      "name": "red pepper",
+      "amount": 1,
+      "unit": null,
+      "notes": "sliced"
+    },
+    {
+      "name": "broccoli",
+      "amount": 200,
+      "unit": "g",
+      "notes": "small florets"
+    },
+    {
+      "name": "jasmine rice",
+      "amount": 250,
+      "unit": "g"
+    },
+    {
+      "name": "spring onions",
+      "amount": 2,
+      "unit": null,
+      "notes": "sliced"
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Toss the beef with the cornflour and half the soy sauce and leave for 10 minutes."
+    },
+    {
+      "order": 2,
+      "text": "Mix the rest of the soy sauce with the oyster sauce and sugar."
+    },
+    {
+      "order": 3,
+      "text": "Cook the rice according to the packet."
+    },
+    {
+      "order": 4,
+      "text": "Heat the oil in a wok until smoking. Stir-fry the beef for 2 minutes, then remove."
+    },
+    {
+      "order": 5,
+      "text": "Add the ginger, pepper and broccoli and stir-fry for 3 minutes."
+    },
+    {
+      "order": 6,
+      "text": "Return the beef, add the sauce and toss for 1 minute."
+    },
+    {
+      "order": 7,
+      "text": "Serve over the rice, scattered with spring onions."
+    }
+  ]
+}
