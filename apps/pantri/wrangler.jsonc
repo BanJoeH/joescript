@@ -21,7 +21,10 @@
     }
   ],
   "vars": {
-    "BETTER_AUTH_URL": "https://pantri-dev.joescript.io"
+    "BETTER_AUTH_URL": "https://pantri-dev.joescript.io",
+    // Dev only: URL imports always go through the AI and log a comparison
+    // with the page's schema.org data. Leave it out of env.production.
+    "PANTRI_URL_IMPORT_ALWAYS_AI": "1"
   },
   "ai": {
     "binding": "AI"

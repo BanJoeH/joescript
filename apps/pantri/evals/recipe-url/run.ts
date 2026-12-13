@@ -6,7 +6,12 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-
+import {
+  type CaseScore,
+  type ExpectedRecipe,
+  expectedFromJsonLd,
+  scoreRecipe,
+} from "~/lib/recipe-score";
 import { fetchRecipePageHtml, htmlToPlainText, pickBestJsonLdRecipe } from "~/lib/recipe-url";
 import {
   type ExtractedRecipe,
@@ -17,8 +22,6 @@ import {
   transcriptRecipePrompt,
   urlRecipePrompt,
 } from "~/services/extract.server";
-
-import { type CaseScore, type ExpectedRecipe, expectedFromJsonLd, scoreRecipe } from "./score";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CASES_DIR = join(HERE, "cases");

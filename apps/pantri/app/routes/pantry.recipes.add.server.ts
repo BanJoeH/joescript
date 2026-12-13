@@ -141,6 +141,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         beforeAi: async () => {
           await consumeAiUnits(context.db, context.userId, 1);
         },
+        alwaysUseAi: env.PANTRI_URL_IMPORT_ALWAYS_AI === "1",
       });
       const recipe = await pantri.recipes.create({
         name: extracted.name,

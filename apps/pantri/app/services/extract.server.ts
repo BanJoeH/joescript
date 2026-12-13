@@ -5,6 +5,7 @@ import {
   recipeIngredientsSchema,
   recipeStepsSchema,
 } from "~/lib/recipe-schema";
+import { expectedFromJsonLd, scoreRecipe } from "~/lib/recipe-score";
 import {
   fetchRecipePageHtml,
   htmlToPlainText,
@@ -922,7 +923,12 @@ function extractedLooksUsable(recipe: ExtractedRecipe): boolean {
 
 /**
  * Import a recipe from a public webpage. Prefers schema.org Recipe JSON-LD,
- * then structures visible page text with the same model used for photo OCR.
+ * then structures visible page text with the text model.
+ *
+ * With `alwaysUseAi` (pantri-dev only) the text model reads the page even
+ * when it has JSON-LD, the result is compared with the JSON-LD in the logs,
+ * and the AI's version is imported. If the AI can't run or fails, the
+ * JSON-LD version is imported instead.
  */
 export async function extractRecipeFromUrl(options: {
   url: string;
@@ -930,6 +936,7 @@ export async function extractRecipeFromUrl(options: {
   fetch?: RecipePageFetch;
   /** Called once, just before falling back to AI; throw to refuse (e.g. quota). */
   beforeAi?: () => Promise<void>;
+  alwaysUseAi?: boolean;
 }): Promise<{ recipe: ExtractedRecipe; sourceUrl: string }> {
   const { html, url: sourceUrl } = await fetchRecipePageHtml(options.url, options.fetch);
   logExtract("url:fetched", { sourceUrl, htmlChars: html.length });
@@ -939,38 +946,66 @@ export async function extractRecipeFromUrl(options: {
     // The lines as the site wrote them, so a bad parse can be traced from the logs.
     logExtract("url:json-ld-raw", { ingredients: jsonLd.ingredients });
   }
+  let fromJsonLd: ExtractedRecipe | null = null;
   if (jsonLd && jsonLdRecipeLooksComplete(jsonLd)) {
     const recipe = jsonLdToExtracted(jsonLd);
     logExtract("url:json-ld", summarizeRecipe(recipe));
     if (extractedLooksUsable(recipe)) {
-      return { recipe, sourceUrl };
+      if (!options.alwaysUseAi) return { recipe, sourceUrl };
+      fromJsonLd = recipe;
     }
   }
+
+  /** In `alwaysUseAi` mode, fall back to the JSON-LD version instead of failing. */
+  const fallBack = (reason: string, error: unknown) => {
+    if (!fromJsonLd) throw error;
+    logExtract("url:always-ai-fallback", { reason });
+    return { recipe: fromJsonLd, sourceUrl };
+  };
 
   const pageText = htmlToPlainText(html);
   logExtract("url:page-text", { chars: pageText.length, preview: truncateForLog(pageText, 400) });
   if (pageText.length < 80) {
-    throw new RecipeUrlError("Couldn't find a recipe on that page.");
+    return fallBack(
+      "page text too short",
+      new RecipeUrlError("Couldn't find a recipe on that page."),
+    );
   }
 
   if (!options.ai) {
-    throw new RecipeUrlError("Recipe import is unavailable right now.");
+    return fallBack("no AI binding", new RecipeUrlError("Recipe import is unavailable right now."));
   }
 
-  await options.beforeAi?.();
+  try {
+    await options.beforeAi?.();
+  } catch (error) {
+    return fallBack(error instanceof Error ? error.message : String(error), error);
+  }
 
   try {
     const recipe = await structureRecipeText(options.ai, urlRecipePrompt(pageText), {
       logLabel: "url",
     });
     logExtract("url:structured", summarizeRecipe(recipe));
+    if (fromJsonLd) {
+      const { score, checks } = scoreRecipe(recipe, expectedFromJsonLd(fromJsonLd));
+      logExtract("url:always-ai-compare", {
+        score: Math.round(score * 100) / 100,
+        problems: checks
+          .filter((check) => check.pass < 1)
+          .map((check) => `${check.label}${check.detail ? `: ${check.detail}` : ""}`),
+      });
+    }
     if (!extractedLooksUsable(recipe)) {
-      throw new RecipeUrlError("Couldn't find a recipe on that page.");
+      return fallBack(
+        "AI found no recipe",
+        new RecipeUrlError("Couldn't find a recipe on that page."),
+      );
     }
     return { recipe, sourceUrl };
   } catch (error) {
     if (error instanceof RecipeUrlError) throw error;
     console.error(LOG_PREFIX, "url import failed", error);
-    throw new RecipeUrlError("Couldn't read a recipe from that page.");
+    return fallBack("AI call failed", new RecipeUrlError("Couldn't read a recipe from that page."));
   }
 }
