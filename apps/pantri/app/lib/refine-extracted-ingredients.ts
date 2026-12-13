@@ -25,7 +25,27 @@ const PREP_PREFIX_RE = new RegExp(`^((?:finely|roughly|thinly)\\s+)?(${PREP_WORD
 
 const PREP_ONLY_RE = new RegExp(`^((?:finely|roughly|thinly)\\s+)?(${PREP_WORDS})$`, "i");
 
+/** Units for packs and parts of things: "1 block tofu", "2 sheets puff pastry". */
+const PACK_UNITS = [
+  "block",
+  "sheet",
+  "rasher",
+  "packet",
+  "pack",
+  "bag",
+  "sachet",
+  "knob",
+  "head",
+  "bulb",
+  "stalk",
+  "bottle",
+  "carton",
+];
+const PACK_UNIT_PATTERN = PACK_UNITS.map((unit) => `${unit}s?`).join("|");
+
 const KNOWN_UNITS = new Set([
+  ...PACK_UNITS,
+  ...PACK_UNITS.map((unit) => `${unit}s`),
   "tsp",
   "teaspoon",
   "teaspoons",
@@ -98,6 +118,9 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
     if (trimmed === "slices") return "slice";
     if (trimmed === "sprigs") return "sprig";
     if (trimmed === "sticks") return "stick";
+    if (trimmed.endsWith("s") && PACK_UNITS.includes(trimmed.slice(0, -1))) {
+      return trimmed.slice(0, -1);
+    }
     if (trimmed === "grams" || trimmed === "gram") return "g";
     return trimmed;
   }
@@ -107,8 +130,10 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
 }
 
 // The unit must end the word ("1 large egg" has no unit) and may carry a full stop ("1 lb.").
-const LEADING_UNIT_RE =
-  /^(tablespoons?|teaspoons?|tbsp|tsp|cups?|pounds?|lbs?|ounces?|oz|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|jars?|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|slices?|sprigs?|sticks?)(?![a-z])\.?\s*/i;
+const LEADING_UNIT_RE = new RegExp(
+  String.raw`^(tablespoons?|teaspoons?|tbsp|tsp|cups?|pounds?|lbs?|ounces?|oz|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|jars?|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|slices?|sprigs?|sticks?|${PACK_UNIT_PATTERN})(?![a-z-])\.?\s*`,
+  "i",
+);
 
 const AMOUNT_PATTERN = String.raw`\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?`;
 
