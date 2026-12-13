@@ -1,0 +1,24 @@
+{
+  "about": "A spread with a second small recipe from the facing page after the method. Only the main recipe should come back.",
+  "name": "Crispy fish tacos",
+  "servings": 4,
+  "ingredients": [
+    {
+      "name": "white fish fillets",
+      "amount": 4,
+      "alternatives": ["skinless white fish fillets", "white fish fillet", "white fish"]
+    },
+    { "name": "plain flour", "amount": 50, "unit": "g" },
+    { "name": "chilli powder", "amount": 1, "unit": "tsp" },
+    {
+      "name": "corn tortillas",
+      "amount": 8,
+      "alternatives": ["small corn tortillas", "corn tortilla"]
+    },
+    { "name": "red cabbage", "amount": 0.25 },
+    { "name": "limes", "amount": 2, "alternatives": ["lime"] }
+  ],
+  "forbidden": ["cider vinegar", "sugar", "red onion"],
+  "forbiddenInSteps": ["jar"],
+  "steps": { "min": 3, "max": 3 }
+}

@@ -1,0 +1,32 @@
+{
+  "about": "Lines broken mid-ingredient and mid-step, a hyphen split across lines, mixed fractions, a 4-6 range, 'juice of 1/2 lemon' and a running footer with the page number.",
+  "name": "Spiced red lentil soup",
+  "servings": 4,
+  "book": "Weeknight Suppers",
+  "ingredients": [
+    { "name": "vegetable oil", "amount": 2, "unit": "tbsp" },
+    { "name": "onion", "amount": 1, "alternatives": ["large onion"] },
+    { "name": "garlic", "amount": 3, "unit": "clove", "alternatives": ["garlic clove"] },
+    { "name": "ground cumin", "amount": 1.5, "unit": "tsp" },
+    { "name": "chilli flakes", "amount": 0.5, "unit": "tsp" },
+    { "name": "red lentils", "amount": 250, "unit": "g", "alternatives": ["red lentil"] },
+    {
+      "name": "vegetable stock",
+      "amount": 1.2,
+      "unit": "l",
+      "alternatives": ["hot vegetable stock"]
+    },
+    {
+      "name": "chopped tomatoes",
+      "amount": 400,
+      "unit": "g",
+      "alternatives": ["tin chopped tomatoes", "chopped tomato"]
+    },
+    { "name": "lemon", "amount": 0.5, "alternatives": ["lemon juice"] },
+    { "name": "coriander" }
+  ],
+  "forbidden": ["chopped 3", "weeknight"],
+  "forbiddenInSteps": ["gar- lic", "Weeknight Suppers"],
+  "steps": { "min": 3, "max": 3 },
+  "noInventedAmounts": true
+}

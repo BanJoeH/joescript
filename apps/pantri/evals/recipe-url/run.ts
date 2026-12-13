@@ -16,6 +16,7 @@ import { fetchRecipePageHtml, htmlToPlainText, pickBestJsonLdRecipe } from "~/li
 import {
   type ExtractedRecipe,
   normalizeExtracted,
+  photoRecipePrompt,
   type RecipeTextPrompt,
   structureRecipeText,
   TEXT_MODEL,
@@ -24,33 +25,43 @@ import {
 } from "~/services/extract.server";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const CASES_DIR = join(HERE, "cases");
+const URL_CASES = join(HERE, "cases");
+const PHOTO_CASES = join(HERE, "../recipe-photo/cases");
 const RESULTS_DIR = join(HERE, "results");
 
-/** Prompt variants to compare. `legacy` is the photo-transcript prompt the URL import used before. */
-const PROMPTS: Record<string, (pageText: string) => RecipeTextPrompt> = {
-  url: urlRecipePrompt,
-  legacy: (pageText) =>
-    transcriptRecipePrompt(
-      pageText,
-      "\nThis text was copied from a recipe webpage. Ignore ads, comments, navigation, and related recipes.",
-    ),
+/**
+ * Prompt variants to compare, each with the cases it is meant for. `legacy`
+ * is the transcript prompt the URL import used before, and `transcript` is
+ * the same prompt on the photo cases, where it was used until `photo`.
+ */
+const PROMPTS: Record<string, { cases: string; build: (text: string) => RecipeTextPrompt }> = {
+  url: { cases: URL_CASES, build: urlRecipePrompt },
+  legacy: {
+    cases: URL_CASES,
+    build: (pageText) =>
+      transcriptRecipePrompt(
+        pageText,
+        "\nThis text was copied from a recipe webpage. Ignore ads, comments, navigation, and related recipes.",
+      ),
+  },
+  photo: { cases: PHOTO_CASES, build: (transcript) => photoRecipePrompt(transcript) },
+  transcript: { cases: PHOTO_CASES, build: (transcript) => transcriptRecipePrompt(transcript) },
 };
 
 type EvalCase = { id: string; pageText: string; expected: ExpectedRecipe };
 
 type Recording = Record<string, unknown>;
 
-function loadCases(filter: string[]): EvalCase[] {
-  return readdirSync(CASES_DIR)
+function loadCases(dir: string, filter: string[]): EvalCase[] {
+  return readdirSync(dir)
     .filter((file) => file.endsWith(".txt"))
     .map((file) => file.slice(0, -".txt".length))
     .filter((id) => filter.length === 0 || filter.some((part) => id.includes(part)))
     .sort()
     .map((id) => ({
       id,
-      pageText: readFileSync(join(CASES_DIR, `${id}.txt`), "utf8"),
-      expected: JSON.parse(readFileSync(join(CASES_DIR, `${id}.expected.json`), "utf8")),
+      pageText: readFileSync(join(dir, `${id}.txt`), "utf8"),
+      expected: JSON.parse(readFileSync(join(dir, `${id}.expected.json`), "utf8")),
     }));
 }
 
@@ -142,15 +153,23 @@ async function main() {
   });
 
   const models = values.model?.flatMap((m) => m.split(",")) ?? [TEXT_MODEL];
-  const promptNames = values.prompt?.flatMap((p) => p.split(",")) ?? ["url"];
+  const promptNames = [...new Set(values.prompt?.flatMap((p) => p.split(",")) ?? ["url"])];
   for (const name of promptNames) {
     if (!PROMPTS[name])
       throw new Error(`unknown prompt "${name}"; try ${Object.keys(PROMPTS).join(", ")}`);
   }
 
-  const cases = loadCases(values.case ?? []);
-  for (const url of values.url ?? []) cases.push(await loadUrlCase(url));
-  if (cases.length === 0) throw new Error("no cases matched");
+  // Real pages from --url are scored with the web prompts only.
+  const urlCases: EvalCase[] = [];
+  for (const url of values.url ?? []) urlCases.push(await loadUrlCase(url));
+  const casesFor = (promptName: string) => {
+    const { cases } = PROMPTS[promptName];
+    const saved = loadCases(cases, values.case ?? []);
+    return cases === URL_CASES ? [...saved, ...urlCases] : saved;
+  };
+  if (promptNames.every((name) => casesFor(name).length === 0)) {
+    throw new Error("no cases matched");
+  }
 
   const replay = values.replay
     ? (JSON.parse(readFileSync(values.replay, "utf8")) as Recording)
@@ -174,13 +193,15 @@ async function main() {
 
   for (const model of models) {
     for (const promptName of promptNames) {
-      for (const evalCase of cases) {
+      for (const evalCase of casesFor(promptName)) {
         startCase(`${model}|${promptName}|${evalCase.id}`);
         const started = Date.now();
         let recipe: ExtractedRecipe | null = null;
         let error: string | undefined;
         try {
-          recipe = await structureRecipeText(ai, PROMPTS[promptName](evalCase.pageText), { model });
+          recipe = await structureRecipeText(ai, PROMPTS[promptName].build(evalCase.pageText), {
+            model,
+          });
         } catch (caught) {
           error = caught instanceof Error ? caught.message : String(caught);
         }
@@ -200,7 +221,7 @@ async function main() {
         rows.push(row);
 
         process.stdout.write(
-          `${percent(result.score)}  ${pad(model, 38)} ${pad(promptName, 7)} ${evalCase.id}\n`,
+          `${percent(result.score)}  ${pad(model, 38)} ${pad(promptName, 10)} ${evalCase.id}\n`,
         );
         for (const check of result.checks.filter((c) => c.pass < 1)) {
           process.stdout.write(
@@ -219,7 +240,7 @@ async function main() {
       const perfect = group.filter((row) => row.result.score === 1).length;
       const seconds = group.reduce((sum, row) => sum + row.ms, 0) / group.length / 1000;
       process.stdout.write(
-        `${percent(mean)}  ${pad(model, 38)} ${pad(promptName, 7)} ${perfect}/${group.length} perfect` +
+        `${percent(mean)}  ${pad(model, 38)} ${pad(promptName, 10)} ${perfect}/${group.length} perfect` +
           (replay ? "\n" : `, ${seconds.toFixed(1)}s per page\n`),
       );
     }

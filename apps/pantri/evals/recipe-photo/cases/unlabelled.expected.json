@@ -1,0 +1,23 @@
+{
+  "about": "Moondream ignored the section labels: one block of text. '1 x 320g sheet' pastry (1 sheet or 320 g are both fair) and 'small bunch' tarragon.",
+  "name": "Chicken, leek & tarragon pie",
+  "servings": 6,
+  "description": { "present": true, "maxLength": 250 },
+  "ingredients": [
+    { "name": "butter", "amount": 1, "unit": "tbsp" },
+    { "name": "leeks", "amount": 2, "alternatives": ["leek"] },
+    {
+      "name": "chicken thighs",
+      "amount": 8,
+      "alternatives": ["boneless skinless chicken thighs", "chicken thigh"]
+    },
+    { "name": "plain flour", "amount": 1, "unit": "tbsp" },
+    { "name": "chicken stock", "amount": 300, "unit": "ml" },
+    { "name": "double cream", "amount": 150, "unit": "ml" },
+    { "name": "tarragon" },
+    { "name": "puff pastry", "alternatives": ["ready-rolled puff pastry"] },
+    { "name": "egg", "amount": 1 }
+  ],
+  "steps": { "min": 4, "max": 4 },
+  "noInventedAmounts": true
+}

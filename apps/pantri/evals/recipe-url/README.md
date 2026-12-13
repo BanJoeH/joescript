@@ -1,8 +1,17 @@
-# Recipe URL import eval
+# Recipe import evals
 
-Checks how well the AI fallback in `extractRecipeFromUrl` turns webpage text
-into a recipe: the path taken when a page has no usable schema.org data. Run
-it before and after changing the prompt or `TEXT_MODEL` in
+Checks how well the text model turns text into a recipe, for two imports:
+
+- **URL** (`pnpm eval:url`): the AI fallback in `extractRecipeFromUrl`, the
+  path taken when a page has no usable schema.org data. Cases are in
+  `cases/`.
+- **Photo** (`pnpm eval:photo`): the second step of `extractRecipeFromPhotos`,
+  where the text model builds the recipe from what Moondream read off the
+  photo. Cases are in `../recipe-photo/cases/`: transcripts in the shape
+  Moondream writes (see "Photo cases" below). The photo itself, and how well
+  Moondream reads it, is not tested here.
+
+Run them before and after changing a prompt or `TEXT_MODEL` in
 `app/services/extract.server.ts`.
 
 ## Running it
@@ -21,7 +30,13 @@ pnpm eval:url --prompt url,legacy                    # new prompt against the ol
 pnpm eval:url --case tacos                           # only cases whose name contains "tacos"
 pnpm eval:url --url https://example.com/some-recipe  # a real page (see below)
 pnpm eval:url --replay evals/recipe-url/results/<run>.responses.json   # re-score, no model calls
+
+pnpm eval:photo                                      # photo prompt on the photo cases
+pnpm eval:photo --prompt transcript                  # and the transcript prompt it replaced
 ```
+
+`--prompt` picks the prompt and, with it, the cases: `url` and `legacy` run
+on the URL cases, `photo` and `transcript` on the photo cases.
 
 Each run prints a score per case (and what was wrong), then a summary per
 model and prompt. Everything is also saved under `results/`, which git
@@ -55,6 +70,23 @@ Expected-file fields (all optional, see `app/lib/recipe-score.ts`): `name`, `ser
 `forbiddenInSteps`, `steps` (`min`/`max` count), `noInventedAmounts`, and
 `empty` for pages with no recipe. Scores are taken after the app's own
 clean-up (`normalizeExtracted`), so they reflect what a user would see.
+
+## Photo cases
+
+`../recipe-photo/cases/<name>.txt` is text as Moondream transcribes a
+cookbook page (`TITLE:`, `INGREDIENTS:`, `METHOD:` and so on), written for
+this test set rather than copied from real books. The expected files are the
+same format, plus `book` and `page`.
+
+| Case | What it tests |
+| --- | --- |
+| `capitals-no-amounts` | A title in capitals, olive oil with no amount, "2cm piece of", "leaves of", "1 whole lemon", a book and page |
+| `ocr-noise` | Lines broken mid-ingredient and mid-step, "gar- lic", fractions, a footer with the book's name |
+| `metric-imperial-headings` | "100g/3½oz", a bracketed weight, a "For the dressing" heading |
+| `over-the-page` | Ingredients and method cut off at the bottom of the page |
+| `unlabelled` | Moondream ignored the section labels: one block of text |
+| `dual-recipe-spread` | A small second recipe from the facing page |
+| `not-a-recipe` | A contents page: should find no recipe |
 
 ## Real pages
 
