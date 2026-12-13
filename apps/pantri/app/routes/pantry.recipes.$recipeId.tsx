@@ -267,8 +267,8 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   );
 }
 
-type SavedChart = Promise<{ plan: RecipeChartPlan | null } | null>;
-type ChartFetcherData = { chart?: RecipeChartPlan; chartError?: string };
+type SavedChart = Promise<{ plan: RecipeChartPlan | null; version: number } | null>;
+type ChartFetcherData = { chart?: RecipeChartPlan; chartVersion?: number; chartError?: string };
 
 /**
  * The cook view's chart: the saved one, or one the server is making. A chart is
@@ -313,7 +313,11 @@ function RecipeChartPanel({
   onRetry: () => void;
 }) {
   const made = fetcher.data?.chart;
-  if (made) return <RecipeChart ingredients={ingredients} plan={made} />;
+  if (made) {
+    return (
+      <RecipeChart ingredients={ingredients} plan={made} version={fetcher.data?.chartVersion} />
+    );
+  }
   if (fetcher.state !== "idle") return <ChartMessage>Drawing the chart…</ChartMessage>;
   const error = fetcher.data?.chartError;
   if (error) return <ChartMessage onRetry={onRetry}>{error}</ChartMessage>;
@@ -326,7 +330,7 @@ function RecipeChartPanel({
       >
         {(state) =>
           state?.plan ? (
-            <RecipeChart ingredients={ingredients} plan={state.plan} />
+            <RecipeChart ingredients={ingredients} plan={state.plan} version={state.version} />
           ) : (
             // Switching to Chart starts one; this is only seen if that didn't happen.
             <ChartMessage actionLabel="Draw the chart" onRetry={onRetry}>

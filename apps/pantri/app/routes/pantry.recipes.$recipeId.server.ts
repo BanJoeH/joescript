@@ -6,7 +6,12 @@ import { pantryPath } from "~/lib/pantry-path";
 import { requirePantriService } from "~/services";
 import { AiQuotaError, consumeAiUnits } from "~/services/ai-quota.server";
 import { notifyPantryMutation } from "~/services/realtime.server";
-import { loadRecipeChart, makeRecipeChart, RecipeChartError } from "~/services/recipe-chart.server";
+import {
+  CHART_PROMPT_VERSION,
+  loadRecipeChart,
+  makeRecipeChart,
+  RecipeChartError,
+} from "~/services/recipe-chart.server";
 
 import type { Route } from "./+types/pantry.recipes.$recipeId";
 
@@ -50,10 +55,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Null when charts are off; otherwise the saved chart, if it's up to date.
   const chart = recipeChartsEnabled()
     ? loadRecipeChart(context.db, recipe.id, recipe).then(
-        (plan) => ({ plan }),
+        (plan) => ({ plan, version: CHART_PROMPT_VERSION }),
         (error) => {
           console.error("[pantri:chart] load failed", error);
-          return { plan: null };
+          return { plan: null, version: CHART_PROMPT_VERSION };
         },
       )
     : Promise.resolve(null);
@@ -87,7 +92,7 @@ export async function action({ request, params }: Route.ActionArgs) {
           await consumeAiUnits(context.db, context.userId, 1);
         },
       });
-      return { chart: plan };
+      return { chart: plan, chartVersion: CHART_PROMPT_VERSION };
     } catch (error) {
       if (error instanceof RecipeChartError || error instanceof AiQuotaError) {
         return { chartError: error.message };
