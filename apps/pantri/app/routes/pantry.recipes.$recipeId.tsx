@@ -135,7 +135,7 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   const location = useLocation();
   const { toast } = useToast();
   const back = recipeBackLink(location.state, pantryId);
-  const chart = useRecipeChart(loaderData.chart);
+  const chart = useRecipeChart(loaderData.chart, pantryPath(pantryId, `recipes/${recipe.id}`));
   const [deleteOpen, setDeleteOpen] = useState(false);
   const pinFetcher = useFetcher<{ pinned?: boolean; error?: string }>();
   const pendingPinned = pinFetcher.formData?.get("pinned");
@@ -273,11 +273,16 @@ type ChartFetcherData = { chart?: RecipeChartPlan; chartError?: string };
 /**
  * The cook view's chart: the saved one, or one the server is making. A chart is
  * made when the person switches to it (see `onShow`), not when the page loads.
+ *
+ * The fetcher is keyed by recipe: this page stays mounted when you go from one
+ * recipe to another, and an unkeyed fetcher would carry the last recipe's chart
+ * over (and so never ask for the next one).
  */
-function useRecipeChart(saved: SavedChart): CookViewChart {
-  const fetcher = useFetcher<ChartFetcherData>();
+function useRecipeChart(saved: SavedChart, recipePath: string): CookViewChart {
+  const fetcher = useFetcher<ChartFetcherData>({ key: `recipe-chart:${recipePath}` });
   const enabled = useMemo(() => saved.then((state) => state !== null), [saved]);
-  const make = () => fetcher.submit({ intent: "make-chart" }, { method: "post" });
+  const make = () =>
+    fetcher.submit({ intent: "make-chart" }, { method: "post", action: recipePath });
 
   return {
     enabled,
@@ -323,7 +328,10 @@ function RecipeChartPanel({
           state?.plan ? (
             <RecipeChart ingredients={ingredients} plan={state.plan} />
           ) : (
-            <ChartMessage>Drawing the chart…</ChartMessage>
+            // Switching to Chart starts one; this is only seen if that didn't happen.
+            <ChartMessage actionLabel="Draw the chart" onRetry={onRetry}>
+              No chart for this recipe yet.
+            </ChartMessage>
           )
         }
       </Await>
@@ -331,13 +339,21 @@ function RecipeChartPanel({
   );
 }
 
-function ChartMessage({ children, onRetry }: { children: string; onRetry?: () => void }) {
+function ChartMessage({
+  children,
+  onRetry,
+  actionLabel = "Try again",
+}: {
+  children: string;
+  onRetry?: () => void;
+  actionLabel?: string;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
       <p className="m-0">{children}</p>
       {onRetry ? (
         <Button className="h-10 rounded-xl" onClick={onRetry} type="button" variant="outline">
-          Try again
+          {actionLabel}
         </Button>
       ) : null}
     </div>

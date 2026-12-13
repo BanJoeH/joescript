@@ -170,12 +170,16 @@ export async function makeRecipeChart(options: {
 }): Promise<RecipeChartPlan> {
   const { db, recipe, recipeId } = options;
   const saved = await loadRecipeChart(db, recipeId, recipe);
-  if (saved) return saved;
+  if (saved) {
+    console.info("[pantri:chart] reused", { recipeId });
+    return saved;
+  }
   if (recipe.ingredients.length === 0 || recipe.steps.length === 0) {
     throw new RecipeChartError("A chart needs both ingredients and a method.");
   }
 
   await options.beforeAi?.();
+  const started = Date.now();
   let plan: RecipeChartPlan;
   try {
     plan = await planRecipeChart(options.ai, recipe);
@@ -183,7 +187,9 @@ export async function makeRecipeChart(options: {
     console.error("[pantri:chart] planning failed", error);
     throw new RecipeChartError("Couldn't draw a chart for this recipe. Try again in a moment.");
   }
+  const ms = Date.now() - started;
   if (!layoutRecipeChart(recipe.ingredients.length, plan)) {
+    console.warn("[pantri:chart] plan can't be drawn", { recipeId, ms, plan });
     throw new RecipeChartError("Couldn't work out a chart for this recipe's method.");
   }
 
@@ -200,5 +206,12 @@ export async function makeRecipeChart(options: {
       target: recipeCharts.recipeId,
       set: { sourceKey: row.sourceKey, plan: row.plan, createdAt: row.createdAt },
     });
+  console.info("[pantri:chart] made", {
+    recipeId,
+    ms,
+    ingredients: recipe.ingredients.length,
+    setup: plan.setup.length,
+    steps: plan.steps.length,
+  });
   return plan;
 }
