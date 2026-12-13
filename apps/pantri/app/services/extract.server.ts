@@ -431,10 +431,11 @@ export function normalizeExtracted(raw: unknown, fallbackName?: string): Extract
     }
   }
 
-  const name =
+  const name = calmCapitals(
     typeof record.name === "string" && record.name.trim()
       ? record.name.trim()
-      : fallbackName?.trim() || "Imported recipe";
+      : fallbackName?.trim() || "Imported recipe",
+  );
 
   const servings =
     typeof record.servings === "number" && Number.isFinite(record.servings)
@@ -466,6 +467,13 @@ export function normalizeExtracted(raw: unknown, fallbackName?: string): Extract
   };
   logExtract("normalize:result", summarizeRecipe(result));
   return result;
+}
+
+/** Cookbooks often print titles in capitals: "PORK & APPLE SAUCE" becomes "Pork & apple sauce". */
+function calmCapitals(text: string): string {
+  if (!/\p{Lu}/u.test(text) || /\p{Ll}/u.test(text)) return text;
+  const lower = text.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
 
 function normalizeBook(value: unknown): string | null {

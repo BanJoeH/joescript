@@ -316,3 +316,56 @@ describe("pack units", () => {
     });
   });
 });
+
+describe("cookbook photo lines", () => {
+  it("keeps the amount and a 'for …' note after a comma", () => {
+    expect(
+      coerceVisionIngredient({ name: "1 whole nutmeg, for grating", amount: 1, unit: null }),
+    ).toEqual({ name: "whole nutmeg", amount: 1, unit: null, notes: "for grating" });
+    expect(parseIngredientLine("1 lemon, to serve")).toMatchObject({
+      name: "lemon",
+      amount: 1,
+      notes: "to serve",
+    });
+    expect(parseIngredientLine("50g butter, plus extra for greasing")).toMatchObject({
+      name: "butter",
+      amount: 50,
+      unit: "g",
+      notes: "plus extra for greasing",
+    });
+  });
+
+  it("still splits a line that lists several foods", () => {
+    expect(
+      refineExtractedIngredients([{ name: "beef, onion, chili powder", amount: null, unit: null }]),
+    ).toHaveLength(3);
+  });
+
+  it("reads a sized piece", () => {
+    expect(parseIngredientLine("1cm piece of ginger")).toEqual({
+      name: "ginger",
+      amount: 1,
+      unit: "piece",
+      notes: "1cm",
+    });
+    expect(parseIngredientLine("220g piece of lean pork fillet")).toEqual({
+      name: "lean pork fillet",
+      amount: 220,
+      unit: "g",
+      notes: "in one piece",
+    });
+  });
+
+  it("reads leaves as a unit", () => {
+    expect(parseIngredientLine("8 leaves of fresh sage")).toEqual({
+      name: "fresh sage",
+      amount: 8,
+      unit: "leaf",
+      notes: undefined,
+    });
+    expect(
+      coerceVisionIngredient({ name: "leaves of fresh sage", amount: 8, unit: null }),
+    ).toMatchObject({ name: "fresh sage", amount: 8, unit: "leaf" });
+    expect(parseIngredientLine("2 bay leaves")).toMatchObject({ name: "bay leaves", unit: null });
+  });
+});
