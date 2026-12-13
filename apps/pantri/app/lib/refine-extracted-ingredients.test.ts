@@ -292,3 +292,27 @@ describe("Boursin pasta bake lines (romylondonuk.com)", () => {
     ).toEqual({ name: "streaky bacon", amount: 6, unit: "rasher", notes: "chopped" });
   });
 });
+
+describe("pack units", () => {
+  it.each([
+    ["1 block plant-based Boursin cheese", "plant-based boursin cheese", 1, "block"],
+    ["2 sheets puff pastry", "puff pastry", 2, "sheet"],
+    ["6 rashers streaky bacon", "streaky bacon", 6, "rasher"],
+    ["1 packet dried yeast", "dried yeast", 1, "packet"],
+    ["1 bag spinach", "spinach", 1, "bag"],
+    ["1 knob of butter", "butter", 1, "knob"],
+    ["1 head garlic", "garlic", 1, "head"],
+    ["2 stalks celery", "celery", 2, "stalk"],
+  ])("%s", (line, name, amount, unit) => {
+    expect(parseIngredientLine(line)).toMatchObject({ name, amount, unit });
+  });
+
+  it("doesn't read the start of a longer word as a unit", () => {
+    expect(parseIngredientLine("2 heads-up peppers")).toMatchObject({ unit: null });
+    expect(parseIngredientLine("1 blackberry")).toMatchObject({ name: "blackberry", unit: null });
+    expect(parseIngredientLine("200 g packed brown sugar")).toMatchObject({
+      name: "packed brown sugar",
+      unit: "g",
+    });
+  });
+});
