@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.cloudflare.json",
+  "include": [
+    ".react-router/types/**/*",
+    "app/**/*",
+    "app/**/.server/**/*",
+    "app/**/.client/**/*",
+    "workers/**/*",
+    "worker-configuration.d.ts",
+    "env.d.ts",
+    "vite-env.d.ts",
+    "evals/**/*.ts"
+  ],
+  "compilerOptions": {
+    "types": ["node", "vite/client"]
+  }
+}

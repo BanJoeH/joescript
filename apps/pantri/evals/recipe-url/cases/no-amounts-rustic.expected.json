@@ -1,0 +1,61 @@
+{
+  "about": "Ingredients with no numeric amounts (a glug, a handful, lots of). Amounts should stay empty instead of being invented.",
+  "name": "Nonna-style Panzanella",
+  "servings": null,
+  "description": {
+    "present": true,
+    "maxLength": 250
+  },
+  "ingredients": [
+    {
+      "name": "sourdough",
+      "amount": null,
+      "alternatives": ["stale sourdough"]
+    },
+    {
+      "name": "olive oil",
+      "amount": null
+    },
+    {
+      "name": "tomato",
+      "amount": null,
+      "alternatives": ["ripe tomato"]
+    },
+    {
+      "name": "cucumber",
+      "amount": 0.5,
+      "alternatives": ["half cucumber"]
+    },
+    {
+      "name": "red onion",
+      "alternatives": ["small red onion"]
+    },
+    {
+      "name": "caper",
+      "amount": null
+    },
+    {
+      "name": "basil",
+      "amount": null
+    },
+    {
+      "name": "red wine vinegar",
+      "amount": null
+    },
+    {
+      "name": "salt",
+      "amount": null
+    },
+    {
+      "name": "black pepper",
+      "amount": null,
+      "alternatives": ["pepper"]
+    }
+  ],
+  "forbidden": [],
+  "steps": {
+    "min": 4,
+    "max": 4
+  },
+  "noInventedAmounts": true
+}
