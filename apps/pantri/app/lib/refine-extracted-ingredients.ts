@@ -346,6 +346,7 @@ function looksLikeFullIngredientLine(name: string): boolean {
 /** Normalize one vision/structure ingredient row (string or partial JSON). */
 /** A length given as the unit: "cm", "cm piece", "inch piece". */
 const SIZE_UNIT_RE = /^(cm|mm|inch|in)\.?(?:\s+piece)?$/i;
+const JUICE_OF_RE = /^(?:juice|zest|juice and zest) of (\d+\/\d+|\d+(?:\.\d+)?|[½¼¾])/i;
 const SIZE_WORD_RE = /^(small|medium|large|big|extra[- ]large)$/i;
 
 export function coerceVisionIngredient(item: unknown): RecipeIngredient | null {
@@ -368,7 +369,10 @@ export function coerceVisionIngredient(item: unknown): RecipeIngredient | null {
   const nameRaw = typeof record.name === "string" ? record.name.trim() : "";
   if (!nameRaw) return null;
 
-  const amountFromField = parseAmountFromUnknown(record.amount);
+  // "lemon juice" with notes "juice of 1": the count sits in the notes.
+  const juiceOf =
+    record.amount == null && extraNotes ? JUICE_OF_RE.exec(extraNotes)?.[1] : undefined;
+  const amountFromField = parseAmountFromUnknown(record.amount ?? juiceOf);
 
   // "2cm piece of ginger" split as amount 2, unit "cm piece": one piece, its size a note.
   const sizeUnit = typeof record.unit === "string" ? SIZE_UNIT_RE.exec(record.unit.trim()) : null;

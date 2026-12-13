@@ -2,7 +2,7 @@
  * Recipe URL import eval: runs the text model over saved recipe pages and
  * scores what comes back. See README.md in this folder.
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -34,7 +34,10 @@ const RESULTS_DIR = join(HERE, "results");
  * is the transcript prompt the URL import used before, and `transcript` is
  * the same prompt on the photo cases, where it was used until `photo`.
  */
-const PROMPTS: Record<string, { cases: string; build: (text: string) => RecipeTextPrompt }> = {
+const PROMPTS: Record<
+  string,
+  { cases: string; build: (text: string, ingredientReading?: string) => RecipeTextPrompt }
+> = {
   url: { cases: URL_CASES, build: urlRecipePrompt },
   legacy: {
     cases: URL_CASES,
@@ -44,23 +47,35 @@ const PROMPTS: Record<string, { cases: string; build: (text: string) => RecipeTe
         "\nThis text was copied from a recipe webpage. Ignore ads, comments, navigation, and related recipes.",
       ),
   },
-  photo: { cases: PHOTO_CASES, build: (transcript) => photoRecipePrompt(transcript) },
+  photo: {
+    cases: PHOTO_CASES,
+    build: (transcript, ingredientReading) => photoRecipePrompt(transcript, ingredientReading),
+  },
   transcript: { cases: PHOTO_CASES, build: (transcript) => transcriptRecipePrompt(transcript) },
 };
 
-type EvalCase = { id: string; pageText: string; expected: ExpectedRecipe };
+/** `ingredientReading` is Moondream's second reading of a photo, from `<id>.ingredients.txt`. */
+type EvalCase = {
+  id: string;
+  pageText: string;
+  ingredientReading?: string;
+  expected: ExpectedRecipe;
+};
 
 type Recording = Record<string, unknown>;
 
 function loadCases(dir: string, filter: string[]): EvalCase[] {
   return readdirSync(dir)
-    .filter((file) => file.endsWith(".txt"))
+    .filter((file) => file.endsWith(".txt") && !file.endsWith(".ingredients.txt"))
     .map((file) => file.slice(0, -".txt".length))
     .filter((id) => filter.length === 0 || filter.some((part) => id.includes(part)))
     .sort()
     .map((id) => ({
       id,
       pageText: readFileSync(join(dir, `${id}.txt`), "utf8"),
+      ingredientReading: existsSync(join(dir, `${id}.ingredients.txt`))
+        ? readFileSync(join(dir, `${id}.ingredients.txt`), "utf8")
+        : undefined,
       expected: JSON.parse(readFileSync(join(dir, `${id}.expected.json`), "utf8")),
     }));
 }
@@ -199,9 +214,13 @@ async function main() {
         let recipe: ExtractedRecipe | null = null;
         let error: string | undefined;
         try {
-          recipe = await structureRecipeText(ai, PROMPTS[promptName].build(evalCase.pageText), {
-            model,
-          });
+          recipe = await structureRecipeText(
+            ai,
+            PROMPTS[promptName].build(evalCase.pageText, evalCase.ingredientReading),
+            {
+              model,
+            },
+          );
         } catch (caught) {
           error = caught instanceof Error ? caught.message : String(caught);
         }

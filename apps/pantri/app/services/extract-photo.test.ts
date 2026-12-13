@@ -36,12 +36,31 @@ const DIRECT = {
 
 type Inputs = { question?: string; messages?: Array<{ role: string; content: string }> };
 
+/** The user message of the last text-model call. */
+function lastTextPrompt(calls: Array<[string, Inputs]>): string {
+  const call = calls.filter(([model]) => model === TEXT_MODEL).at(-1);
+  return call?.[1].messages?.[1]?.content ?? "";
+}
+
+const INGREDIENT_READING = "600g lamb neck fillet\nolive oil";
+
 /** Moondream answers with `answer`; the text model with a chat completion. */
-function fakeAi(options: { transcript?: string; structured?: unknown; direct?: unknown }) {
+function fakeAi(options: {
+  transcript?: string | Error;
+  ingredients?: string;
+  structured?: unknown;
+  direct?: unknown;
+}) {
   const run = vi.fn(async (model: string, inputs: Inputs) => {
     if (model.includes("moondream")) {
-      const asksForJson = inputs.question?.includes("Return exactly one valid JSON object");
-      return { answer: asksForJson ? JSON.stringify(options.direct) : options.transcript };
+      if (inputs.question?.includes("Return exactly one valid JSON object")) {
+        return { answer: JSON.stringify(options.direct) };
+      }
+      if (inputs.question?.startsWith("List every ingredient")) {
+        return { answer: options.ingredients ?? INGREDIENT_READING };
+      }
+      if (options.transcript instanceof Error) throw options.transcript;
+      return { answer: options.transcript };
     }
     if (options.structured instanceof Error) throw options.structured;
     return {
@@ -52,17 +71,19 @@ function fakeAi(options: { transcript?: string; structured?: unknown; direct?: u
 }
 
 describe("extractRecipeFromPhotos", () => {
-  it("copies the page's text, then has the text model build the recipe", async () => {
+  it("reads the page and its ingredients, then has the text model build the recipe", async () => {
     const { run, ai } = fakeAi({ transcript: TRANSCRIPT, structured: STRUCTURED, direct: DIRECT });
 
     const recipe = await extractRecipeFromPhotos({ photos: [PHOTO], ai });
 
-    expect(run.mock.calls.map(([model]) => model)).toEqual([
-      expect.stringContaining("moondream"),
-      TEXT_MODEL,
-    ]);
-    const user = (run.mock.calls[1][1] as Inputs).messages?.[1].content;
-    expect(user).toMatch(/<page_text>[\s\S]*600g lamb neck fillet[\s\S]*<\/page_text>/);
+    const models = run.mock.calls.map(([model]) => model);
+    expect(models.filter((model) => model.includes("moondream"))).toHaveLength(2);
+    expect(models.at(-1)).toBe(TEXT_MODEL);
+    const user = lastTextPrompt(run.mock.calls);
+    expect(user).toMatch(
+      /<ingredient_reading>\n600g lamb neck fillet\nolive oil\n<\/ingredient_reading>/,
+    );
+    expect(user).toMatch(/<page_text>[\s\S]*Thread the lamb onto skewers[\s\S]*<\/page_text>/);
 
     expect(recipe.name).toBe("Lamb skewers");
     expect(recipe.page).toBe("112");
@@ -71,6 +92,20 @@ describe("extractRecipeFromPhotos", () => {
       ["olive oil", null],
     ]);
     expect(recipe.steps).toHaveLength(2);
+  });
+
+  it("still builds the recipe when only the ingredient reading comes back", async () => {
+    const { run, ai } = fakeAi({
+      transcript: new Error("vision model timed out"),
+      structured: STRUCTURED,
+      direct: DIRECT,
+    });
+
+    const recipe = await extractRecipeFromPhotos({ photos: [PHOTO], ai });
+
+    const user = lastTextPrompt(run.mock.calls);
+    expect(user).toMatch(/<ingredient_reading>\n600g lamb neck fillet/);
+    expect(recipe.ingredients).toHaveLength(2);
   });
 
   it("falls back to Moondream's own JSON when the text model fails", async () => {
@@ -86,8 +121,13 @@ describe("extractRecipeFromPhotos", () => {
     expect(recipe.steps.map((step) => step.text)).toEqual(["Grill."]);
   });
 
-  it("falls back to Moondream's own JSON when the transcript is empty", async () => {
-    const { run, ai } = fakeAi({ transcript: "", structured: STRUCTURED, direct: DIRECT });
+  it("falls back to Moondream's own JSON when both readings are empty", async () => {
+    const { run, ai } = fakeAi({
+      transcript: "",
+      ingredients: "",
+      structured: STRUCTURED,
+      direct: DIRECT,
+    });
 
     const recipe = await extractRecipeFromPhotos({ photos: [PHOTO], ai });
 

@@ -73,10 +73,14 @@ clean-up (`normalizeExtracted`), so they reflect what a user would see.
 
 ## Photo cases
 
-`../recipe-photo/cases/<name>.txt` is text as Moondream transcribes a
-cookbook page (`TITLE:`, `INGREDIENTS:`, `METHOD:` and so on), written for
-this test set rather than copied from real books. The expected files are the
-same format, plus `book` and `page`.
+The photo import reads each photo twice: a copy of the whole page, and a
+separate reading of just the ingredients (the page copy can skip an
+ingredient list set in a side column). `../recipe-photo/cases/<name>.txt` is
+the page copy, as Moondream writes it (`TITLE:`, `INGREDIENTS:`, `METHOD:`
+and so on, or plain text when it ignores the labels), and the optional
+`<name>.ingredients.txt` is the ingredient reading. Cases without one test the
+page copy alone. They are written for this test set rather than copied from
+real books. The expected files are the same format, plus `book` and `page`.
 
 | Case | What it tests |
 | --- | --- |
@@ -87,6 +91,8 @@ same format, plus `book` and `page`.
 | `unlabelled` | Moondream ignored the section labels: one block of text |
 | `dual-recipe-spread` | A small second recipe from the facing page |
 | `not-a-recipe` | A contents page: should find no recipe |
+| `side-column-missed` | The page copy skipped the ingredient column; the ingredient reading lost one amount the page copy has |
+| `both-readings` | Both readings have the list, with a small misreading in one, and the ingredient reading also copied the method |
 
 ## Real pages
 

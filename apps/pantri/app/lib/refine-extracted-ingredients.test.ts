@@ -382,6 +382,20 @@ describe("cookbook photo lines", () => {
     });
   });
 
+  it("takes the count from 'juice of 1' in the notes", () => {
+    expect(
+      coerceVisionIngredient({
+        name: "lemon juice",
+        amount: null,
+        unit: null,
+        notes: "juice of 1",
+      }),
+    ).toMatchObject({ name: "lemon juice", amount: 1 });
+    expect(
+      coerceVisionIngredient({ name: "lime", amount: null, unit: null, notes: "zest of 1/2" }),
+    ).toMatchObject({ name: "lime", amount: 0.5 });
+  });
+
   it("drops 'whole' as a unit", () => {
     expect(
       coerceVisionIngredient({ name: "lemon", amount: 1, unit: "whole", notes: "for squeezing" }),
