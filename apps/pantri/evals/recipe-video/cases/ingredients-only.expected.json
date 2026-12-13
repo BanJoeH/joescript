@@ -1,0 +1,15 @@
+{
+  "about": "A Short: ingredient list and one baking line, no written method. Steps must not be invented from the video.",
+  "name": "Fudgy Brownies",
+  "ingredients": [
+    { "name": "dark chocolate", "amount": 200, "unit": "g" },
+    { "name": "butter", "amount": 150, "unit": "g" },
+    { "name": "light brown sugar", "amount": 250, "unit": "g", "alternatives": ["brown sugar"] },
+    { "name": "eggs", "amount": 3, "alternatives": ["egg"] },
+    { "name": "plain flour", "amount": 100, "unit": "g", "alternatives": ["flour"] },
+    { "name": "cocoa powder", "amount": 30, "unit": "g" },
+    { "name": "salt", "unit": "pinch" }
+  ],
+  "forbidden": ["shorts"],
+  "steps": { "min": 0, "max": 1 }
+}

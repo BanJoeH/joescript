@@ -11,6 +11,7 @@
     "test:e2e": "playwright test",
     "eval:url": "tsx --tsconfig tsconfig.evals.json evals/recipe-url/run.ts",
     "eval:photo": "tsx --tsconfig tsconfig.evals.json evals/recipe-url/run.ts --prompt photo",
+    "eval:video": "tsx --tsconfig tsconfig.evals.json evals/recipe-url/run.ts --prompt video",
     "deploy": "pnpm run build && wrangler deploy",
     "deploy:prod": "CLOUDFLARE_ENV=production pnpm run build && wrangler deploy",
     "preview": "pnpm run build && vite preview",

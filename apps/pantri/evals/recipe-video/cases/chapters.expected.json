@@ -1,0 +1,25 @@
+{
+  "about": "Video chapters (timestamps) are not a written method, so there are no steps; like-and-subscribe is not a step either.",
+  "name": "Creamy Mushroom Risotto",
+  "servings": 4,
+  "ingredients": [
+    { "name": "arborio rice", "amount": 300, "unit": "g", "alternatives": ["risotto rice"] },
+    { "name": "chestnut mushrooms", "amount": 250, "unit": "g", "alternatives": ["mushrooms"] },
+    { "name": "onion", "amount": 1 },
+    { "name": "garlic", "amount": 2, "unit": "clove", "alternatives": ["garlic cloves"] },
+    { "name": "dry white wine", "amount": 125, "unit": "ml", "alternatives": ["white wine"] },
+    {
+      "name": "vegetable stock",
+      "amount": 1.2,
+      "unit": "l",
+      "alternatives": ["hot vegetable stock"]
+    },
+    { "name": "parmesan", "amount": 50, "unit": "g" },
+    { "name": "butter", "amount": 30, "unit": "g" },
+    { "name": "olive oil" }
+  ],
+  "forbidden": ["Restaurant Style", "Nonna"],
+  "forbiddenInSteps": ["Intro", "subscribe", "Taste test"],
+  "steps": { "min": 0, "max": 0 },
+  "noInventedAmounts": true
+}
