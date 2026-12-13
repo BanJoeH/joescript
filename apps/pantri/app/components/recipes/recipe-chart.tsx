@@ -32,10 +32,13 @@ const ZOOM = 1.6;
 export function RecipeChart({
   ingredients,
   plan,
+  version,
   className,
 }: {
   ingredients: RecipeIngredient[];
   plan: RecipeChartPlan;
+  /** The prompt version that drew the chart, shown while charts are in testing. */
+  version?: number;
   className?: string;
 }) {
   const [zoomed, setZoomed] = useState(false);
@@ -98,6 +101,7 @@ export function RecipeChart({
       </div>
       <p className="m-0 text-xs text-muted-foreground">
         {zoomed ? "Tap the chart to fit it to the screen." : "Tap the chart to zoom in."}
+        {version === undefined ? null : ` Chart v${version}.`}
       </p>
     </div>
   );

@@ -13,7 +13,7 @@ import {
 } from "~/services/extract.server";
 
 /** Bump when the prompt changes enough that saved charts should be made again. */
-const CHART_PROMPT_VERSION = 2;
+export const CHART_PROMPT_VERSION = 3;
 
 /** Key order matches the shape in the prompt; strict schemas loop otherwise. */
 const RECIPE_CHART_JSON_SCHEMA = {
@@ -53,11 +53,12 @@ steps: in the order they happen.
 - What every step makes, except the last, is an input of exactly one later step.
 - Parts made separately (a sauce, a topping, the pasta) are separate branches until the step that brings them together.
 - A step that puts something made earlier onto or into something else ("rub the paste over the lamb", "pour the dressing over") lists both: the earlier step and the new ingredient.
+- Greasing or lining a tin, dish or pan with an ingredient ("oil a baking dish", "butter the tin") makes the greased tin or dish; the step that puts food into it lists it as an input.
 - action: what happens in the step, as a short label for a chart cell: a verb with the key detail, at most 6 words. Keep temperatures and times. "melt", "whisk until pale", "simmer 10 min", "bake 180°C 25–30 min".
 - One action per step. Split a method step that does two things to different ingredients; leave out steps that change nothing ("set aside").
 - Ingredients added to finish or serve ("to garnish", "to serve") go into the step where they are added, often the last.
 
-setup: steps that use no ingredient, as short labels: "Preheat oven to 200°C", "Grease a 20cm tin". [] if there are none.
+setup: steps that use no ingredient from the list, as short labels: "Preheat oven to 200°C", "Line a 20cm tin". [] if there are none.
 
 Before you answer, check: each I number is in the inputs once in the whole chart, and each name a step makes, except the last, is in the inputs of exactly one later step, and it is the step whose result really goes in there.
 
