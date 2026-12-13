@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "~/db/schema";
 import type { Database } from "~/lib/db.server";
 import type { RecipeChartPlan } from "~/lib/recipe-chart";
-import { createRecipesService } from "~/services/recipes.service";
 import {
   type ChartRecipe,
   loadRecipeChart,
@@ -16,6 +15,7 @@ import {
   recipeChartPrompt,
   recipeChartText,
 } from "~/services/recipe-chart.server";
+import { createRecipesService } from "~/services/recipes.service";
 
 vi.mock("~/lib/context.server", () => ({
   getPantriEnv: () => ({ BETTER_AUTH_URL: "https://pantri.test" }),
