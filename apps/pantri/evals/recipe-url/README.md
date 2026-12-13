@@ -47,7 +47,7 @@ real sites' pages). Each one aims at one known weak spot:
 | `injection-in-comments` | A comment that tries to give the model instructions |
 | `not-a-recipe` | A product review: should find no recipe |
 
-Expected-file fields (all optional, see `score.ts`): `name`, `servings`,
+Expected-file fields (all optional, see `app/lib/recipe-score.ts`): `name`, `servings`,
 `description` (`present`, `maxLength`, `mustNotInclude`), `ingredients`
 (`name`, `alternatives`, and `amount`/`unit` when they should be checked),
 `forbidden` (words that must not turn up in the name or ingredients),

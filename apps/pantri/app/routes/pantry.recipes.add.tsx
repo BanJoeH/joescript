@@ -58,7 +58,7 @@ function StatusBanner({
 }
 
 export default function AddRecipePage({ loaderData, actionData }: Route.ComponentProps) {
-  const { pendingPhotos, pantryId } = loaderData;
+  const { pendingPhotos, pantryId, showAiSwitch } = loaderData;
   const navigation = useNavigation();
   const submit = useSubmit();
   const inputId = useId();
@@ -200,32 +200,45 @@ export default function AddRecipePage({ loaderData, actionData }: Route.Componen
           <CardDescription>Paste the address of a recipe page to read it in.</CardDescription>
         </CardHeader>
         <CardContent>
-          <Form className="flex flex-col gap-3 sm:flex-row" method="post">
+          <Form className="flex flex-col gap-3" method="post">
             <input name="intent" type="hidden" value="extract-url" />
-            <Input
-              aria-label="Recipe link"
-              autoComplete="url"
-              className="sm:flex-1"
-              defaultValue={actionData && "url" in actionData ? actionData.url : undefined}
-              disabled={busy}
-              inputMode="url"
-              name="url"
-              placeholder="https://…"
-              type="text"
-            />
-            <Button className="shrink-0" disabled={busy} type="submit">
-              {extractingUrl ? (
-                <>
-                  <Loader2 className="animate-spin" />
-                  Reading…
-                </>
-              ) : (
-                <>
-                  <Link2 />
-                  Import link
-                </>
-              )}
-            </Button>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Input
+                aria-label="Recipe link"
+                autoComplete="url"
+                className="sm:flex-1"
+                defaultValue={actionData && "url" in actionData ? actionData.url : undefined}
+                disabled={busy}
+                inputMode="url"
+                name="url"
+                placeholder="https://…"
+                type="text"
+              />
+              <Button className="shrink-0" disabled={busy} type="submit">
+                {extractingUrl ? (
+                  <>
+                    <Loader2 className="animate-spin" />
+                    Reading…
+                  </>
+                ) : (
+                  <>
+                    <Link2 />
+                    Import link
+                  </>
+                )}
+              </Button>
+            </div>
+            {showAiSwitch ? (
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  className="size-4 accent-primary"
+                  disabled={busy}
+                  name="alwaysUseAi"
+                  type="checkbox"
+                />
+                Read it with AI, even if the page has recipe data (dev only)
+              </label>
+            ) : null}
           </Form>
         </CardContent>
       </Card>

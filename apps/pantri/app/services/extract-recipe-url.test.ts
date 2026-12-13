@@ -166,3 +166,74 @@ describe("extractRecipeFromUrl AI fallback", () => {
     ]);
   });
 });
+
+describe("extractRecipeFromUrl with alwaysUseAi (pantri-dev)", () => {
+  const jsonLdPage = `<html><body>
+    ${BBC_STYLE_HTML}
+    <h1>Quick chickpea dhal</h1>
+    <p>${"A cosy, quick weeknight dhal with chickpeas and coconut. ".repeat(3)}</p>
+  </body></html>`;
+  const fetchJsonLd = () =>
+    vi.fn<RecipePageFetch>(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ "Content-Type": "text/html" }),
+      arrayBuffer: async () => new TextEncoder().encode(jsonLdPage).buffer,
+    }));
+  const aiReturning = (reply: unknown) =>
+    vi.fn(async () => ({ choices: [{ message: { content: JSON.stringify(reply) } }] }));
+
+  it("imports the AI's version even when the page has JSON-LD, and charges for it", async () => {
+    const run = aiReturning({
+      name: "Quick chickpea dhal (AI)",
+      description: null,
+      servings: 4,
+      ingredients: [{ name: "garlic", amount: 3, unit: "clove", notes: null }],
+      steps: ["Cook it."],
+    });
+    const beforeAi = vi.fn(async () => {});
+
+    const { recipe } = await extractRecipeFromUrl({
+      url: "https://example.com/dhal",
+      fetch: fetchJsonLd(),
+      ai: { run } as unknown as Ai,
+      beforeAi,
+      alwaysUseAi: true,
+    });
+
+    expect(recipe.name).toBe("Quick chickpea dhal (AI)");
+    expect(beforeAi).toHaveBeenCalledOnce();
+    const [, inputs] = run.mock.calls[0] as unknown as [
+      string,
+      { messages: Array<{ content: string }> },
+    ];
+    // The answer key must not leak into what the model reads.
+    expect(inputs.messages[1].content).not.toContain("recipeIngredient");
+  });
+
+  it("falls back to the JSON-LD version when the AI fails or quota runs out", async () => {
+    const failing = vi.fn(async () => {
+      throw new Error("model down");
+    });
+    const failed = await extractRecipeFromUrl({
+      url: "https://example.com/dhal",
+      fetch: fetchJsonLd(),
+      ai: { run: failing } as unknown as Ai,
+      alwaysUseAi: true,
+    });
+    expect(failed.recipe.name).toBe("Quick chickpea dhal");
+
+    const run = vi.fn();
+    const refused = await extractRecipeFromUrl({
+      url: "https://example.com/dhal",
+      fetch: fetchJsonLd(),
+      ai: { run } as unknown as Ai,
+      beforeAi: async () => {
+        throw new Error("quota");
+      },
+      alwaysUseAi: true,
+    });
+    expect(refused.recipe.name).toBe("Quick chickpea dhal");
+    expect(run).not.toHaveBeenCalled();
+  });
+});
