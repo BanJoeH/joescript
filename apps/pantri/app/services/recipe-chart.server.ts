@@ -5,6 +5,7 @@ import type { Database } from "~/lib/db.server";
 import { layoutRecipeChart, type RecipeChartPlan } from "~/lib/recipe-chart";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 import { formatIngredientLabel } from "~/lib/units";
+import { AiQuotaError } from "~/services/ai-quota.server";
 import {
   extractJsonObject,
   type RecipeTextPrompt,
@@ -235,4 +236,26 @@ export async function makeRecipeChart(options: {
     steps: plan.steps.length,
   });
   return plan;
+}
+
+/**
+ * Draws a recipe's chart after the recipe is saved, off the request (the caller hands
+ * this to waitUntil). An unchanged recipe keeps its chart at no cost. Never rejects:
+ * a recipe that can't be charted, a spent AI budget or a model failure is only logged,
+ * and the List / Chart switch on the recipe can still try again.
+ */
+export async function drawRecipeChartAfterSave(
+  options: Parameters<typeof makeRecipeChart>[0],
+): Promise<void> {
+  const { recipe, recipeId } = options;
+  if (recipe.ingredients.length === 0 || recipe.steps.length === 0) return;
+  try {
+    await makeRecipeChart(options);
+  } catch (error) {
+    if (error instanceof RecipeChartError || error instanceof AiQuotaError) {
+      console.info("[pantri:chart] background skipped", { recipeId, reason: error.message });
+      return;
+    }
+    console.error("[pantri:chart] background failed", { recipeId }, error);
+  }
 }

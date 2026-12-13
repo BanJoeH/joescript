@@ -78,6 +78,8 @@ type RecipeFormProps = {
    * being closed or reloaded (Android drops background tabs), until it's saved.
    */
   draftKey?: string;
+  /** Shows "Draw a chart after saving" (pantri-dev only, while charts are behind a flag). */
+  chartToggle?: boolean;
 };
 
 export function RecipeForm({ defaultValues, draftKey, ...props }: RecipeFormProps) {
@@ -185,6 +187,7 @@ function RecipeFormFields({
   error,
   importLinkAction,
   books = [],
+  chartToggle = false,
   notice,
   onSubmit,
   onValuesChange,
@@ -603,6 +606,21 @@ function RecipeFormFields({
           </div>
         </CardContent>
       </Card>
+
+      {chartToggle ? (
+        <label className="flex cursor-pointer items-start gap-2 text-sm text-muted-foreground">
+          <input
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+            defaultChecked
+            name="drawChart"
+            type="checkbox"
+            value="1"
+          />
+          <span>
+            Draw the recipe chart after saving, so it's ready when you switch to Chart (dev only).
+          </span>
+        </label>
+      ) : null}
 
       <input name="ingredientsJson" type="hidden" value={JSON.stringify(cleanIngredients)} />
       <input name="stepsJson" type="hidden" value={JSON.stringify(cleanSteps)} />
