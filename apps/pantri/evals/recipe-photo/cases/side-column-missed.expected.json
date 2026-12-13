@@ -1,0 +1,23 @@
+{
+  "about": "The page copy skipped a side column holding the ingredient list but kept two handwritten lines; the ingredient reading has the list, but lost the amount on one handwritten line. Ingredients come from the ingredient reading, the smoked paprika amount from the page copy, and nothing twice.",
+  "name": "Honey mustard chicken thighs",
+  "servings": 4,
+  "description": { "present": true, "maxLength": 250 },
+  "ingredients": [
+    {
+      "name": "chicken thighs",
+      "amount": 8,
+      "alternatives": ["skin-on chicken thighs", "chicken thigh"]
+    },
+    { "name": "baby potatoes", "amount": 600, "unit": "g", "alternatives": ["baby potato"] },
+    { "name": "runny honey", "amount": 3, "unit": "tbsp", "alternatives": ["honey"] },
+    { "name": "wholegrain mustard", "amount": 2, "unit": "tbsp" },
+    { "name": "lemon", "amount": 1, "alternatives": ["lemon juice"] },
+    { "name": "thyme", "amount": 4, "unit": "sprig" },
+    { "name": "sea salt", "amount": null, "alternatives": ["salt"] },
+    { "name": "black pepper", "amount": null, "alternatives": ["pepper"] },
+    { "name": "smoked paprika", "amount": 1, "unit": "tsp" },
+    { "name": "parmesan", "amount": 2, "unit": "tbsp", "alternatives": ["grated parmesan"] }
+  ],
+  "steps": { "min": 3, "max": 3 }
+}
