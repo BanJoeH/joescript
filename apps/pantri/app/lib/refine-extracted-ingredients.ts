@@ -55,6 +55,8 @@ const KNOWN_UNITS = new Set([
   "tins",
   "can",
   "cans",
+  "jar",
+  "jars",
   "pinch",
   "pinches",
   "slice",
@@ -91,6 +93,7 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
     if (trimmed === "cloves") return "clove";
     if (trimmed === "tins") return "tin";
     if (trimmed === "cans") return "can";
+    if (trimmed === "jars") return "jar";
     if (trimmed === "pinches") return "pinch";
     if (trimmed === "slices") return "slice";
     if (trimmed === "sprigs") return "sprig";
@@ -103,8 +106,15 @@ export function cleanExtractedUnit(unit: string | null | undefined): string | nu
   return null;
 }
 
+// The unit must end the word ("1 large egg" has no unit) and may carry a full stop ("1 lb.").
 const LEADING_UNIT_RE =
-  /^(tablespoons?|teaspoons?|tbsp\.?|tsp\.?|cups?|pounds?|lbs?\.?|ounces?|oz\.?|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|slices?|sprigs?|sticks?)\b\s*/i;
+  /^(tablespoons?|teaspoons?|tbsp|tsp|cups?|pounds?|lbs?|ounces?|oz|grams?|g|kg|ml|l|liters?|litres?|cloves?|tins?|cans?|jars?|bunch(?:es)?|handfuls?|pinch(?:es)?|dash(?:es)?|slices?|sprigs?|sticks?)(?![a-z])\.?\s*/i;
+
+/** A size in brackets straight after the amount: "1 (15-ounce) can beans". */
+const LEADING_SIZE_RE = /^\(([^()]*)\)\s*/;
+
+/** Asides in brackets, including one that is never closed. */
+const BRACKETED_RE = /\s*\(([^()]*)(?:\)|$)/g;
 
 const METRIC_CAN_RE = /^(\d+(?:\.\d+)?)\s*(g|kg|ml|l)\s+(?:can|cans|tin|tins)\s+(?:of\s+)?(.+)$/i;
 
@@ -200,6 +210,13 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
     rest = rest.slice(amountMatch[0].length).trim();
   }
 
+  let sizeNote: string | undefined;
+  const sizeMatch = rest.match(LEADING_SIZE_RE);
+  if (sizeMatch) {
+    sizeNote = sizeMatch[1].trim() || undefined;
+    rest = rest.slice(sizeMatch[0].length).trim();
+  }
+
   let unit: string | null = null;
   const unitMatch = rest.match(LEADING_UNIT_RE);
   if (unitMatch) {
@@ -211,7 +228,7 @@ export function parseIngredientLine(line: string): RecipeIngredient | null {
 
   if (!rest) return null;
 
-  const refined = refineOneIngredient({ name: rest, amount, unit, notes: undefined });
+  const refined = refineOneIngredient({ name: rest, amount, unit, notes: sizeNote });
   return refined[0] ?? null;
 }
 
@@ -292,6 +309,23 @@ function refineOneIngredient(ingredient: RecipeIngredient): RecipeIngredient[] {
   let notes = ingredient.notes?.trim() || undefined;
   const amount = ingredient.amount;
   let unit = cleanExtractedUnit(ingredient.unit);
+
+  const asides: string[] = [];
+  const withoutAsides = name
+    .replace(BRACKETED_RE, (_, inner: string) => {
+      if (inner.trim()) asides.push(inner.trim());
+      return " ";
+    })
+    .replace(/^[\s.,;:]+|[\s,;:]+$/g, "")
+    .replace(/\s+/g, " ");
+  if (withoutAsides && withoutAsides !== name) {
+    return refineOneIngredient({
+      name: withoutAsides,
+      amount,
+      unit,
+      notes: joinNotes(notes, ...asides),
+    });
+  }
 
   const suffixPrep = name.match(PREP_SUFFIX_RE);
   if (suffixPrep) {

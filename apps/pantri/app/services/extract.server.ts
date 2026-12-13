@@ -935,6 +935,10 @@ export async function extractRecipeFromUrl(options: {
   logExtract("url:fetched", { sourceUrl, htmlChars: html.length });
 
   const jsonLd = pickBestJsonLdRecipe(html);
+  if (jsonLd) {
+    // The lines as the site wrote them, so a bad parse can be traced from the logs.
+    logExtract("url:json-ld-raw", { ingredients: jsonLd.ingredients });
+  }
   if (jsonLd && jsonLdRecipeLooksComplete(jsonLd)) {
     const recipe = jsonLdToExtracted(jsonLd);
     logExtract("url:json-ld", summarizeRecipe(recipe));

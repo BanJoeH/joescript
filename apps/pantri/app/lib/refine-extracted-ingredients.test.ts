@@ -185,3 +185,60 @@ describe("coerceVisionIngredient keeps the model's unit", () => {
     });
   });
 });
+
+describe("ingredient lines from recipe sites", () => {
+  it("reads a unit written with a full stop", () => {
+    expect(parseIngredientLine("1 lb. ground turkey")).toEqual({
+      name: "ground turkey",
+      amount: 1,
+      unit: "lb",
+      notes: undefined,
+    });
+    expect(parseIngredientLine("2 tbsp. olive oil")).toMatchObject({
+      name: "olive oil",
+      amount: 2,
+      unit: "tbsp",
+    });
+  });
+
+  it("does not read the start of a word as a unit", () => {
+    expect(parseIngredientLine("1 large egg")).toMatchObject({ name: "large egg", unit: null });
+    expect(parseIngredientLine("2 garlic cloves")).toMatchObject({ name: "garlic", unit: "clove" });
+  });
+
+  it("moves an aside in brackets into notes", () => {
+    expect(
+      parseIngredientLine(
+        "1 lb. ground turkey (I used 93/7 ground turkey – ground chicken also works)",
+      ),
+    ).toEqual({
+      name: "ground turkey",
+      amount: 1,
+      unit: "lb",
+      notes: "i used 93/7 ground turkey – ground chicken also works",
+    });
+    expect(parseIngredientLine("2 cloves garlic (minced)")).toEqual({
+      name: "garlic",
+      amount: 2,
+      unit: "clove",
+      notes: "minced",
+    });
+  });
+
+  it("copes with a bracket that is never closed", () => {
+    expect(parseIngredientLine("1 jar tomato sauce (like a marinara")).toMatchObject({
+      name: "tomato sauce",
+      unit: "jar",
+      notes: "like a marinara",
+    });
+  });
+
+  it("reads a can size in brackets before the unit", () => {
+    expect(parseIngredientLine("1 (15-ounce) can kidney beans, drained and rinsed")).toEqual({
+      name: "kidney beans",
+      amount: 1,
+      unit: "can",
+      notes: "15-ounce; drained and rinsed",
+    });
+  });
+});
