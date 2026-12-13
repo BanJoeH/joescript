@@ -89,16 +89,17 @@ describe("layoutRecipeChart", () => {
     });
     expect(layout).not.toBeNull();
     if (!layout) return;
-    // I3 was never used: it joins the final step, as does nothing else.
-    expect(layout.ingredientOrder).toEqual([2, 0, 1]);
+    // S1 goes to its last use (garnish), so fry keeps only I2. I3 was never
+    // used: it joins the final step, along with fry, the other loose end.
+    expect(layout.ingredientOrder).toEqual([1, 2, 0]);
     expect(describeCells(layout.cells)).toEqual([
-      "0,0 1x1 I3",
-      "0,1 1x1 blank",
-      "0,2 3x1 step:fry",
-      "1,0 1x1 I1",
-      "1,1 1x1 step:chop",
-      "2,0 1x1 I2",
-      "2,1 1x1 blank",
+      "0,0 1x1 I2",
+      "0,1 1x1 step:fry",
+      "0,2 3x1 step:garnish",
+      "1,0 1x1 I3",
+      "1,1 1x1 blank",
+      "2,0 1x1 I1",
+      "2,1 1x1 step:chop",
     ]);
   });
 
