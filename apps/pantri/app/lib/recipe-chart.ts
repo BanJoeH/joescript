@@ -47,13 +47,23 @@ const STEP_REF = /^S(\d+)$/i;
 /**
  * Build the tree a plan describes, repairing what a model gets wrong:
  * unknown or repeated references are dropped, steps that use nothing are
- * left out, and loose ends (unused ingredients, several final steps) are
+ * left out, an ingredient listed twice goes in at its first use and a step's
+ * result at its last ("steam over the rice", then "serve with the rice"), and loose ends (unused ingredients, several final steps) are
  * joined into the last step. Null when no step uses an ingredient.
  */
 function buildTree(ingredientCount: number, plan: RecipeChartPlan): ChartNode | null {
   const usedIngredients = new Set<number>();
   const usedSteps = new Set<number>();
   const steps: Array<ChartNode | null> = [];
+
+  const lastUse = new Map<number, number>();
+  plan.steps.forEach((step, stepIndex) => {
+    for (const raw of step.inputs) {
+      const earlier = STEP_REF.exec(raw.trim());
+      const index = earlier ? Number(earlier[1]) - 1 : -1;
+      if (index >= 0 && index < stepIndex) lastUse.set(index, stepIndex);
+    }
+  });
 
   plan.steps.forEach((step, stepIndex) => {
     const children: ChartNode[] = [];
@@ -72,7 +82,7 @@ function buildTree(ingredientCount: number, plan: RecipeChartPlan): ChartNode | 
       if (earlier) {
         const index = Number(earlier[1]) - 1;
         const node = index >= 0 && index < stepIndex ? steps[index] : null;
-        if (node && !usedSteps.has(index)) {
+        if (node && lastUse.get(index) === stepIndex && !usedSteps.has(index)) {
           usedSteps.add(index);
           children.push(node);
         }

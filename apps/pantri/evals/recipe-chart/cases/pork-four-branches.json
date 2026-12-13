@@ -1,0 +1,88 @@
+{
+  "name": "Orange-glazed pork with apple sauce",
+  "ingredients": [
+    {
+      "name": "green eating apples",
+      "amount": 2,
+      "unit": null
+    },
+    {
+      "name": "ginger",
+      "amount": 1,
+      "unit": "cm",
+      "notes": "piece"
+    },
+    {
+      "name": "natural yoghurt",
+      "amount": 2,
+      "unit": "tbsp"
+    },
+    {
+      "name": "small carrots",
+      "amount": 200,
+      "unit": "g"
+    },
+    {
+      "name": "tenderstem broccoli",
+      "amount": 200,
+      "unit": "g"
+    },
+    {
+      "name": "brown rice",
+      "amount": 150,
+      "unit": "g"
+    },
+    {
+      "name": "lean pork fillet",
+      "amount": 220,
+      "unit": "g"
+    },
+    {
+      "name": "nutmeg",
+      "amount": null,
+      "unit": null,
+      "notes": "whole, for grating"
+    },
+    {
+      "name": "fresh sage leaves",
+      "amount": 8,
+      "unit": null
+    },
+    {
+      "name": "olive oil",
+      "amount": 0.5,
+      "unit": "tbsp"
+    },
+    {
+      "name": "oranges",
+      "amount": 2,
+      "unit": null
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Cook the rice following the packet instructions."
+    },
+    {
+      "order": 2,
+      "text": "Core and roughly chop the apples, peel the ginger and put both in a small pan with a splash of water. Simmer for 10 minutes, then blend until smooth. Ripple the yoghurt through half of the sauce."
+    },
+    {
+      "order": 3,
+      "text": "Steam the carrots over the rice for 20 minutes, adding the broccoli for the last 5 minutes."
+    },
+    {
+      "order": 4,
+      "text": "Finely grate a little nutmeg over the pork, season and press the sage leaves onto it. Fry in the oil in a non-stick pan for 4 minutes on each side."
+    },
+    {
+      "order": 5,
+      "text": "Squeeze the orange juice into the pan, add the steamed carrots and let it bubble until sticky and glazed."
+    },
+    {
+      "order": 6,
+      "text": "Slice the pork and serve with the rice, greens, glazed carrots and both apple sauces."
+    }
+  ]
+}

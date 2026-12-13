@@ -92,6 +92,30 @@ describe("recipe chart prompt", () => {
     ).toEqual({ setup: ["Preheat"], steps: [{ inputs: ["I1"], action: "fry" }] });
     expect(parseRecipeChartPlan(null)).toEqual({ setup: [], steps: [] });
   });
+
+  it("turns the names of earlier steps into step numbers", () => {
+    expect(
+      parseRecipeChartPlan({
+        setup: [],
+        steps: [
+          { makes: "Apple sauce", inputs: ["I1", "I2"], action: "simmer, blend" },
+          { makes: "fried pork", inputs: ["I3", "dish"], action: "fry" },
+          // A name used twice: the first step keeps it.
+          { makes: "fried pork", inputs: ["I4"], action: "steam" },
+          { makes: "dish", inputs: [" fried  pork ", "apple sauce", "S3"], action: "serve" },
+        ],
+      }),
+    ).toEqual({
+      setup: [],
+      steps: [
+        { action: "simmer, blend", inputs: ["I1", "I2"] },
+        // "dish" is made later, so it isn't an earlier step: left as it is and dropped by the layout.
+        { action: "fry", inputs: ["I3", "dish"] },
+        { action: "steam", inputs: ["I4"] },
+        { action: "serve", inputs: ["S2", "S1", "S3"] },
+      ],
+    });
+  });
 });
 
 describe("makeRecipeChart", () => {
