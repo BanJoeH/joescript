@@ -28,7 +28,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     (photo) => photo.createdAt.getTime() >= cutoff,
   );
 
-  return { pendingPhotos, pantryId };
+  return { pendingPhotos, pantryId, showAiSwitch: aiSwitchEnabled() };
+}
+
+/** pantri-dev only: lets a URL import skip schema.org data and use the AI. */
+function aiSwitchEnabled(): boolean {
+  return getWorkerEnv().PANTRI_URL_IMPORT_AI_SWITCH === "1";
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -141,7 +146,8 @@ export async function action({ request, params }: Route.ActionArgs) {
         beforeAi: async () => {
           await consumeAiUnits(context.db, context.userId, 1);
         },
-        alwaysUseAi: env.PANTRI_URL_IMPORT_ALWAYS_AI === "1",
+        // The form field is ignored wherever the switch isn't offered.
+        alwaysUseAi: aiSwitchEnabled() && formData.get("alwaysUseAi") === "on",
       });
       const recipe = await pantri.recipes.create({
         name: extracted.name,
