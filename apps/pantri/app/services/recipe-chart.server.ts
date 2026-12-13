@@ -13,7 +13,7 @@ import {
 } from "~/services/extract.server";
 
 /** Bump when the prompt changes enough that saved charts should be made again. */
-export const CHART_PROMPT_VERSION = 3;
+export const CHART_PROMPT_VERSION = 4;
 
 /** Key order matches the shape in the prompt; strict schemas loop otherwise. */
 const RECIPE_CHART_JSON_SCHEMA = {
@@ -55,7 +55,7 @@ steps: in the order they happen.
 - A step that puts something made earlier onto or into something else ("rub the paste over the lamb", "pour the dressing over") lists both: the earlier step and the new ingredient.
 - Greasing or lining a tin, dish or pan with an ingredient ("oil a baking dish", "butter the tin") makes the greased tin or dish; the step that puts food into it lists it as an input.
 - action: what happens in the step, as a short label for a chart cell: a verb with the key detail, at most 6 words. Keep temperatures and times. "melt", "whisk until pale", "simmer 10 min", "bake 180°C 25–30 min".
-- One action per step. Split a method step that does two things to different ingredients; leave out steps that change nothing ("set aside").
+- One action per step. A method step that adds things in stages ("fry the onion for 5 min, add the garlic and chilli and cook 2 min, then stir in the tomatoes") is a chain of steps, one per stage, each taking the one before. Split a method step that does two things to different ingredients; leave out steps that change nothing ("set aside").
 - Ingredients added to finish or serve ("to garnish", "to serve") go into the step where they are added, often the last.
 
 setup: steps that use no ingredient from the list, as short labels: "Preheat oven to 200°C", "Line a 20cm tin". [] if there are none.
@@ -64,8 +64,8 @@ Before you answer, check: each I number is in the inputs once in the whole chart
 
 Use only what the method says. Don't add steps, times or temperatures that aren't there.
 
-Example. Ingredients I1 3 tbsp olive oil, I2 1 tbsp red wine vinegar, I3 1 tsp mustard, I4 200g green beans, I5 2 shallots (sliced). Method: Boil the beans for 4 minutes and drain. Whisk the oil, vinegar and mustard. Toss the beans with the dressing and shallots.
-{"setup": [], "steps": [{"makes": "beans", "inputs": ["I4"], "action": "boil 4 min, drain"}, {"makes": "dressing", "inputs": ["I1", "I2", "I3"], "action": "whisk"}, {"makes": "salad", "inputs": ["beans", "dressing", "I5"], "action": "toss"}]}
+Example. Ingredients I1 3 tbsp olive oil, I2 1 tbsp red wine vinegar, I3 1 tsp mustard, I4 200g green beans, I5 2 shallots (sliced). Method: Boil the beans for 4 minutes and drain. Fry the shallots in the oil for 3 minutes, then add the vinegar and mustard and bubble for 1 minute. Toss the beans with the warm dressing.
+{"setup": [], "steps": [{"makes": "beans", "inputs": ["I4"], "action": "boil 4 min, drain"}, {"makes": "fried shallots", "inputs": ["I1", "I5"], "action": "fry 3 min"}, {"makes": "warm dressing", "inputs": ["fried shallots", "I2", "I3"], "action": "bubble 1 min"}, {"makes": "salad", "inputs": ["beans", "warm dressing"], "action": "toss"}]}
 
 If the recipe has no method, return {"setup": [], "steps": []}.`;
 
