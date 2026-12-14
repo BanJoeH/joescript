@@ -10,8 +10,8 @@ import type { RecipeChartPlan } from "~/lib/recipe-chart";
 import { AiQuotaError } from "~/services/ai-quota.server";
 import {
   type ChartRecipe,
+  findSharedRecipeChart,
   loadRecipeChart,
-  loadSharedRecipeChart,
   makeRecipeChart,
   parseRecipeChartPlan,
   RecipeChartError,
@@ -248,7 +248,7 @@ describe("redrawRecipeChartIfCharted", () => {
   });
 });
 
-describe("loadSharedRecipeChart", () => {
+describe("findSharedRecipeChart", () => {
   const TOKEN = "shareTokenAbcdef1234";
 
   it("serves the shared recipe's chart only while it matches what was shared", async () => {
@@ -256,7 +256,7 @@ describe("loadSharedRecipeChart", () => {
       .update(schema.recipes)
       .set({ shareToken: TOKEN })
       .where(eq(schema.recipes.id, recipeId));
-    expect(await loadSharedRecipeChart(db, TOKEN, TOAST)).toBeNull();
+    expect(await (await findSharedRecipeChart(db, TOKEN))(TOAST)).toBeNull();
 
     await makeRecipeChart({
       db,
@@ -264,16 +264,16 @@ describe("loadSharedRecipeChart", () => {
       recipeId,
       recipe: TOAST,
     });
-    expect(await loadSharedRecipeChart(db, TOKEN, TOAST)).toEqual(PLAN);
+    expect(await (await findSharedRecipeChart(db, TOKEN))(TOAST)).toEqual(PLAN);
 
     const edited = { ...TOAST, steps: [...TOAST.steps, { order: 3, text: "Eat warm." }] };
-    expect(await loadSharedRecipeChart(db, TOKEN, edited)).toBeNull();
-    expect(await loadSharedRecipeChart(db, "someOtherToken12345", TOAST)).toBeNull();
+    expect(await (await findSharedRecipeChart(db, TOKEN))(edited)).toBeNull();
+    expect(await (await findSharedRecipeChart(db, "someOtherToken12345"))(TOAST)).toBeNull();
 
     await db
       .update(schema.recipes)
       .set({ deletedAt: new Date() })
       .where(eq(schema.recipes.id, recipeId));
-    expect(await loadSharedRecipeChart(db, TOKEN, TOAST)).toBeNull();
+    expect(await (await findSharedRecipeChart(db, TOKEN))(TOAST)).toBeNull();
   });
 });

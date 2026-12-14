@@ -1,6 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
-import { type ReactNode, Suspense, useId, useMemo, useRef, useState } from "react";
-import { Await } from "react-router";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 
 import { KeepScreenOnToggle } from "~/components/keep-screen-on-toggle";
 import { Link } from "~/components/link";
@@ -464,8 +463,6 @@ function RecipeDescription({ text }: { text: string }) {
 
 /** The recipe's method as a chart, offered beside the list (see `RecipeChart`). */
 export type CookViewChart = {
-  /** Resolves to whether the chart switch is offered; it shows once it resolves true. */
-  enabled: Promise<boolean>;
   /** The chart for these (scaled) ingredients, or its loading or error state. */
   render: (ingredients: RecipeIngredient[]) => ReactNode;
   /** Called when the person switches to the chart, e.g. to make one. */
@@ -577,22 +574,15 @@ export function RecipeCookView({
               Steps
             </h2>
             <div className="flex flex-wrap items-center justify-end gap-2">
+              {/* Part of the first render, not streamed in, so it never moves the page. */}
               {chart ? (
-                <Suspense fallback={null}>
-                  <Await errorElement={null} resolve={chart.enabled}>
-                    {(enabled) =>
-                      enabled ? (
-                        <CookViewSwitch
-                          mode={mode}
-                          onChange={(next) => {
-                            setMode(next);
-                            if (next === "chart") chart.onShow();
-                          }}
-                        />
-                      ) : null
-                    }
-                  </Await>
-                </Suspense>
+                <CookViewSwitch
+                  mode={mode}
+                  onChange={(next) => {
+                    setMode(next);
+                    if (next === "chart") chart.onShow();
+                  }}
+                />
               ) : null}
               <KeepScreenOnToggle labelled />
               {/* The chart sizes its own text to fit. */}

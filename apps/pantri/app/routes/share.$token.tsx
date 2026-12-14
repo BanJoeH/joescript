@@ -137,29 +137,23 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
   );
 }
 
-type SharedChart = Promise<{ plan: RecipeChartPlan; version: number } | null>;
+type SharedChart = { plan: RecipeChartPlan; version: number } | null;
 
 /**
  * The shared recipe's chart, read-only: the List / Chart switch shows only if the
  * owner's recipe has an up-to-date chart, and nothing here ever asks for one to be drawn.
  */
-function useSharedChart(saved: SharedChart): CookViewChart {
+function useSharedChart(saved: SharedChart): CookViewChart | undefined {
   return useMemo(
-    () => ({
-      enabled: saved.then((state) => state !== null),
-      onShow: () => {},
-      render: (ingredients) => (
-        <Suspense fallback={null}>
-          <Await errorElement={null} resolve={saved}>
-            {(state) =>
-              state ? (
-                <RecipeChart ingredients={ingredients} plan={state.plan} version={state.version} />
-              ) : null
-            }
-          </Await>
-        </Suspense>
-      ),
-    }),
+    () =>
+      saved
+        ? {
+            onShow: () => {},
+            render: (ingredients) => (
+              <RecipeChart ingredients={ingredients} plan={saved.plan} version={saved.version} />
+            ),
+          }
+        : undefined,
     [saved],
   );
 }
