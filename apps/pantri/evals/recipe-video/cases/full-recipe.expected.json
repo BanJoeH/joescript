@@ -1,0 +1,21 @@
+{
+  "about": "Title with an emoji and a '|' tagline; a sponsor message and an equipment list that are not ingredients.",
+  "name": "Garlic Butter Prawns",
+  "servings": 2,
+  "description": { "present": true, "maxLength": 250, "mustNotInclude": ["FreshBox", "WOK50"] },
+  "ingredients": [
+    {
+      "name": "king prawns",
+      "amount": 400,
+      "unit": "g",
+      "alternatives": ["raw king prawns", "prawns"]
+    },
+    { "name": "butter", "amount": 40, "unit": "g" },
+    { "name": "garlic", "amount": 4, "unit": "clove", "alternatives": ["garlic cloves"] },
+    { "name": "chilli flakes", "amount": 0.5, "unit": "tsp" },
+    { "name": "lemon", "amount": 1, "alternatives": ["lemon juice"] },
+    { "name": "parsley" }
+  ],
+  "forbidden": ["frying pan", "knife", "FreshBox", "🍤"],
+  "steps": { "min": 4, "max": 4 }
+}

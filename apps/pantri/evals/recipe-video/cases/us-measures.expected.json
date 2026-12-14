@@ -1,0 +1,26 @@
+{
+  "about": "Cup measures, 'Dry:'/'Wet:' headings that are not ingredients, and a one-paragraph method. \"Grandma's\" is part of the dish's name; the tagline after \"|\" is not.",
+  "name": "Grandma's Buttermilk Pancakes",
+  "ingredients": [
+    {
+      "name": "all-purpose flour",
+      "amount": 2,
+      "unit": "cup",
+      "alternatives": ["flour", "plain flour"]
+    },
+    { "name": "sugar", "amount": 2, "unit": "tbsp" },
+    { "name": "baking powder", "amount": 2, "unit": "tsp" },
+    {
+      "name": "baking soda",
+      "amount": 0.5,
+      "unit": "tsp",
+      "alternatives": ["bicarbonate of soda"]
+    },
+    { "name": "salt", "amount": 0.5, "unit": "tsp" },
+    { "name": "buttermilk", "amount": 2, "unit": "cup" },
+    { "name": "eggs", "amount": 2, "alternatives": ["egg", "large eggs"] },
+    { "name": "butter", "amount": 3, "unit": "tbsp", "alternatives": ["melted butter"] }
+  ],
+  "forbidden": ["Dry", "Wet", "Fluffy"],
+  "steps": { "min": 1, "max": 5 }
+}

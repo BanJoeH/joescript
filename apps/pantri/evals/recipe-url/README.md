@@ -1,6 +1,6 @@
 # Recipe import evals
 
-Checks how well the text model turns text into a recipe, for two imports:
+Checks how well the text model turns text into a recipe, for three imports:
 
 - **URL** (`pnpm eval:url`): the AI fallback in `extractRecipeFromUrl`, the
   path taken when a page has no usable schema.org data. Cases are in
@@ -10,6 +10,10 @@ Checks how well the text model turns text into a recipe, for two imports:
   photo. Cases are in `../recipe-photo/cases/`: transcripts in the shape
   Moondream writes (see "Photo cases" below). The photo itself, and how well
   Moondream reads it, is not tested here.
+- **Video** (`pnpm eval:video`): the AI step of a YouTube import, which
+  reads the recipe written in a video's title and description. Cases are in
+  `../recipe-video/cases/`: invented descriptions in the shape `videoText`
+  writes. Linked recipe pages and the YouTube API are not tested here.
 
 Run them before and after changing a prompt or `TEXT_MODEL` in
 `app/services/extract.server.ts`.

@@ -17,3 +17,7 @@ BETTER_AUTH_SECRET=
 BETTER_AUTH_URL=http://localhost:5173
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
+# Optional: YouTube Data API v3 key (Google Cloud console → APIs & Services →
+# Credentials; restrict it to the YouTube Data API v3). Without it, YouTube
+# links can't be imported.
+YOUTUBE_API_KEY=

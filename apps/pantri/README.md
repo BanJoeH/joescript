@@ -59,6 +59,7 @@ pnpm dev:pantri          # from repo root
 | `BETTER_AUTH_URL` | yes — local origin, e.g. `http://localhost:5173` |
 | `GOOGLE_CLIENT_ID` | yes |
 | `GOOGLE_CLIENT_SECRET` | yes |
+| `YOUTUBE_API_KEY` | no — YouTube Data API v3 key; without it, YouTube links can't be imported |
 
 ### Google OAuth redirect URIs
 

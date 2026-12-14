@@ -148,6 +148,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         },
         // The form field is ignored wherever the switch isn't offered.
         alwaysUseAi: aiSwitchEnabled() && formData.get("alwaysUseAi") === "on",
+        youtubeApiKey: getPantriEnv().YOUTUBE_API_KEY,
       });
       const recipe = await pantri.recipes.create({
         name: extracted.name,

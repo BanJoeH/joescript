@@ -22,11 +22,13 @@ import {
   TEXT_MODEL,
   transcriptRecipePrompt,
   urlRecipePrompt,
+  videoRecipePrompt,
 } from "~/services/extract.server";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const URL_CASES = join(HERE, "cases");
 const PHOTO_CASES = join(HERE, "../recipe-photo/cases");
+const VIDEO_CASES = join(HERE, "../recipe-video/cases");
 const RESULTS_DIR = join(HERE, "results");
 
 /**
@@ -52,6 +54,7 @@ const PROMPTS: Record<
     build: (transcript, ingredientReading) => photoRecipePrompt(transcript, ingredientReading),
   },
   transcript: { cases: PHOTO_CASES, build: (transcript) => transcriptRecipePrompt(transcript) },
+  video: { cases: VIDEO_CASES, build: videoRecipePrompt },
 };
 
 /** `ingredientReading` is Moondream's second reading of a photo, from `<id>.ingredients.txt`. */
