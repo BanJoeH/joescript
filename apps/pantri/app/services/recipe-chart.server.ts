@@ -5,6 +5,7 @@ import type { Database } from "~/lib/db.server";
 import { layoutRecipeChart, type RecipeChartPlan } from "~/lib/recipe-chart";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 import { formatIngredientLabel } from "~/lib/units";
+import { AiQuotaError } from "~/services/ai-quota.server";
 import {
   extractJsonObject,
   type RecipeTextPrompt,
@@ -235,4 +236,34 @@ export async function makeRecipeChart(options: {
     steps: plan.steps.length,
   });
   return plan;
+}
+
+/**
+ * After a recipe is edited, redraws its chart, but only if it already had one: the
+ * recipes someone charts stay up to date, and the ones nobody charts cost nothing
+ * (they're drawn the first time someone switches to Chart). An unchanged recipe keeps
+ * its chart at no cost. Run off the request (the caller hands this to waitUntil), so it
+ * never rejects: a recipe that can't be charted, a spent AI budget or a model failure
+ * is only logged, and switching to Chart tries again.
+ */
+export async function redrawRecipeChartIfCharted(
+  options: Parameters<typeof makeRecipeChart>[0],
+): Promise<void> {
+  const { db, recipe, recipeId } = options;
+  try {
+    const [existing] = await db
+      .select({ recipeId: recipeCharts.recipeId })
+      .from(recipeCharts)
+      .where(eq(recipeCharts.recipeId, recipeId))
+      .limit(1);
+    if (!existing) return;
+    if (recipe.ingredients.length === 0 || recipe.steps.length === 0) return;
+    await makeRecipeChart(options);
+  } catch (error) {
+    if (error instanceof RecipeChartError || error instanceof AiQuotaError) {
+      console.info("[pantri:chart] redraw skipped", { recipeId, reason: error.message });
+      return;
+    }
+    console.error("[pantri:chart] redraw failed", { recipeId }, error);
+  }
 }

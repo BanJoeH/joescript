@@ -6,6 +6,7 @@ import { pantryPath } from "~/lib/pantry-path";
 import { parseRecipeIngredients, parseRecipeSteps } from "~/lib/recipe-schema";
 import { requirePantriService } from "~/services";
 import { notifyPantryMutation } from "~/services/realtime.server";
+import { redrawChartAfterEdit } from "~/services/recipe-chart-background.server";
 
 import type { Route } from "./+types/pantry.recipes.$recipeId.edit";
 
@@ -54,7 +55,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   try {
     const servingsRaw = getOptionalString(formData, "servings");
-    await pantri.recipes.update(params.recipeId, {
+    const recipe = await pantri.recipes.update(params.recipeId, {
       name: getString(formData, "name"),
       description: getOptionalString(formData, "description"),
       link: getOptionalString(formData, "link"),
@@ -66,6 +67,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       ),
       steps: parseRecipeSteps(JSON.parse(getString(formData, "stepsJson") || "[]")),
     });
+    // A chart the recipe already has is redrawn in the background to match the edit.
+    redrawChartAfterEdit({ db: context.db, userId: context.userId, recipe });
     const shoppingCopyCount = await pantri.shopping.countBySourceRecipe(params.recipeId);
     await notifyPantryMutation(context, getWorkerEnv());
 

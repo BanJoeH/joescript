@@ -12,16 +12,9 @@ import {
   makeRecipeChart,
   RecipeChartError,
 } from "~/services/recipe-chart.server";
+import { recipeChartsEnabled } from "~/services/recipe-chart-background.server";
 
 import type { Route } from "./+types/pantry.recipes.$recipeId";
-
-/**
- * pantri-dev only (PANTRI_RECIPE_CHARTS in wrangler.jsonc): the List / Chart
- * switch on a recipe. Off in production until charts are released.
- */
-function recipeChartsEnabled(): boolean {
-  return getWorkerEnv().PANTRI_RECIPE_CHARTS === "1";
-}
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { pantri, pantryId, context } = await requirePantriService(
