@@ -1,10 +1,15 @@
 import { ArrowRight, BookPlus } from "lucide-react";
-import { Suspense, useCallback } from "react";
+import { Suspense, useCallback, useMemo } from "react";
 import { Await, Form } from "react-router";
 
 import { Link } from "~/components/link";
 import { PantriBrand } from "~/components/pantri-brand";
-import { type CookViewRecipe, RecipeCookView } from "~/components/recipes/recipe-cook-view";
+import { RecipeChart } from "~/components/recipes/recipe-chart";
+import {
+  type CookViewChart,
+  type CookViewRecipe,
+  RecipeCookView,
+} from "~/components/recipes/recipe-cook-view";
 import { RecipeCoverImage } from "~/components/recipes/recipe-cover";
 import { OriginalRecipeLabel } from "~/components/recipes/recipe-original-photos";
 import { Button } from "~/components/ui/button";
@@ -12,6 +17,7 @@ import { Label } from "~/components/ui/label";
 import { Select } from "~/components/ui/select";
 import { capitalizeFirst } from "~/lib/display-case";
 import { pantryPath } from "~/lib/pantry-path";
+import type { RecipeChartPlan } from "~/lib/recipe-chart";
 import {
   SHARE_OG_IMAGE_HEIGHT,
   SHARE_OG_IMAGE_WIDTH,
@@ -81,6 +87,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function SharedRecipePage({ loaderData, actionData }: Route.ComponentProps) {
   const { recipe, coverUrl, token, save } = loaderData;
   const cookRecipe = toCookRecipe(token, recipe);
+  const chart = useSharedChart(loaderData.chart);
   const sharePath = `/r/${token}`;
 
   return (
@@ -106,6 +113,7 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
               <OriginalRecipeLabel book={recipe.book} link={recipe.link} page={recipe.page} />
             ) : undefined
           }
+          chart={chart}
           recipe={cookRecipe}
         />
       </main>
@@ -126,6 +134,33 @@ export default function SharedRecipePage({ loaderData, actionData }: Route.Compo
         </Await>
       </Suspense>
     </>
+  );
+}
+
+type SharedChart = Promise<{ plan: RecipeChartPlan; version: number } | null>;
+
+/**
+ * The shared recipe's chart, read-only: the List / Chart switch shows only if the
+ * owner's recipe has an up-to-date chart, and nothing here ever asks for one to be drawn.
+ */
+function useSharedChart(saved: SharedChart): CookViewChart {
+  return useMemo(
+    () => ({
+      enabled: saved.then((state) => state !== null),
+      onShow: () => {},
+      render: (ingredients) => (
+        <Suspense fallback={null}>
+          <Await errorElement={null} resolve={saved}>
+            {(state) =>
+              state ? (
+                <RecipeChart ingredients={ingredients} plan={state.plan} version={state.version} />
+              ) : null
+            }
+          </Await>
+        </Suspense>
+      ),
+    }),
+    [saved],
   );
 }
 

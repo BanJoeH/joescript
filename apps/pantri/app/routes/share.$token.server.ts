@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { redirect } from "react-router";
 
 import { getPantriEnv, getWorkerEnv } from "~/lib/context.server";
+import { createDb } from "~/lib/db.server";
 import { getString } from "~/lib/forms.server";
 import { pantryPath } from "~/lib/pantry-path";
 import {
@@ -16,6 +17,8 @@ import { getOptionalPantriSession } from "~/lib/session.server";
 import { requirePantriService } from "~/services";
 import { getFavoritePantryId, listPantriesForUser } from "~/services/pantries.service";
 import { notifyPantryMutation } from "~/services/realtime.server";
+import { CHART_PROMPT_VERSION, loadSharedRecipeChart } from "~/services/recipe-chart.server";
+import { recipeChartsEnabled } from "~/services/recipe-chart-background.server";
 import { findRecipeByShareTokenForUser } from "~/services/recipe-share-lookup.server";
 
 import type { Route } from "./+types/share.$token";
@@ -50,6 +53,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const { coverKey, ...recipe } = shared;
   const coverUrl = coverKey ? shareCoverPath(params.token, recipe.updatedAt) : null;
 
+  // The recipe's chart, if it has an up-to-date one (pantri-dev only for now). It streams
+  // in: the Chart switch shows once it arrives.
+  const chart = recipeChartsEnabled()
+    ? loadSharedRecipeChart(createDb(getPantriEnv()), params.token, recipe).then(
+        (plan) => (plan ? { plan, version: CHART_PROMPT_VERSION } : null),
+        (error) => {
+          console.error("[pantri:chart] shared load failed", error);
+          return null;
+        },
+      )
+    : Promise.resolve(null);
+
   const baseUrl = env.BETTER_AUTH_URL.replace(/\/+$/, "");
 
   return {
@@ -59,6 +74,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     url: buildShareUrl(baseUrl, params.token),
     imageUrl: buildShareOgImageUrl(baseUrl, params.token, recipe.updatedAt),
     save,
+    chart,
   };
 }
 

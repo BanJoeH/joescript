@@ -1,4 +1,5 @@
 import { createClient } from "@libsql/client";
+import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +11,7 @@ import { AiQuotaError } from "~/services/ai-quota.server";
 import {
   type ChartRecipe,
   loadRecipeChart,
+  loadSharedRecipeChart,
   makeRecipeChart,
   parseRecipeChartPlan,
   RecipeChartError,
@@ -243,5 +245,35 @@ describe("redrawRecipeChartIfCharted", () => {
     expect(await loadRecipeChart(db, recipeId, TOAST)).toEqual(PLAN);
     info.mockRestore();
     error.mockRestore();
+  });
+});
+
+describe("loadSharedRecipeChart", () => {
+  const TOKEN = "shareTokenAbcdef1234";
+
+  it("serves the shared recipe's chart only while it matches what was shared", async () => {
+    await db
+      .update(schema.recipes)
+      .set({ shareToken: TOKEN })
+      .where(eq(schema.recipes.id, recipeId));
+    expect(await loadSharedRecipeChart(db, TOKEN, TOAST)).toBeNull();
+
+    await makeRecipeChart({
+      db,
+      ai: { run: fakeAi(PLAN) } as unknown as Ai,
+      recipeId,
+      recipe: TOAST,
+    });
+    expect(await loadSharedRecipeChart(db, TOKEN, TOAST)).toEqual(PLAN);
+
+    const edited = { ...TOAST, steps: [...TOAST.steps, { order: 3, text: "Eat warm." }] };
+    expect(await loadSharedRecipeChart(db, TOKEN, edited)).toBeNull();
+    expect(await loadSharedRecipeChart(db, "someOtherToken12345", TOAST)).toBeNull();
+
+    await db
+      .update(schema.recipes)
+      .set({ deletedAt: new Date() })
+      .where(eq(schema.recipes.id, recipeId));
+    expect(await loadSharedRecipeChart(db, TOKEN, TOAST)).toBeNull();
   });
 });

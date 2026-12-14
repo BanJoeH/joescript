@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
-import { recipeCharts } from "~/db/schema";
+import { recipeCharts, recipes } from "~/db/schema";
 import type { Database } from "~/lib/db.server";
 import { layoutRecipeChart, type RecipeChartPlan } from "~/lib/recipe-chart";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
@@ -177,6 +177,24 @@ export async function loadRecipeChart(
   } catch {
     return null;
   }
+}
+
+/**
+ * The chart of a shared recipe, for its public page: the shared recipe's saved chart,
+ * if it matches what was shared. Never draws one: people viewing a share don't spend
+ * the owner's AI budget, so a recipe nobody has charted shows no chart.
+ */
+export async function loadSharedRecipeChart(
+  db: Database,
+  token: string,
+  recipe: ChartRecipe,
+): Promise<RecipeChartPlan | null> {
+  const [row] = await db
+    .select({ id: recipes.id })
+    .from(recipes)
+    .where(and(eq(recipes.shareToken, token), isNull(recipes.deletedAt)))
+    .limit(1);
+  return row ? loadRecipeChart(db, row.id, recipe) : null;
 }
 
 /**
