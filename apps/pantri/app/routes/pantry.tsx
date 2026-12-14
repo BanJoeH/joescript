@@ -10,6 +10,7 @@ import {
 } from "~/lib/offline/layout-snapshot";
 import { prefetchShoppingOfflineShells } from "~/lib/offline/register-sw";
 import { requirePantriService } from "~/services";
+import { recipeChartsEnabled } from "~/services/recipe-chart-background.server";
 
 import type { Route } from "./+types/pantry";
 
@@ -25,6 +26,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     pantryId,
     pantryName,
     pantries: userPantries,
+    // Here rather than on the recipe page, so every recipe (even one shown at once from
+    // the home page's copy) knows before its first render whether to offer the chart.
+    recipeCharts: recipeChartsEnabled(),
   };
 }
 
@@ -54,6 +58,7 @@ export async function clientLoader({
       pantryId: data.pantryId,
       pantryName: data.pantryName,
       pantries: data.pantries.map((pantry) => ({ id: pantry.id, name: pantry.name })),
+      recipeCharts: data.recipeCharts,
     };
     try {
       await writePantryLayoutSnapshot(layout);

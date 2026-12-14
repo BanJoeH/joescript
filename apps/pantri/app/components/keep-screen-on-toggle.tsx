@@ -10,7 +10,9 @@ import { cn } from "~/lib/utils";
  */
 export function KeepScreenOnToggle({ labelled = false }: { labelled?: boolean }) {
   const wakeLock = useWakeLock();
-  if (!wakeLock.supported) return null;
+  // Drawn before the browser is known (most have the API), so it doesn't pop in; gone
+  // only where the API is missing.
+  if (wakeLock.supported === false) return null;
   const on = wakeLock.enabled;
 
   return (
@@ -28,6 +30,7 @@ export function KeepScreenOnToggle({ labelled = false }: { labelled?: boolean })
             ? "border-border bg-card text-muted-foreground hover:text-foreground"
             : "border-input text-foreground hover:bg-accent",
       )}
+      disabled={wakeLock.supported !== true}
       onClick={() => wakeLock.setEnabled(!on)}
       title={labelled ? undefined : on ? "Screen stays on" : "Keep screen on"}
       type="button"

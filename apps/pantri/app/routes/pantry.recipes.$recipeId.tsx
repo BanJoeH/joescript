@@ -6,6 +6,7 @@ import {
   useFetcher,
   useLocation,
   useNavigate,
+  useRouteLoaderData,
 } from "react-router";
 
 import { BackLink } from "~/components/back-header";
@@ -39,6 +40,7 @@ import { countShoppingCopiesByRecipe, shoppingCopiesLabel } from "~/lib/shopping
 import { cn } from "~/lib/utils";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
+import type { Route as PantryRoute } from "./+types/pantry";
 import type { Route } from "./+types/pantry.recipes.$recipeId";
 
 export { action, loader } from "./pantry.recipes.$recipeId.server";
@@ -136,6 +138,10 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   const { toast } = useToast();
   const back = recipeBackLink(location.state, pantryId);
   const chart = useRecipeChart(loaderData.chart, pantryPath(pantryId, `recipes/${recipe.id}`));
+  // From the pantry layout, so it's known on the first render: the switch never pops in.
+  const chartsEnabled =
+    useRouteLoaderData<PantryRoute.ComponentProps["loaderData"]>("routes/pantry")?.recipeCharts ===
+    true;
   const [deleteOpen, setDeleteOpen] = useState(false);
   const pinFetcher = useFetcher<{ pinned?: boolean; error?: string }>();
   const pendingPinned = pinFetcher.formData?.get("pinned");
@@ -261,7 +267,7 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
           </Suspense>
         }
         recipe={recipe}
-        chart={chart}
+        chart={chartsEnabled ? chart : undefined}
       />
     </div>
   );
@@ -280,12 +286,10 @@ type ChartFetcherData = { chart?: RecipeChartPlan; chartVersion?: number; chartE
  */
 function useRecipeChart(saved: SavedChart, recipePath: string): CookViewChart {
   const fetcher = useFetcher<ChartFetcherData>({ key: `recipe-chart:${recipePath}` });
-  const enabled = useMemo(() => saved.then((state) => state !== null), [saved]);
   const make = () =>
     fetcher.submit({ intent: "make-chart" }, { method: "post", action: recipePath });
 
   return {
-    enabled,
     onShow: () => {
       if (fetcher.data?.chart || fetcher.state !== "idle") return;
       saved.then(

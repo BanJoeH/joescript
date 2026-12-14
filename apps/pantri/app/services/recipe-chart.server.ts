@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
-import { recipeCharts } from "~/db/schema";
+import { recipeCharts, recipes } from "~/db/schema";
 import type { Database } from "~/lib/db.server";
 import { layoutRecipeChart, type RecipeChartPlan } from "~/lib/recipe-chart";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
@@ -160,6 +160,21 @@ export async function recipeChartSourceKey(recipe: ChartRecipe): Promise<string>
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+type SavedChartRow = { sourceKey: string; plan: string };
+
+/** A saved chart's plan, if it was drawn from this version of the recipe. */
+async function currentPlan(
+  row: SavedChartRow | undefined,
+  recipe: ChartRecipe,
+): Promise<RecipeChartPlan | null> {
+  if (!row || row.sourceKey !== (await recipeChartSourceKey(recipe))) return null;
+  try {
+    return parseRecipeChartPlan(JSON.parse(row.plan));
+  } catch {
+    return null;
+  }
+}
+
 /** The saved chart plan for a recipe, or null if there is none or the recipe has changed. */
 export async function loadRecipeChart(
   db: Database,
@@ -171,12 +186,27 @@ export async function loadRecipeChart(
     .from(recipeCharts)
     .where(eq(recipeCharts.recipeId, recipeId))
     .limit(1);
-  if (!row || row.sourceKey !== (await recipeChartSourceKey(recipe))) return null;
-  try {
-    return parseRecipeChartPlan(JSON.parse(row.plan));
-  } catch {
-    return null;
-  }
+  return currentPlan(row, recipe);
+}
+
+/**
+ * The chart of a shared recipe, for its public page, in two parts so the database
+ * lookup can start before the shared recipe has been read: this finds the shared
+ * recipe's saved chart, and the function it resolves to keeps it only if it matches
+ * what was shared. Never draws one: people viewing a share don't spend the owner's AI
+ * budget, so a recipe nobody has charted shows no chart.
+ */
+export async function findSharedRecipeChart(
+  db: Database,
+  token: string,
+): Promise<(recipe: ChartRecipe) => Promise<RecipeChartPlan | null>> {
+  const [row] = await db
+    .select({ sourceKey: recipeCharts.sourceKey, plan: recipeCharts.plan })
+    .from(recipes)
+    .innerJoin(recipeCharts, eq(recipeCharts.recipeId, recipes.id))
+    .where(and(eq(recipes.shareToken, token), isNull(recipes.deletedAt)))
+    .limit(1);
+  return (recipe) => currentPlan(row, recipe);
 }
 
 /**
