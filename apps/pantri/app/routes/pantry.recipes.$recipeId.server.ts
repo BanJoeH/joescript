@@ -4,10 +4,11 @@ import { getPantriEnv, getWorkerEnv } from "~/lib/context.server";
 import { getString } from "~/lib/forms.server";
 import { pantryPath } from "~/lib/pantry-path";
 import { requirePantriService } from "~/services";
-import { AiQuotaError, consumeAiUnits } from "~/services/ai-quota.server";
+import { AiQuotaError } from "~/services/ai-quota.server";
 import { notifyPantryMutation } from "~/services/realtime.server";
 import {
   CHART_PROMPT_VERSION,
+  chartAiBudget,
   loadRecipeChart,
   makeRecipeChart,
   RecipeChartError,
@@ -81,9 +82,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         ai: getWorkerEnv().AI,
         recipeId: recipe.id,
         recipe,
-        beforeAi: async () => {
-          await consumeAiUnits(context.db, context.userId, 1);
-        },
+        ...chartAiBudget(context.db, context.userId),
       });
       return { chart: plan, chartVersion: CHART_PROMPT_VERSION };
     } catch (error) {

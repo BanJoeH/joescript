@@ -56,10 +56,18 @@ export const recipeCharts = sqliteTable("recipe_charts", {
   recipeId: text("recipe_id")
     .primaryKey()
     .references(() => recipes.id, { onDelete: "cascade" }),
+  /** Empty, with an empty plan, while the recipe's first chart is being drawn. */
   sourceKey: text("source_key").notNull(),
-  /** RecipeChartPlan as JSON. */
+  /** RecipeChartPlan as JSON; empty until the first chart is saved. */
   plan: text("plan").notNull(),
   createdAt: createdAtColumn(),
+  /**
+   * Set while a chart for this source key is being drawn, so a second request for the
+   * same chart (a double tap, or opening a chart while an edit redraws it) waits for it
+   * instead of asking the model again. See makeRecipeChart.
+   */
+  pendingKey: text("pending_key"),
+  pendingSince: integer("pending_since", { mode: "timestamp_ms" }),
 });
 
 export const shoppingRecipes = sqliteTable("shopping_recipes", {

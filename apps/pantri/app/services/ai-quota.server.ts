@@ -66,3 +66,21 @@ export async function getAiUnitsUsed(db: Database, userId: string, now?: Date): 
 
   return row?.units ?? 0;
 }
+
+/**
+ * Give back units charged by `consumeAiUnits` for work that failed, so a failed AI call
+ * doesn't use up the day's budget. `now` is when they were charged: a refund after
+ * midnight goes back to the day that paid. Never takes the count below zero.
+ */
+export async function refundAiUnits(
+  db: Database,
+  userId: string,
+  cost: number,
+  options: { now?: Date } = {},
+): Promise<void> {
+  const units = Math.max(1, Math.ceil(cost));
+  await db
+    .update(aiUsageDaily)
+    .set({ units: sql`max(${aiUsageDaily.units} - ${units}, 0)`, updatedAt: new Date() })
+    .where(and(eq(aiUsageDaily.userId, userId), eq(aiUsageDaily.day, utcDay(options.now))));
+}

@@ -10,6 +10,7 @@ import {
   consumeAiUnits,
   DAILY_AI_UNITS,
   getAiUnitsUsed,
+  refundAiUnits,
   utcDay,
 } from "~/services/ai-quota.server";
 
@@ -85,5 +86,20 @@ describe("consumeAiUnits", () => {
     );
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(10);
     expect(await getAiUnitsUsed(db, USER_ID, DAY_1)).toBe(10);
+  });
+});
+
+describe("refundAiUnits", () => {
+  it("gives units back to the day that paid, never below zero", async () => {
+    await consumeAiUnits(db, USER_ID, 2, { now: DAY_1 });
+    await consumeAiUnits(db, USER_ID, 1, { now: DAY_2 });
+
+    // Charged on day 1, refunded after midnight: day 1 gets it back.
+    await refundAiUnits(db, USER_ID, 1, { now: DAY_1 });
+    expect(await getAiUnitsUsed(db, USER_ID, DAY_1)).toBe(1);
+    expect(await getAiUnitsUsed(db, USER_ID, DAY_2)).toBe(1);
+
+    await refundAiUnits(db, USER_ID, 5, { now: DAY_1 });
+    expect(await getAiUnitsUsed(db, USER_ID, DAY_1)).toBe(0);
   });
 });

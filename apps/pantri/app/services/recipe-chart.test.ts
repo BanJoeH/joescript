@@ -7,15 +7,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as schema from "~/db/schema";
 import type { Database } from "~/lib/db.server";
 import type { RecipeChartPlan } from "~/lib/recipe-chart";
-import { AiQuotaError } from "~/services/ai-quota.server";
+import { AiQuotaError, getAiUnitsUsed } from "~/services/ai-quota.server";
 import {
   type ChartRecipe,
+  chartAiBudget,
   findSharedRecipeChart,
   loadRecipeChart,
   makeRecipeChart,
   parseRecipeChartPlan,
   RecipeChartError,
   recipeChartPrompt,
+  recipeChartSourceKey,
   recipeChartText,
   redrawRecipeChartIfCharted,
 } from "~/services/recipe-chart.server";
@@ -122,6 +124,44 @@ describe("recipe chart prompt", () => {
   });
 });
 
+describe("parseRecipeChartPlan, a name made again", () => {
+  it("hands the name on when a step refines what it takes in", () => {
+    expect(
+      parseRecipeChartPlan({
+        setup: [],
+        steps: [
+          { makes: "sauce", inputs: ["I1", "I2"], action: "fry" },
+          { makes: "Sauce", inputs: ["sauce", "I3"], action: "simmer 10 min" },
+          { makes: "dish", inputs: ["sauce", "I4"], action: "toss" },
+        ],
+      }).steps.map((step) => step.inputs),
+    ).toEqual([
+      ["I1", "I2"],
+      ["S1", "I3"],
+      // The simmered sauce, not the fried one.
+      ["S2", "I4"],
+    ]);
+  });
+});
+
+/** An AI whose one reply waits until the test lets it go. */
+function heldAi(reply: unknown) {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const run = vi.fn(async () => {
+    await held;
+    return { choices: [{ message: { role: "assistant", content: JSON.stringify(reply) } }] };
+  });
+  return { ai: { run } as unknown as Ai, run, release };
+}
+
+const quickSleep = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
+
+/** Let pending promises and timers run. */
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 30));
+
 describe("makeRecipeChart", () => {
   it("makes a chart once, then serves the saved one until the recipe changes", async () => {
     const run = fakeAi(PLAN);
@@ -180,6 +220,150 @@ describe("makeRecipeChart", () => {
       }),
     ).rejects.toThrow("over quota");
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("makeRecipeChart, one draw at a time", () => {
+  it("draws once when the chart is asked for twice at the same time", async () => {
+    const { ai, run, release } = heldAi(PLAN);
+    const beforeAi = vi.fn(async () => {});
+    const options = { db, ai, recipeId, recipe: TOAST, beforeAi, sleep: quickSleep };
+
+    const first = makeRecipeChart(options);
+    const second = makeRecipeChart(options);
+    await settle();
+    release();
+
+    expect(await first).toEqual(PLAN);
+    expect(await second).toEqual(PLAN);
+    expect(run).toHaveBeenCalledOnce();
+    expect(beforeAi).toHaveBeenCalledOnce();
+  });
+
+  it("waits for an edit's redraw instead of drawing the edited recipe again", async () => {
+    await makeRecipeChart({
+      db,
+      ai: { run: fakeAi(PLAN) } as unknown as Ai,
+      recipeId,
+      recipe: TOAST,
+    });
+    const edited: ChartRecipe = { ...TOAST, steps: [...TOAST.steps, { order: 3, text: "Eat." }] };
+    const { ai, run, release } = heldAi(PLAN);
+
+    const redraw = redrawRecipeChartIfCharted({ db, ai, recipeId, recipe: edited });
+    await settle();
+    const opened = makeRecipeChart({ db, ai, recipeId, recipe: edited, sleep: quickSleep });
+    await settle();
+    release();
+
+    await redraw;
+    expect(await opened).toEqual(PLAN);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("takes over a claim whose draw died", async () => {
+    const key = await recipeChartSourceKey(TOAST);
+    await db.insert(schema.recipeCharts).values({
+      recipeId,
+      sourceKey: "",
+      plan: "",
+      pendingKey: key,
+      pendingSince: new Date(Date.now() - 10 * 60_000),
+    });
+    const run = fakeAi(PLAN);
+    expect(
+      await makeRecipeChart({ db, ai: { run } as unknown as Ai, recipeId, recipe: TOAST }),
+    ).toEqual(PLAN);
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("leaves nothing behind when a first chart fails, so the next try can draw", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = {
+      run: vi.fn(async () => {
+        throw new Error("model down");
+      }),
+    } as unknown as Ai;
+    await expect(
+      makeRecipeChart({ db, ai: broken, recipeId, recipe: TOAST }),
+    ).rejects.toBeInstanceOf(RecipeChartError);
+    expect(await db.select().from(schema.recipeCharts)).toEqual([]);
+    error.mockRestore();
+
+    // Refused by the quota: the claim is given up too.
+    await expect(
+      makeRecipeChart({
+        db,
+        ai: broken,
+        recipeId,
+        recipe: TOAST,
+        beforeAi: async () => {
+          throw new AiQuotaError();
+        },
+      }),
+    ).rejects.toBeInstanceOf(AiQuotaError);
+    expect(await db.select().from(schema.recipeCharts)).toEqual([]);
+
+    const run = fakeAi(PLAN);
+    expect(
+      await makeRecipeChart({ db, ai: { run } as unknown as Ai, recipeId, recipe: TOAST }),
+    ).toEqual(PLAN);
+  });
+
+  it("doesn't count a first chart that is still being drawn as a chart to redraw", async () => {
+    const { ai, run, release } = heldAi(PLAN);
+    const first = makeRecipeChart({ db, ai, recipeId, recipe: TOAST });
+    await settle();
+    const other = fakeAi(PLAN);
+    await redrawRecipeChartIfCharted({
+      db,
+      ai: { run: other } as unknown as Ai,
+      recipeId,
+      recipe: TOAST,
+    });
+    expect(other).not.toHaveBeenCalled();
+    release();
+    await first;
+    expect(run).toHaveBeenCalledOnce();
+  });
+});
+
+describe("chartAiBudget", () => {
+  it("charges a unit for a chart and gives it back when no chart comes of it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = {
+      run: vi.fn(async () => {
+        throw new Error("model down");
+      }),
+    } as unknown as Ai;
+    await expect(
+      makeRecipeChart({ db, ai: broken, recipeId, recipe: TOAST, ...chartAiBudget(db, "user-1") }),
+    ).rejects.toBeInstanceOf(RecipeChartError);
+    expect(await getAiUnitsUsed(db, "user-1")).toBe(0);
+
+    const unusable = { run: fakeAi({ setup: [], steps: [{ inputs: ["X9"], action: "?" }] }) };
+    await expect(
+      makeRecipeChart({
+        db,
+        ai: unusable as unknown as Ai,
+        recipeId,
+        recipe: TOAST,
+        ...chartAiBudget(db, "user-1"),
+      }),
+    ).rejects.toBeInstanceOf(RecipeChartError);
+    expect(await getAiUnitsUsed(db, "user-1")).toBe(0);
+
+    await makeRecipeChart({
+      db,
+      ai: { run: fakeAi(PLAN) } as unknown as Ai,
+      recipeId,
+      recipe: TOAST,
+      ...chartAiBudget(db, "user-1"),
+    });
+    expect(await getAiUnitsUsed(db, "user-1")).toBe(1);
+    warn.mockRestore();
+    error.mockRestore();
   });
 });
 
