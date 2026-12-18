@@ -76,6 +76,13 @@ jobs:
         if: env.CI_APPS == 'all' || contains(format(' {0} ', env.CI_APPS), ' pantri ')
         run: pnpm --filter @joescript/pantri test:e2e
 
+      # The real app against a local stand-in for Turso, with a seeded signed-in user
+      # (apps/pantri/e2e-app): two browser sessions as two devices.
+      - name: Pantri multi-device sync
+        if: env.CI_APPS == 'all' || contains(format(' {0} ', env.CI_APPS), ' pantri ')
+        timeout-minutes: 10
+        run: pnpm --filter @joescript/pantri test:e2e:app
+
       - name: Ledger signed-out smoke
         if: env.CI_APPS == 'all' || contains(format(' {0} ', env.CI_APPS), ' ledger ')
         run: pnpm --filter @joescript/ledger test:e2e
