@@ -1,0 +1,71 @@
+{
+  "name": "Harissa chicken traybake",
+  "ingredients": [
+    {
+      "name": "chicken thighs",
+      "amount": 8,
+      "unit": null,
+      "notes": "skin on"
+    },
+    {
+      "name": "harissa",
+      "amount": 2,
+      "unit": "tbsp"
+    },
+    {
+      "name": "olive oil",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "new potatoes",
+      "amount": 500,
+      "unit": "g",
+      "notes": "halved"
+    },
+    {
+      "name": "red onions",
+      "amount": 2,
+      "unit": null,
+      "notes": "cut into wedges"
+    },
+    {
+      "name": "lemon",
+      "amount": 1,
+      "unit": null
+    },
+    {
+      "name": "greek yoghurt",
+      "amount": 100,
+      "unit": "g"
+    },
+    {
+      "name": "mint",
+      "amount": null,
+      "unit": "handful",
+      "notes": "small, chopped"
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Heat the oven to 200C fan."
+    },
+    {
+      "order": 2,
+      "text": "Mix the harissa and oil and rub over the chicken."
+    },
+    {
+      "order": 3,
+      "text": "Put the potatoes and onions in a roasting tin, sit the chicken on top and roast for 40 minutes."
+    },
+    {
+      "order": 4,
+      "text": "Squeeze over the lemon and roast for 5 minutes more."
+    },
+    {
+      "order": 5,
+      "text": "Serve with the yoghurt and mint."
+    }
+  ]
+}

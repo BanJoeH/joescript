@@ -2,8 +2,10 @@ import { env } from "cloudflare:workers";
 import { redirect } from "react-router";
 
 import { getPantriEnv, getWorkerEnv } from "~/lib/context.server";
+import { createDb } from "~/lib/db.server";
 import { getString } from "~/lib/forms.server";
 import { pantryPath } from "~/lib/pantry-path";
+import type { RecipeChartPlan } from "~/lib/recipe-chart";
 import {
   buildShareOgImageUrl,
   buildShareUrl,
@@ -16,6 +18,12 @@ import { getOptionalPantriSession } from "~/lib/session.server";
 import { requirePantriService } from "~/services";
 import { getFavoritePantryId, listPantriesForUser } from "~/services/pantries.service";
 import { notifyPantryMutation } from "~/services/realtime.server";
+import {
+  CHART_PROMPT_VERSION,
+  type ChartRecipe,
+  findSharedRecipeChart,
+} from "~/services/recipe-chart.server";
+import { recipeChartsEnabled } from "~/services/recipe-chart-background.server";
 import { findRecipeByShareTokenForUser } from "~/services/recipe-share-lookup.server";
 
 import type { Route } from "./+types/share.$token";
@@ -42,6 +50,14 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const save = loadSaveOptions(request, params.token);
   save.catch(() => {});
 
+  // The recipe's chart (pantri-dev only for now), looked up alongside the shared recipe.
+  // The page waits for it, so the List / Chart switch is there from the first paint
+  // rather than popping in and moving the page.
+  const chartLookup = recipeChartsEnabled()
+    ? findSharedRecipeChart(createDb(getPantriEnv()), params.token)
+    : null;
+  chartLookup?.catch(() => {});
+
   const shared = await getSharedRecipe(env.RECIPE_SHARES, params.token);
   if (!shared) {
     throw new Response("Recipe not found", { status: 404 });
@@ -49,6 +65,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // The storage key stays on the server; the page gets the public photo path instead.
   const { coverKey, ...recipe } = shared;
   const coverUrl = coverKey ? shareCoverPath(params.token, recipe.updatedAt) : null;
+
+  const chart = await sharedChart(chartLookup, recipe);
 
   const baseUrl = env.BETTER_AUTH_URL.replace(/\/+$/, "");
 
@@ -59,7 +77,24 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     url: buildShareUrl(baseUrl, params.token),
     imageUrl: buildShareOgImageUrl(baseUrl, params.token, recipe.updatedAt),
     save,
+    chart,
   };
+}
+
+/** The shared recipe's chart, if it has one that matches what was shared; null otherwise. */
+async function sharedChart(
+  lookup: ReturnType<typeof findSharedRecipeChart> | null,
+  recipe: ChartRecipe,
+): Promise<{ plan: RecipeChartPlan; version: number } | null> {
+  if (!lookup) return null;
+  try {
+    const plan = await (await lookup)(recipe);
+    return plan ? { plan, version: CHART_PROMPT_VERSION } : null;
+  } catch (error) {
+    // The recipe still shows, without its chart.
+    console.error("[pantri:chart] shared load failed", error);
+    return null;
+  }
 }
 
 type SaveOptions = {

@@ -6,7 +6,6 @@ import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
 import {
   CLIENT_OUTBOX_DRAIN_FIELD,
-  mergeOddBits,
   mergeShoppingRecipes,
   mergeSortedSections,
   oddBitsFromAddFetchers,
@@ -178,73 +177,6 @@ describe("mergeShoppingRecipes", () => {
     const busy = shoppingBusyFromFetchers([]);
 
     expect(mergeShoppingRecipes(server, local, busy)[0]?.ingredients[0]?.purchased).toBe(false);
-  });
-});
-
-describe("mergeOddBits", () => {
-  it("preserves busy toggles from local", () => {
-    const server = [bit({ id: "ob1", name: "foil", purchased: false })];
-    const local = [
-      bit({ id: "ob1", name: "foil", purchased: true }),
-      bit({ id: "pending:1", name: "bags" }),
-    ];
-    const busy = shoppingBusyFromFetchers([
-      { formData: formData({ intent: "toggle-odd-bit", id: "ob1", purchased: "true" }) },
-    ]);
-
-    // pending:* must not be kept via localOnly — add fetchers/outbox own those rows.
-    expect(mergeOddBits(server, local, busy)).toEqual([
-      bit({ id: "ob1", name: "foil", purchased: true }),
-    ]);
-  });
-
-  it("keeps reconciled local-only bits until the loader includes them", () => {
-    const server = [bit({ id: "ob1", name: "foil" })];
-    const local = [bit({ id: "ob1", name: "foil" }), bit({ id: "ob2", name: "bags" })];
-    const busy = shoppingBusyFromFetchers([]);
-
-    expect(mergeOddBits(server, local, busy).map((row) => row.id)).toEqual(["ob1", "ob2"]);
-  });
-
-  it("does not keep stale pending:* ids from local or loader after the real row syncs", () => {
-    const server = [
-      bit({ id: "ob1", name: "foil" }),
-      bit({ id: "pending:1", name: "bags" }),
-      bit({ id: "ob2", name: "bags" }),
-    ];
-    const local = [
-      bit({ id: "ob1", name: "foil" }),
-      bit({ id: "pending:1", name: "bags" }),
-      bit({ id: "ob2", name: "bags" }),
-    ];
-    const busy = shoppingBusyFromFetchers([]);
-
-    expect(mergeOddBits(server, local, busy).map((row) => row.id)).toEqual(["ob1", "ob2"]);
-  });
-
-  it("hides odd bits with an in-flight remove", () => {
-    const server = [bit({ id: "ob1", name: "foil" }), bit({ id: "ob2", name: "bags" })];
-    const busy = shoppingBusyFromFetchers([
-      { formData: formData({ intent: "remove-odd-bit", id: "ob1" }) },
-    ]);
-
-    expect(mergeOddBits(server, server, busy).map((row) => row.id)).toEqual(["ob2"]);
-  });
-
-  it("keeps local purchased=false while clear-all is in flight", () => {
-    const server = [
-      bit({ id: "ob1", name: "foil", purchased: true }),
-      bit({ id: "ob2", name: "bags", purchased: true }),
-    ];
-    const local = [
-      bit({ id: "ob1", name: "foil", purchased: false }),
-      bit({ id: "ob2", name: "bags", purchased: false }),
-    ];
-    const busy = shoppingBusyFromFetchers([
-      { formData: formData({ intent: "clear-odd-bits-purchased" }) },
-    ]);
-
-    expect(mergeOddBits(server, local, busy)).toEqual(local);
   });
 });
 

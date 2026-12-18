@@ -401,7 +401,7 @@ function stripModelReasoning(text: string): string {
   return text.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
 }
 
-function extractJsonObject(text: string): unknown {
+export function extractJsonObject(text: string): unknown {
   const trimmed = stripModelReasoning(text);
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
   const candidate = fenced?.[1]?.trim() ?? trimmed;
@@ -834,7 +834,7 @@ function textFromChatResponse(response: unknown): string {
 /** "json": the prompt's schema when it has one, else plain JSON mode. "off": no response format. */
 type JsonMode = "json" | "off";
 
-async function runTextModel(
+export async function runTextModel(
   ai: Ai,
   prompt: RecipeTextPrompt,
   model: string,

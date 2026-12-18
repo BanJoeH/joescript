@@ -7,17 +7,17 @@ const recipesByPantry = new Map<string, RecipeRecord[]>();
 export type HomeShopping = { shoppingRecipes: ShoppingRecipeRecord[]; oddBits: OddBit[] };
 const shoppingByPantry = new Map<string, HomeShopping>();
 
-/** Keep the recipes tab stable while the shopping route skips loading recipes. */
+/**
+ * Remember the recipes the home loader returned, for a recipe opened from the home page.
+ * The loader always loads recipes, so an empty list is the pantry's real list (say, another
+ * device deleted the last recipe): it replaces the cached one rather than falling back to it.
+ */
 export function resolveHomeRecipes(
   pantryId: string,
   loaderRecipes: RecipeRecord[],
 ): RecipeRecord[] {
-  if (loaderRecipes.length > 0) {
-    recipesByPantry.set(pantryId, loaderRecipes);
-    return loaderRecipes;
-  }
-
-  return recipesByPantry.get(pantryId) ?? [];
+  recipesByPantry.set(pantryId, loaderRecipes);
+  return loaderRecipes;
 }
 
 /** The home page's menu, kept so a recipe opened from it can count its copies at once. */

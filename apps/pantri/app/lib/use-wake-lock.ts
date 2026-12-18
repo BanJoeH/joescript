@@ -22,15 +22,17 @@ function writePreference(on: boolean) {
  * "Keep screen on" with the Screen Wake Lock API. The choice is remembered across
  * visits. The browser drops the lock whenever the page is hidden, so it is asked
  * for again when the page comes back, and released when the component unmounts.
- * `supported` is false until mounted and where the API is missing.
+ * `supported` is null until mounted (the server can't tell), then whether the API is
+ * there: callers draw the control from the start so it doesn't pop in and move the page.
  */
 export function useWakeLock() {
-  const [supported, setSupported] = useState(false);
+  const [supported, setSupported] = useState<boolean | null>(null);
   const [enabled, setEnabledState] = useState(false);
 
   useEffect(() => {
-    if (!("wakeLock" in navigator)) return;
-    setSupported(true);
+    const available = "wakeLock" in navigator;
+    setSupported(available);
+    if (!available) return;
     setEnabledState(readPreference());
   }, []);
 

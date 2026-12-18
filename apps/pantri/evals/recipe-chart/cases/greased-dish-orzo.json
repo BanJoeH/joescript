@@ -1,0 +1,71 @@
+{
+  "name": "Baked ricotta and tomato orzo",
+  "ingredients": [
+    {
+      "name": "butter",
+      "amount": 10,
+      "unit": "g",
+      "notes": "for greasing the dish"
+    },
+    {
+      "name": "ricotta",
+      "amount": 250,
+      "unit": "g"
+    },
+    {
+      "name": "orzo",
+      "amount": 200,
+      "unit": "g"
+    },
+    {
+      "name": "passata",
+      "amount": 500,
+      "unit": "g"
+    },
+    {
+      "name": "vegetable stock",
+      "amount": 300,
+      "unit": "ml"
+    },
+    {
+      "name": "salt",
+      "amount": null,
+      "unit": null,
+      "notes": "to taste"
+    },
+    {
+      "name": "black pepper",
+      "amount": null,
+      "unit": null,
+      "notes": "to taste"
+    },
+    {
+      "name": "basil",
+      "amount": null,
+      "unit": null,
+      "notes": "to serve"
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Heat the oven to 200C."
+    },
+    {
+      "order": 2,
+      "text": "Butter a medium baking dish."
+    },
+    {
+      "order": 3,
+      "text": "Spoon the ricotta into the middle of the dish and scatter the orzo around it."
+    },
+    {
+      "order": 4,
+      "text": "Pour over the passata and stock and bake for 30 minutes."
+    },
+    {
+      "order": 5,
+      "text": "Stir well, season with salt and pepper and scatter over the basil."
+    }
+  ]
+}

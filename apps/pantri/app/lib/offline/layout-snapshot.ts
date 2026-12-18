@@ -30,6 +30,11 @@ export type PantryLayoutLoaderData = {
   pantryId: string;
   pantryName: string | null;
   pantries: Array<{ id: string; name: string }>;
+  /**
+   * pantri-dev only: recipe charts are switched on. Not kept offline: charts come
+   * from the server, so an offline copy offers no chart.
+   */
+  recipeCharts?: boolean;
 };
 
 function toIso(value: Date | string) {

@@ -1,0 +1,28 @@
+{
+  "name": "Mushroom spaghetti with walnut crumbs",
+  "ingredients": [
+    { "name": "panko breadcrumbs", "amount": 40, "unit": "g" },
+    { "name": "olive oil", "amount": 2, "unit": "tbsp" },
+    { "name": "walnuts", "amount": 30, "unit": "g", "notes": "chopped" },
+    { "name": "garlic", "amount": 4, "unit": "cloves" },
+    { "name": "chestnut mushrooms", "amount": 300, "unit": "g", "notes": "sliced" },
+    { "name": "chilli flakes", "amount": 0.5, "unit": "tsp" },
+    { "name": "passata", "amount": 400, "unit": "g" },
+    { "name": "spaghetti", "amount": 300, "unit": "g" },
+    { "name": "pecorino", "amount": 40, "unit": "g", "notes": "grated" }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Fry the panko in 1 tbsp of the oil with the walnuts and 2 cloves of grated garlic over a low heat until golden."
+    },
+    {
+      "order": 2,
+      "text": "Dry-fry the mushrooms in a hot pan for 2 minutes, then add the rest of the garlic, the chilli flakes and the rest of the oil and cook for 3 minutes. Stir in the passata and simmer for 10 minutes. Meanwhile, cook the spaghetti and drain."
+    },
+    {
+      "order": 3,
+      "text": "Toss the spaghetti with the sauce and half the pecorino, then top with the crumbs and the rest of the pecorino."
+    }
+  ]
+}

@@ -133,34 +133,6 @@ export function mergeShoppingRecipes(
     });
 }
 
-export function isPendingOddBitId(id: string) {
-  return id.startsWith("pending:");
-}
-
-export function mergeOddBits(server: OddBit[], local: OddBit[], busy: ShoppingBusySets): OddBit[] {
-  const localById = new Map(local.map((bit) => [bit.id, bit]));
-  const serverIds = new Set(server.map((bit) => bit.id));
-
-  // Drop client `pending:*` ids from loader/hydrate payloads — those rows are
-  // owned by add fetchers / outbox so they stay cancelable and do not stick
-  // around as uneditable ghosts after sync.
-  const mergedServer = server
-    .filter((bit) => !busy.oddBitRemoves.has(bit.id) && !isPendingOddBitId(bit.id))
-    .map((serverBit) => {
-      if (busy.oddBitClears || busy.oddBitIds.has(serverBit.id)) {
-        return localById.get(serverBit.id) ?? serverBit;
-      }
-      return serverBit;
-    });
-
-  const localOnly = local.filter(
-    (bit) =>
-      !serverIds.has(bit.id) && !busy.oddBitRemoves.has(bit.id) && !isPendingOddBitId(bit.id),
-  );
-
-  return [...mergedServer, ...localOnly];
-}
-
 /**
  * @deprecated Local-first shopping reads snapshot+outbox instead of add fetchers.
  * Kept for unit coverage of keyed add-fetcher parsing.
