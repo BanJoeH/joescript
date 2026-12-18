@@ -1,6 +1,8 @@
 import {
   isIngredientPurchasedProtected,
+  isOddBitAddProtected,
   isOddBitPurchasedProtected,
+  isShoppingRecipeAddProtected,
   purchasedProtectionFromOutbox,
 } from "~/lib/offline/purchased-protection";
 import type { OutboxEntry, SerializedShoppingRecipe, ShoppingSnapshot } from "~/lib/offline/types";
@@ -48,10 +50,12 @@ export function mergeServerSnapshotWithLocal(
     return { ...serverBit, purchased: localBit.purchased };
   });
 
-  // Keep local-only odd bits (e.g. undrained client-id adds already in base via fold,
-  // or adds still only local — server list shouldn't drop them if outbox empty after fold).
+  // Keep a local-only odd bit only while it's this device's own add that the server may not
+  // show yet (queued, or just drained). Anything else missing from the server was removed —
+  // maybe by another device — and keeping it would bring it back for good.
   for (const localBit of local.oddBits) {
     if (oddBits.some((bit) => bit.id === localBit.id)) continue;
+    if (!isOddBitAddProtected(protection, localBit.id)) continue;
     oddBits.push(localBit);
   }
 
@@ -89,9 +93,10 @@ export function mergeServerSnapshotWithLocal(
     return { ...serverRecipe, ingredients };
   });
 
-  // Keep local-only shopping recipes (undrained / just-folded client-id adds).
+  // Same for menu recipes: keep only this device's own undrained / just-folded adds.
   for (const localRecipe of local.shoppingRecipes) {
     if (shoppingRecipes.some((recipe) => recipe.id === localRecipe.id)) continue;
+    if (!isShoppingRecipeAddProtected(protection, localRecipe.id)) continue;
     shoppingRecipes.push(localRecipe);
   }
 
