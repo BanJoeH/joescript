@@ -9,6 +9,7 @@
     "typecheck": "pnpm run codegen && tsc -b",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:app": "playwright test -c playwright.app.config.ts",
     "eval:url": "tsx --tsconfig tsconfig.evals.json evals/recipe-url/run.ts",
     "eval:photo": "tsx --tsconfig tsconfig.evals.json evals/recipe-url/run.ts --prompt photo",
     "deploy": "pnpm run build && wrangler deploy",

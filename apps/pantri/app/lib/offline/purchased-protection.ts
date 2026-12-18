@@ -8,6 +8,11 @@ type Protection = {
   oddBitIds: Set<string>;
   ingredientNames: Set<string>;
   ingredientKeys: Set<string>;
+  /** Client ids of menu recipes / odd bits this device added and the server may not show yet. */
+  addedShoppingRecipeIds: Set<string>;
+  addedOddBitIds: Set<string>;
+  /** Canonical names this device moved to another aisle, that the server may not show yet. */
+  categoryNames: Set<string>;
   /** clear-odd-bits-purchased / clear-all — protect every purchased flag. */
   all: boolean;
 };
@@ -29,6 +34,24 @@ export function rememberFoldedPurchasedProtection(entry: OutboxEntry) {
 
 function addEntryToProtection(protection: Protection, entry: OutboxEntry) {
   const intent = entry.fields.intent ?? "";
+
+  if (intent === "add-from-recipe") {
+    const id = (entry.fields.id ?? "").trim();
+    if (id) protection.addedShoppingRecipeIds.add(id);
+    return;
+  }
+
+  if (intent === "add-odd-bit") {
+    const id = (entry.fields.id ?? entry.fields.clientPendingId ?? "").trim();
+    if (id) protection.addedOddBitIds.add(id);
+    return;
+  }
+
+  if (intent === "set-category") {
+    const name = (entry.fields.name ?? "").trim();
+    if (name) protection.categoryNames.add(getCanonicalIngredientName(name));
+    return;
+  }
 
   if (intent === "toggle-odd-bit") {
     const id = (entry.fields.id ?? "").trim();
@@ -67,6 +90,9 @@ export function purchasedProtectionFromOutbox(entries: OutboxEntry[]): Protectio
     oddBitIds: new Set(),
     ingredientNames: new Set(),
     ingredientKeys: new Set(),
+    addedShoppingRecipeIds: new Set(),
+    addedOddBitIds: new Set(),
+    categoryNames: new Set(),
     all: false,
   };
 
@@ -96,4 +122,17 @@ export function isIngredientPurchasedProtected(
   if (protection.ingredientKeys.has(`${input.recipeId}:${input.ingredientId}`)) return true;
   if (protection.ingredientKeys.has(`${input.recipeId}:*`)) return true;
   return protection.ingredientNames.has(getCanonicalIngredientName(input.name));
+}
+
+/** A local-only row this device added (queued, or synced moments ago) that a pull may not show yet. */
+export function isShoppingRecipeAddProtected(protection: Protection, shoppingRecipeId: string) {
+  return protection.addedShoppingRecipeIds.has(shoppingRecipeId);
+}
+
+export function isOddBitAddProtected(protection: Protection, oddBitId: string) {
+  return protection.addedOddBitIds.has(oddBitId);
+}
+
+export function isCategoryProtected(protection: Protection, canonicalName: string) {
+  return protection.categoryNames.has(canonicalName);
 }

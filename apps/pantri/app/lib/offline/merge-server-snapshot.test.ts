@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { getCanonicalIngredientName } from "~/lib/ingredient-name";
 import { mergeServerSnapshotWithLocal } from "~/lib/offline/merge-server-snapshot";
 import {
   rememberFoldedPurchasedProtection,
@@ -162,24 +163,79 @@ describe("mergeServerSnapshotWithLocal", () => {
     expect(repairs).toEqual([]);
   });
 
-  it("keeps local-only shopping recipes missing from the server pull", () => {
-    const localOnly = {
-      id: "local-sr",
-      pantryId: "p1",
-      sourceRecipeId: "src1",
-      name: "Pasta",
-      link: null,
-      servings: 2,
-      createdAt: "2020-01-01T00:00:00.000Z",
-      updatedAt: "2020-01-01T00:00:00.000Z",
-      ingredients: [{ id: "i1", name: "noodles", amount: 1, unit: null, purchased: false }],
-    };
+  const localOnly = {
+    id: "local-sr",
+    pantryId: "p1",
+    sourceRecipeId: "src1",
+    name: "Pasta",
+    link: null,
+    servings: 2,
+    createdAt: "2020-01-01T00:00:00.000Z",
+    updatedAt: "2020-01-01T00:00:00.000Z",
+    ingredients: [{ id: "i1", name: "noodles", amount: 1, unit: null, purchased: false }],
+  };
+  const localOnlyBit = { id: "local-ob", name: "foil", amount: null, unit: null, purchased: false };
+
+  it("drops menu recipes and odd bits the server no longer has (removed on another device)", () => {
     const { merged } = mergeServerSnapshotWithLocal(
       "p1",
-      snap({ shoppingRecipes: [] }),
-      snap({ shoppingRecipes: [localOnly] }),
+      snap({ shoppingRecipes: [], oddBits: [] }),
+      snap({ shoppingRecipes: [localOnly], oddBits: [localOnlyBit] }),
+      { pendingOutbox: [] },
+    );
+    expect(merged.shoppingRecipes).toEqual([]);
+    expect(merged.oddBits).toEqual([]);
+  });
+
+  it("keeps local-only adds still queued in the outbox", () => {
+    const { merged } = mergeServerSnapshotWithLocal(
+      "p1",
+      snap({ shoppingRecipes: [], oddBits: [] }),
+      snap({ shoppingRecipes: [localOnly], oddBits: [localOnlyBit] }),
+      {
+        pendingOutbox: [
+          pending({ intent: "add-from-recipe", id: "local-sr", recipeId: "src1", name: "Pasta" }),
+          pending({ intent: "add-odd-bit", id: "local-ob", name: "foil" }),
+        ],
+      },
+    );
+    expect(merged.shoppingRecipes.map((recipe) => recipe.id)).toEqual(["local-sr"]);
+    expect(merged.oddBits.map((bit) => bit.id)).toEqual(["local-ob"]);
+  });
+
+  it("keeps just-drained adds briefly so a stale pull can't hide them", () => {
+    rememberFoldedPurchasedProtection(
+      pending({ intent: "add-from-recipe", id: "local-sr", recipeId: "src1", name: "Pasta" }),
+    );
+    rememberFoldedPurchasedProtection(
+      pending({ intent: "add-odd-bit", id: "local-ob", name: "foil" }),
+    );
+    const { merged } = mergeServerSnapshotWithLocal(
+      "p1",
+      snap({ shoppingRecipes: [], oddBits: [] }),
+      snap({ shoppingRecipes: [localOnly], oddBits: [localOnlyBit] }),
       { pendingOutbox: [] },
     );
     expect(merged.shoppingRecipes.map((recipe) => recipe.id)).toEqual(["local-sr"]);
+    expect(merged.oddBits.map((bit) => bit.id)).toEqual(["local-ob"]);
+  });
+
+  it("takes aisle moves from another device, but keeps this device's own unsynced move", () => {
+    // Overrides are keyed by canonical name, as the server and the outbox write them.
+    const milk = getCanonicalIngredientName("Milk");
+    const eggs = getCanonicalIngredientName("Eggs");
+    const server = snap({ categoryOverrides: { [milk]: "Frozen", [eggs]: "Bakery" } });
+    const local = snap({ categoryOverrides: { [milk]: "Dairy & Eggs", [eggs]: "Dairy & Eggs" } });
+
+    expect(
+      mergeServerSnapshotWithLocal("p1", server, local, { pendingOutbox: [] }).merged
+        .categoryOverrides,
+    ).toEqual({ [milk]: "Frozen", [eggs]: "Bakery" });
+
+    expect(
+      mergeServerSnapshotWithLocal("p1", server, local, {
+        pendingOutbox: [pending({ intent: "set-category", name: "Eggs", section: "Dairy & Eggs" })],
+      }).merged.categoryOverrides,
+    ).toEqual({ [milk]: "Frozen", [eggs]: "Dairy & Eggs" });
   });
 });
