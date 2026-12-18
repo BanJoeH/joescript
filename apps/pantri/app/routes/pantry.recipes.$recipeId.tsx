@@ -1,11 +1,12 @@
 import { Camera, ImageOff, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   Await,
   type ShouldRevalidateFunctionArgs,
   useFetcher,
   useLocation,
   useNavigate,
+  useRevalidator,
   useRouteLoaderData,
 } from "react-router";
 
@@ -34,7 +35,7 @@ import { deserializeShoppingRecipes } from "~/lib/offline/types";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
 import { recipeBackLink } from "~/lib/recipe-back-link";
-import type { RecipeChartPlan } from "~/lib/recipe-chart";
+import { type RecipeChartPlan, sameRecipeChartSource } from "~/lib/recipe-chart";
 import type { OddBit, RecipeIngredient } from "~/lib/recipe-schema";
 import { countShoppingCopiesByRecipe, shoppingCopiesLabel } from "~/lib/shopping-copies";
 import { cn } from "~/lib/utils";
@@ -83,7 +84,17 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
       // Only the server has the original's photos.
       photos: handed(fromServer.then((data) => data.photos)),
       shopping: findHomeShopping(pantryId) ?? handed(fromServer.then((data) => data.shopping)),
-      chart: handed(fromServer.then((data) => data.chart)),
+      // The server's chart fits the server's copy of the recipe. Drawn with this copy's
+      // ingredients it would label the wrong ones if the two differ (changed on another
+      // device since the home page loaded): say so instead, and stop using this copy.
+      chart: handed(
+        fromServer.then(async (data) => {
+          const chart = await data.chart;
+          if (!chart || sameRecipeChartSource(cached, data.recipe)) return chart;
+          forgetHomeRecipe(pantryId, recipeId);
+          return { ...chart, plan: null, outdated: true };
+        }),
+      ),
     };
   }
 
@@ -273,7 +284,12 @@ export default function RecipeDetailPage({ loaderData }: Route.ComponentProps) {
   );
 }
 
-type SavedChart = Promise<{ plan: RecipeChartPlan | null; version: number } | null>;
+type SavedChart = Promise<{
+  plan: RecipeChartPlan | null;
+  version: number;
+  /** The page shows an older copy of the recipe than the chart was checked against. */
+  outdated?: boolean;
+} | null>;
 type ChartFetcherData = { chart?: RecipeChartPlan; chartVersion?: number; chartError?: string };
 
 /**
@@ -286,21 +302,33 @@ type ChartFetcherData = { chart?: RecipeChartPlan; chartVersion?: number; chartE
  */
 function useRecipeChart(saved: SavedChart, recipePath: string): CookViewChart {
   const fetcher = useFetcher<ChartFetcherData>({ key: `recipe-chart:${recipePath}` });
+  const revalidator = useRevalidator();
+  // The saved chart a draw was asked for. Switching to Chart again (Chart, List, Chart)
+  // before it has loaded mustn't ask again: each draw is an AI call. A new recipe or a
+  // reload brings a new promise.
+  const askedFor = useRef<SavedChart | null>(null);
   const make = () =>
     fetcher.submit({ intent: "make-chart" }, { method: "post", action: recipePath });
 
   return {
     onShow: () => {
-      if (fetcher.data?.chart || fetcher.state !== "idle") return;
+      if (fetcher.data?.chart || fetcher.state !== "idle" || askedFor.current === saved) return;
+      askedFor.current = saved;
       saved.then(
         (state) => {
-          if (state && !state.plan) make();
+          if (state && !state.plan && !state.outdated) make();
         },
         () => make(),
       );
     },
     render: (ingredients) => (
-      <RecipeChartPanel fetcher={fetcher} ingredients={ingredients} onRetry={make} saved={saved} />
+      <RecipeChartPanel
+        fetcher={fetcher}
+        ingredients={ingredients}
+        onReload={() => revalidator.revalidate()}
+        onRetry={make}
+        saved={saved}
+      />
     ),
   };
 }
@@ -310,11 +338,13 @@ function RecipeChartPanel({
   saved,
   fetcher,
   onRetry,
+  onReload,
 }: {
   ingredients: RecipeIngredient[];
   saved: SavedChart;
   fetcher: ReturnType<typeof useFetcher<ChartFetcherData>>;
   onRetry: () => void;
+  onReload: () => void;
 }) {
   const made = fetcher.data?.chart;
   if (made) {
@@ -333,7 +363,11 @@ function RecipeChartPanel({
         resolve={saved}
       >
         {(state) =>
-          state?.plan ? (
+          state?.outdated ? (
+            <ChartMessage actionLabel="Reload" onRetry={onReload}>
+              This recipe has changed since the page opened.
+            </ChartMessage>
+          ) : state?.plan ? (
             <RecipeChart ingredients={ingredients} plan={state.plan} version={state.version} />
           ) : (
             // Switching to Chart starts one; this is only seen if that didn't happen.

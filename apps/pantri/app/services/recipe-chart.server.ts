@@ -1,11 +1,11 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, or } from "drizzle-orm";
 
 import { recipeCharts, recipes } from "~/db/schema";
 import type { Database } from "~/lib/db.server";
-import { layoutRecipeChart, type RecipeChartPlan } from "~/lib/recipe-chart";
+import { layoutRecipeChart, type RecipeChartPlan, recipeChartSource } from "~/lib/recipe-chart";
 import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
 import { formatIngredientLabel } from "~/lib/units";
-import { AiQuotaError } from "~/services/ai-quota.server";
+import { AiQuotaError, consumeAiUnits, refundAiUnits } from "~/services/ai-quota.server";
 import {
   extractJsonObject,
   type RecipeTextPrompt,
@@ -102,6 +102,10 @@ const nameKey = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ")
  * The model names what each step makes and refers to earlier steps by those
  * names (numbers got crossed when several parts are made side by side); they
  * become "S1", "S2"… here, so saved plans and the layout only see numbers.
+ *
+ * A name made twice: a step that takes the name in and makes it again refines it
+ * ("sauce", then "reduce the sauce" making "sauce"), so later steps mean its result.
+ * Otherwise the model reused a name for something else, and the first step keeps it.
  */
 export function parseRecipeChartPlan(raw: unknown): RecipeChartPlan {
   const object = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
@@ -114,17 +118,18 @@ export function parseRecipeChartPlan(raw: unknown): RecipeChartPlan {
     if (!step || typeof step !== "object") continue;
     const { action, inputs, makes } = step as Record<string, unknown>;
     if (typeof action !== "string") continue;
+    const names = strings(inputs);
     steps.push({
       action,
-      inputs: strings(inputs).map((input) => {
+      inputs: names.map((input) => {
         const earlier = made.get(nameKey(input));
         return earlier === undefined ? input.trim() : `S${earlier + 1}`;
       }),
     });
-    // The first step to make a name keeps it.
-    if (typeof makes === "string" && makes.trim() && !made.has(nameKey(makes))) {
-      made.set(nameKey(makes), steps.length - 1);
-    }
+    if (typeof makes !== "string" || !makes.trim()) continue;
+    const name = nameKey(makes);
+    const refines = names.some((input) => nameKey(input) === name);
+    if (!made.has(name) || refines) made.set(name, steps.length - 1);
   }
   return { setup: strings(object.setup), steps };
 }
@@ -151,11 +156,7 @@ export class RecipeChartError extends Error {
  * the prompt version. A saved chart with another key is out of date.
  */
 export async function recipeChartSourceKey(recipe: ChartRecipe): Promise<string> {
-  const source = JSON.stringify([
-    CHART_PROMPT_VERSION,
-    recipe.ingredients.map((item) => [item.name, item.amount, item.unit, item.notes ?? null]),
-    [...recipe.steps].sort((a, b) => a.order - b.order).map((step) => step.text),
-  ]);
+  const source = JSON.stringify([CHART_PROMPT_VERSION, ...recipeChartSource(recipe)]);
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -209,18 +210,98 @@ export async function findSharedRecipeChart(
   return (recipe) => currentPlan(row, recipe);
 }
 
-/**
- * Make and save a recipe's chart, unless an up-to-date one is already saved.
- * `beforeAi` runs just before the model is asked (the AI quota); throw to refuse.
- */
-export async function makeRecipeChart(options: {
-  db: Database;
-  ai: Ai;
-  recipeId: string;
-  recipe: ChartRecipe;
+/** How a chart is paid for: one AI unit, charged before the model is asked. */
+export type ChartAiBudget = {
+  /** Runs just before the model is asked; throw (AiQuotaError) to refuse. */
   beforeAi?: () => Promise<void>;
-}): Promise<RecipeChartPlan> {
+  /** Runs when the model was asked but no chart came of it: give the unit back. */
+  onAiFailed?: () => Promise<void>;
+};
+
+/** A chart costs one unit of the person's daily AI budget, refunded if it fails. */
+export function chartAiBudget(db: Database, userId: string): ChartAiBudget {
+  let chargedAt: Date | null = null;
+  return {
+    beforeAi: async () => {
+      const now = new Date();
+      await consumeAiUnits(db, userId, 1, { now });
+      chargedAt = now;
+    },
+    onAiFailed: async () => {
+      if (!chargedAt) return;
+      const now = chargedAt;
+      chargedAt = null;
+      await refundAiUnits(db, userId, 1, { now });
+    },
+  };
+}
+
+/** A draw that has held its claim this long is taken to have died (a worker stopped). */
+const CLAIM_STALE_MS = 2 * 60_000;
+/** How long a request waits for another request's draw of the same chart. */
+const WAIT_FOR_DRAW_MS = 60_000;
+const WAIT_STEP_MS = 1_000;
+
+/**
+ * Claim the drawing of this version of a recipe's chart. False if it is already saved,
+ * or another request is drawing it (and its claim isn't stale). A recipe's first chart
+ * claims with a placeholder row: empty key and plan.
+ */
+async function claimChartDraw(db: Database, recipeId: string, key: string, now: Date) {
+  const rows = await db
+    .insert(recipeCharts)
+    .values({ recipeId, sourceKey: "", plan: "", pendingKey: key, pendingSince: now })
+    .onConflictDoUpdate({
+      target: recipeCharts.recipeId,
+      set: { pendingKey: key, pendingSince: now },
+      setWhere: and(
+        ne(recipeCharts.sourceKey, key),
+        or(
+          isNull(recipeCharts.pendingKey),
+          ne(recipeCharts.pendingKey, key),
+          lt(recipeCharts.pendingSince, new Date(now.getTime() - CLAIM_STALE_MS)),
+        ),
+      ),
+    })
+    .returning({ recipeId: recipeCharts.recipeId });
+  return rows.length > 0;
+}
+
+/** Give up a claim that drew nothing: drop a first chart's placeholder, keep an old chart. */
+async function releaseChartDraw(db: Database, recipeId: string, key: string) {
+  await db
+    .delete(recipeCharts)
+    .where(
+      and(
+        eq(recipeCharts.recipeId, recipeId),
+        eq(recipeCharts.pendingKey, key),
+        eq(recipeCharts.plan, ""),
+      ),
+    );
+  await db
+    .update(recipeCharts)
+    .set({ pendingKey: null, pendingSince: null })
+    .where(and(eq(recipeCharts.recipeId, recipeId), eq(recipeCharts.pendingKey, key)));
+}
+
+/**
+ * Make and save a recipe's chart, unless an up-to-date one is already saved. Only one
+ * request draws a given version of a recipe's chart: another one asking at the same time
+ * (a double tap, or opening the chart while an edit redraws it in the background) waits
+ * for that chart rather than asking the model, and paying, again.
+ */
+export async function makeRecipeChart(
+  options: {
+    db: Database;
+    ai: Ai;
+    recipeId: string;
+    recipe: ChartRecipe;
+    /** Tests: how a waiting request sleeps. */
+    sleep?: (ms: number) => Promise<void>;
+  } & ChartAiBudget,
+): Promise<RecipeChartPlan> {
   const { db, recipe, recipeId } = options;
+  const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const saved = await loadRecipeChart(db, recipeId, recipe);
   if (saved) {
     console.info("[pantri:chart] reused", { recipeId });
@@ -230,34 +311,53 @@ export async function makeRecipeChart(options: {
     throw new RecipeChartError("A chart needs both ingredients and a method.");
   }
 
-  await options.beforeAi?.();
-  const started = Date.now();
+  const key = await recipeChartSourceKey(recipe);
+  const deadline = Date.now() + WAIT_FOR_DRAW_MS;
+  while (!(await claimChartDraw(db, recipeId, key, new Date()))) {
+    const drawn = await loadRecipeChart(db, recipeId, recipe);
+    if (drawn) {
+      console.info("[pantri:chart] waited for another draw", { recipeId });
+      return drawn;
+    }
+    if (Date.now() >= deadline) {
+      throw new RecipeChartError("This chart is still being drawn. Try again in a moment.");
+    }
+    await sleep(WAIT_STEP_MS);
+  }
+
   let plan: RecipeChartPlan;
+  const started = Date.now();
+  try {
+    await options.beforeAi?.();
+  } catch (error) {
+    await releaseChartDraw(db, recipeId, key);
+    throw error;
+  }
   try {
     plan = await planRecipeChart(options.ai, recipe);
   } catch (error) {
     console.error("[pantri:chart] planning failed", error);
+    await Promise.all([releaseChartDraw(db, recipeId, key), options.onAiFailed?.()]);
     throw new RecipeChartError("Couldn't draw a chart for this recipe. Try again in a moment.");
   }
   const ms = Date.now() - started;
   if (!layoutRecipeChart(recipe.ingredients.length, plan)) {
     console.warn("[pantri:chart] plan can't be drawn", { recipeId, ms, plan });
+    await Promise.all([releaseChartDraw(db, recipeId, key), options.onAiFailed?.()]);
     throw new RecipeChartError("Couldn't work out a chart for this recipe's method.");
   }
 
-  const row = {
-    recipeId,
-    sourceKey: await recipeChartSourceKey(recipe),
-    plan: JSON.stringify(plan),
-    createdAt: new Date(),
-  };
+  // Saved only while the claim is still this draw's: a later edit's draw may have taken it.
   await db
-    .insert(recipeCharts)
-    .values(row)
-    .onConflictDoUpdate({
-      target: recipeCharts.recipeId,
-      set: { sourceKey: row.sourceKey, plan: row.plan, createdAt: row.createdAt },
-    });
+    .update(recipeCharts)
+    .set({
+      sourceKey: key,
+      plan: JSON.stringify(plan),
+      createdAt: new Date(),
+      pendingKey: null,
+      pendingSince: null,
+    })
+    .where(and(eq(recipeCharts.recipeId, recipeId), eq(recipeCharts.pendingKey, key)));
   console.info("[pantri:chart] made", {
     recipeId,
     ms,
@@ -284,7 +384,8 @@ export async function redrawRecipeChartIfCharted(
     const [existing] = await db
       .select({ recipeId: recipeCharts.recipeId })
       .from(recipeCharts)
-      .where(eq(recipeCharts.recipeId, recipeId))
+      // A placeholder (empty plan) is a first chart still being drawn, not a chart.
+      .where(and(eq(recipeCharts.recipeId, recipeId), ne(recipeCharts.plan, "")))
       .limit(1);
     if (!existing) return;
     if (recipe.ingredients.length === 0 || recipe.steps.length === 0) return;
