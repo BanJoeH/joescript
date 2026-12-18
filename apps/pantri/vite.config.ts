@@ -23,7 +23,14 @@ export default defineConfig({
   },
   plugins: [
     reactRouterDevTools(),
-    cloudflare({ viteEnvironment: { name: "ssr" } }),
+    cloudflare({
+      viteEnvironment: { name: "ssr" },
+      // The app e2e harness (e2e-app/serve.ts) runs with no Cloudflare account, from a
+      // worker config of its own: local stand-ins for R2 and the rest, and no AI.
+      remoteBindings: process.env.PANTRI_E2E !== "1",
+      configPath:
+        process.env.PANTRI_E2E === "1" ? process.env.PANTRI_E2E_WRANGLER_CONFIG : undefined,
+    }),
     tailwindcss(),
     reactRouter(),
   ],
