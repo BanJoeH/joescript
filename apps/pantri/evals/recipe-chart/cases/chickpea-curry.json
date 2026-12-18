@@ -1,0 +1,94 @@
+{
+  "name": "Chickpea and spinach curry",
+  "ingredients": [
+    {
+      "name": "vegetable oil",
+      "amount": 2,
+      "unit": "tbsp"
+    },
+    {
+      "name": "cumin seeds",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "onion",
+      "amount": 1,
+      "unit": null,
+      "notes": "chopped"
+    },
+    {
+      "name": "garlic",
+      "amount": 3,
+      "unit": "clove"
+    },
+    {
+      "name": "ginger",
+      "amount": 1,
+      "unit": "tbsp",
+      "notes": "grated"
+    },
+    {
+      "name": "ground turmeric",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "garam masala",
+      "amount": 2,
+      "unit": "tsp"
+    },
+    {
+      "name": "chilli powder",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "chopped tomatoes",
+      "amount": 400,
+      "unit": "g"
+    },
+    {
+      "name": "chickpeas",
+      "amount": 2,
+      "unit": "can",
+      "notes": "400g, drained"
+    },
+    {
+      "name": "coconut milk",
+      "amount": 200,
+      "unit": "ml"
+    },
+    {
+      "name": "spinach",
+      "amount": 100,
+      "unit": "g"
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Heat the oil and fry the cumin seeds until they crackle."
+    },
+    {
+      "order": 2,
+      "text": "Add the onion and cook for 8 minutes until golden."
+    },
+    {
+      "order": 3,
+      "text": "Add the garlic and ginger and cook for 1 minute, then stir in the turmeric, garam masala and chilli powder."
+    },
+    {
+      "order": 4,
+      "text": "Add the tomatoes and cook for 5 minutes."
+    },
+    {
+      "order": 5,
+      "text": "Stir in the chickpeas and coconut milk and simmer for 10 minutes."
+    },
+    {
+      "order": 6,
+      "text": "Stir through the spinach until wilted."
+    }
+  ]
+}

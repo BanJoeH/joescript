@@ -1,0 +1,71 @@
+{
+  "name": "Sausage and tomato rigatoni",
+  "ingredients": [
+    {
+      "name": "olive oil",
+      "amount": 1,
+      "unit": "tbsp"
+    },
+    {
+      "name": "sausages",
+      "amount": 6,
+      "unit": null,
+      "notes": "skins removed"
+    },
+    {
+      "name": "onion",
+      "amount": 1,
+      "unit": null,
+      "notes": "finely chopped"
+    },
+    {
+      "name": "garlic",
+      "amount": 2,
+      "unit": "clove",
+      "notes": "crushed"
+    },
+    {
+      "name": "chopped tomatoes",
+      "amount": 400,
+      "unit": "g"
+    },
+    {
+      "name": "dried oregano",
+      "amount": 1,
+      "unit": "tsp"
+    },
+    {
+      "name": "rigatoni",
+      "amount": 350,
+      "unit": "g"
+    },
+    {
+      "name": "parmesan",
+      "amount": 50,
+      "unit": "g",
+      "notes": "grated"
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Heat the oil in a large pan and fry the sausage meat, breaking it up, until browned."
+    },
+    {
+      "order": 2,
+      "text": "Add the onion and garlic and cook for 5 minutes until soft."
+    },
+    {
+      "order": 3,
+      "text": "Stir in the tomatoes and oregano and simmer for 15 minutes."
+    },
+    {
+      "order": 4,
+      "text": "Meanwhile, cook the rigatoni in salted boiling water until al dente, then drain."
+    },
+    {
+      "order": 5,
+      "text": "Toss the pasta through the sauce and serve topped with parmesan."
+    }
+  ]
+}

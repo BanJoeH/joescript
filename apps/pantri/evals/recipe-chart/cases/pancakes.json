@@ -1,0 +1,61 @@
+{
+  "name": "Buttermilk pancakes",
+  "ingredients": [
+    {
+      "name": "all-purpose flour",
+      "amount": 2,
+      "unit": "cup"
+    },
+    {
+      "name": "sugar",
+      "amount": 2,
+      "unit": "tbsp"
+    },
+    {
+      "name": "baking powder",
+      "amount": 2,
+      "unit": "tsp"
+    },
+    {
+      "name": "baking soda",
+      "amount": 0.5,
+      "unit": "tsp"
+    },
+    {
+      "name": "salt",
+      "amount": 0.5,
+      "unit": "tsp"
+    },
+    {
+      "name": "buttermilk",
+      "amount": 2,
+      "unit": "cup"
+    },
+    {
+      "name": "eggs",
+      "amount": 2,
+      "unit": null,
+      "notes": "large"
+    },
+    {
+      "name": "butter",
+      "amount": 3,
+      "unit": "tbsp",
+      "notes": "melted, plus extra for the pan"
+    }
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "text": "Whisk the dry ingredients in one bowl and the wet in another."
+    },
+    {
+      "order": 2,
+      "text": "Pour the wet into the dry and stir until just combined."
+    },
+    {
+      "order": 3,
+      "text": "Cook 1/4 cup portions on a buttered griddle over medium heat until bubbles form, then flip."
+    }
+  ]
+}

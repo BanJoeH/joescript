@@ -1,17 +1,9 @@
 import { Check, ChevronLeft, ChevronRight, Minus, Plus } from "lucide-react";
-import {
-  type ReactNode,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { createPortal } from "react-dom";
+import { type ReactNode, useId, useMemo, useRef, useState } from "react";
 
 import { KeepScreenOnToggle } from "~/components/keep-screen-on-toggle";
 import { Link } from "~/components/link";
+import { IngredientQuantityTooltip } from "~/components/recipes/ingredient-quantity-tooltip";
 import { Button } from "~/components/ui/button";
 import {
   COOK_INGREDIENT_TEXT_CLASS,
@@ -69,87 +61,6 @@ function CookIngredientsList({
         </li>
       ))}
     </ul>
-  );
-}
-
-function IngredientQuantityTooltip({
-  anchor,
-  label,
-  onClose,
-}: {
-  anchor: HTMLElement;
-  label: string;
-  onClose: () => void;
-}) {
-  const tooltipRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
-
-  useLayoutEffect(() => {
-    function updatePosition() {
-      const tooltip = tooltipRef.current;
-      if (!tooltip) return;
-
-      const rect = anchor.getBoundingClientRect();
-      const tipRect = tooltip.getBoundingClientRect();
-      const gap = 8;
-      const padding = 12;
-
-      let top = rect.top - tipRect.height - gap;
-      if (top < padding) {
-        top = rect.bottom + gap;
-      }
-
-      let left = rect.left + rect.width / 2 - tipRect.width / 2;
-      left = Math.min(Math.max(left, padding), window.innerWidth - tipRect.width - padding);
-
-      setPosition({ top, left });
-    }
-
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [anchor]);
-
-  useEffect(() => {
-    function onPointerDown(event: PointerEvent) {
-      const target = event.target as Node;
-      if (anchor.contains(target) || tooltipRef.current?.contains(target)) return;
-      onClose();
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [anchor, onClose]);
-
-  if (typeof document === "undefined") return null;
-
-  return createPortal(
-    <div
-      className="pointer-events-auto fixed z-50 max-w-[min(18rem,calc(100vw-1.5rem))] rounded-md border border-border bg-card px-3 py-2 text-sm leading-snug text-card-foreground shadow-lg"
-      id="ingredient-quantity-tooltip"
-      ref={tooltipRef}
-      role="tooltip"
-      style={{
-        top: position?.top ?? -9999,
-        left: position?.left ?? -9999,
-        visibility: position ? "visible" : "hidden",
-      }}
-    >
-      {capitalizeFirst(label)}
-    </div>,
-    document.body,
   );
 }
 
@@ -550,6 +461,49 @@ function RecipeDescription({ text }: { text: string }) {
   );
 }
 
+/** The recipe's method as a chart, offered beside the list (see `RecipeChart`). */
+export type CookViewChart = {
+  /** The chart for these (scaled) ingredients, or its loading or error state. */
+  render: (ingredients: RecipeIngredient[]) => ReactNode;
+  /** Called when the person switches to the chart, e.g. to make one. */
+  onShow: () => void;
+};
+
+type CookViewMode = "list" | "chart";
+
+function CookViewSwitch({
+  mode,
+  onChange,
+}: {
+  mode: CookViewMode;
+  onChange: (mode: CookViewMode) => void;
+}) {
+  const options: Array<{ value: CookViewMode; label: string }> = [
+    { value: "list", label: "List" },
+    { value: "chart", label: "Chart" },
+  ];
+  return (
+    <fieldset className="m-0 flex min-w-0 overflow-hidden rounded-full border border-border bg-card p-0">
+      <legend className="sr-only">Show the recipe as</legend>
+      {options.map((option) => (
+        <button
+          aria-pressed={mode === option.value}
+          className={cn(
+            "h-9 px-3 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            mode === option.value &&
+              "bg-primary text-primary-foreground hover:text-primary-foreground",
+          )}
+          key={option.value}
+          onClick={() => onChange(option.value)}
+          type="button"
+        >
+          {option.label}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
 /**
  * The recipe on one page: description and original, ingredients, then every step. When
  * the view is wide enough the ingredients sit in a sticky column beside the steps. Layout
@@ -564,9 +518,12 @@ export function RecipeCookView({
   className,
   original,
   doneTo,
+  chart,
 }: {
   recipe: CookViewRecipe;
   className?: string;
+  /** Offers a List / Chart switch beside the steps; the chart takes the steps' place. */
+  chart?: CookViewChart;
   /** The original page photos and source link, shown under the description. */
   original?: ReactNode;
   /** Where the step bar's Done goes once every step is done (the page you came from). */
@@ -584,6 +541,8 @@ export function RecipeCookView({
   const canScale = recipe.ingredients.some((ingredient) => ingredient.amount != null);
   const hasSteps = recipe.steps.length > 0;
   const started = progress.current != null;
+  const [mode, setMode] = useState<CookViewMode>("list");
+  const showChart = mode === "chart" && chart;
 
   return (
     <div className={cn("@container flex flex-col gap-5", className)}>
@@ -614,29 +573,47 @@ export function RecipeCookView({
             <h2 className={SECTION_TITLE_CLASS} id={`${idPrefix}-steps`}>
               Steps
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {/* Part of the first render, not streamed in, so it never moves the page. */}
+              {chart ? (
+                <CookViewSwitch
+                  mode={mode}
+                  onChange={(next) => {
+                    setMode(next);
+                    if (next === "chart") chart.onShow();
+                  }}
+                />
+              ) : null}
               <KeepScreenOnToggle labelled />
-              <TextSizeControl />
+              {/* The chart sizes its own text to fit. */}
+              {showChart ? null : <TextSizeControl />}
             </div>
           </div>
-          <CookStepList
-            ingredients={scaledIngredients}
-            progress={progress}
-            steps={recipe.steps}
-            textSize={textSize}
-          />
-          {hasSteps && !started ? (
-            <CookStepBar
-              className="mt-3"
-              doneTo={doneTo}
-              progress={progress}
-              steps={recipe.steps}
-            />
-          ) : null}
+          {showChart ? (
+            chart.render(scaledIngredients)
+          ) : (
+            <>
+              <CookStepList
+                ingredients={scaledIngredients}
+                progress={progress}
+                steps={recipe.steps}
+                textSize={textSize}
+              />
+              {hasSteps && !started ? (
+                <CookStepBar
+                  className="mt-3"
+                  doneTo={doneTo}
+                  progress={progress}
+                  steps={recipe.steps}
+                />
+              ) : null}
+            </>
+          )}
         </section>
       </div>
 
-      {hasSteps && started ? (
+      {/* The step bar walks the numbered steps, which the chart doesn't show. */}
+      {hasSteps && started && !showChart ? (
         // Lined up under the steps column when the ingredients sit beside it.
         <CookStepBar
           className="@2xl:ml-[19.5rem] @5xl:ml-[23rem]"

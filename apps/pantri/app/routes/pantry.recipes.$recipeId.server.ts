@@ -4,12 +4,24 @@ import { getPantriEnv, getWorkerEnv } from "~/lib/context.server";
 import { getString } from "~/lib/forms.server";
 import { pantryPath } from "~/lib/pantry-path";
 import { requirePantriService } from "~/services";
+import { AiQuotaError, consumeAiUnits } from "~/services/ai-quota.server";
 import { notifyPantryMutation } from "~/services/realtime.server";
+import {
+  CHART_PROMPT_VERSION,
+  loadRecipeChart,
+  makeRecipeChart,
+  RecipeChartError,
+} from "~/services/recipe-chart.server";
+import { recipeChartsEnabled } from "~/services/recipe-chart-background.server";
 
 import type { Route } from "./+types/pantry.recipes.$recipeId";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { pantri, pantryId } = await requirePantriService(request, getPantriEnv(), params.pantryId);
+  const { pantri, pantryId, context } = await requirePantriService(
+    request,
+    getPantriEnv(),
+    params.pantryId,
+  );
   const recipeId = params.recipeId;
 
   // Every query starts at once. The page waits only for the recipe and its cover (the top
@@ -33,12 +45,24 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     throw new Response("Recipe not found", { status: 404 });
   }
 
+  // Null when charts are off; otherwise the saved chart, if it's up to date.
+  const chart = recipeChartsEnabled()
+    ? loadRecipeChart(context.db, recipe.id, recipe).then(
+        (plan) => ({ plan, version: CHART_PROMPT_VERSION }),
+        (error) => {
+          console.error("[pantri:chart] load failed", error);
+          return { plan: null, version: CHART_PROMPT_VERSION };
+        },
+      )
+    : Promise.resolve(null);
+
   return {
     recipe,
     pantryId,
     cover: cover ? { id: cover.id } : null,
     photos,
     shopping,
+    chart,
   };
 }
 
@@ -46,6 +70,30 @@ export async function action({ request, params }: Route.ActionArgs) {
   const { pantri, context } = await requirePantriService(request, getPantriEnv(), params.pantryId);
   const formData = await request.formData();
   const intent = getString(formData, "intent");
+
+  if (intent === "make-chart") {
+    if (!recipeChartsEnabled()) return { chartError: "Recipe charts aren't available." };
+    const recipe = await pantri.recipes.get(params.recipeId);
+    if (!recipe) return { chartError: "Recipe not found." };
+    try {
+      const plan = await makeRecipeChart({
+        db: context.db,
+        ai: getWorkerEnv().AI,
+        recipeId: recipe.id,
+        recipe,
+        beforeAi: async () => {
+          await consumeAiUnits(context.db, context.userId, 1);
+        },
+      });
+      return { chart: plan, chartVersion: CHART_PROMPT_VERSION };
+    } catch (error) {
+      if (error instanceof RecipeChartError || error instanceof AiQuotaError) {
+        return { chartError: error.message };
+      }
+      console.error("[pantri:chart] make failed", error);
+      return { chartError: "Couldn't draw a chart for this recipe. Try again in a moment." };
+    }
+  }
 
   if (intent === "add-to-shopping") {
     try {

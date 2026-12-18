@@ -25,7 +25,10 @@
     // Dev only: shows a switch on the add-recipe page that makes a URL import
     // go through the AI even when the page has schema.org data, and logs how
     // the two compare. Leave it out of env.production.
-    "PANTRI_URL_IMPORT_AI_SWITCH": "1"
+    "PANTRI_URL_IMPORT_AI_SWITCH": "1",
+    // Dev only: the List / Chart switch on a recipe, which draws the method
+    // as a chart with the AI. Leave it out of env.production until released.
+    "PANTRI_RECIPE_CHARTS": "1"
   },
   "ai": {
     "binding": "AI"

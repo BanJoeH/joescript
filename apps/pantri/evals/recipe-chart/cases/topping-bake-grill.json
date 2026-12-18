@@ -1,0 +1,25 @@
+{
+  "name": "Pesto gnocchi bake with crunchy top",
+  "ingredients": [
+    { "name": "olive oil", "amount": 1, "unit": "tsp", "notes": "for the dish" },
+    { "name": "gnocchi", "amount": 500, "unit": "g" },
+    { "name": "cherry tomatoes", "amount": 250, "unit": "g", "notes": "halved" },
+    { "name": "green pesto", "amount": 4, "unit": "tbsp" },
+    { "name": "mozzarella", "amount": 125, "unit": "g", "notes": "torn" },
+    { "name": "breadcrumbs", "amount": 30, "unit": "g" },
+    { "name": "cheddar", "amount": 30, "unit": "g", "notes": "grated" },
+    { "name": "basil", "amount": null, "unit": null, "notes": "to serve" }
+  ],
+  "steps": [
+    { "order": 1, "text": "Heat the oven to 200C and oil a baking dish." },
+    {
+      "order": 2,
+      "text": "Toss the gnocchi and tomatoes with the pesto in the dish and bake for 15 minutes."
+    },
+    {
+      "order": 3,
+      "text": "Dot over the mozzarella. Mix the breadcrumbs and cheddar in a small bowl and sprinkle on top, then bake for 5 minutes and finish under a hot grill for 2 minutes."
+    },
+    { "order": 4, "text": "Scatter with basil to serve." }
+  ]
+}
