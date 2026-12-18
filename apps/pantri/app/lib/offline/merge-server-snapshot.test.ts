@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { getCanonicalIngredientName } from "~/lib/ingredient-name";
 import { mergeServerSnapshotWithLocal } from "~/lib/offline/merge-server-snapshot";
 import {
   rememberFoldedPurchasedProtection,
@@ -217,5 +218,24 @@ describe("mergeServerSnapshotWithLocal", () => {
     );
     expect(merged.shoppingRecipes.map((recipe) => recipe.id)).toEqual(["local-sr"]);
     expect(merged.oddBits.map((bit) => bit.id)).toEqual(["local-ob"]);
+  });
+
+  it("takes aisle moves from another device, but keeps this device's own unsynced move", () => {
+    // Overrides are keyed by canonical name, as the server and the outbox write them.
+    const milk = getCanonicalIngredientName("Milk");
+    const eggs = getCanonicalIngredientName("Eggs");
+    const server = snap({ categoryOverrides: { [milk]: "Frozen", [eggs]: "Bakery" } });
+    const local = snap({ categoryOverrides: { [milk]: "Dairy & Eggs", [eggs]: "Dairy & Eggs" } });
+
+    expect(
+      mergeServerSnapshotWithLocal("p1", server, local, { pendingOutbox: [] }).merged
+        .categoryOverrides,
+    ).toEqual({ [milk]: "Frozen", [eggs]: "Bakery" });
+
+    expect(
+      mergeServerSnapshotWithLocal("p1", server, local, {
+        pendingOutbox: [pending({ intent: "set-category", name: "Eggs", section: "Dairy & Eggs" })],
+      }).merged.categoryOverrides,
+    ).toEqual({ [milk]: "Frozen", [eggs]: "Dairy & Eggs" });
   });
 });

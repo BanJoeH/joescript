@@ -11,6 +11,8 @@ type Protection = {
   /** Client ids of menu recipes / odd bits this device added and the server may not show yet. */
   addedShoppingRecipeIds: Set<string>;
   addedOddBitIds: Set<string>;
+  /** Canonical names this device moved to another aisle, that the server may not show yet. */
+  categoryNames: Set<string>;
   /** clear-odd-bits-purchased / clear-all — protect every purchased flag. */
   all: boolean;
 };
@@ -42,6 +44,12 @@ function addEntryToProtection(protection: Protection, entry: OutboxEntry) {
   if (intent === "add-odd-bit") {
     const id = (entry.fields.id ?? entry.fields.clientPendingId ?? "").trim();
     if (id) protection.addedOddBitIds.add(id);
+    return;
+  }
+
+  if (intent === "set-category") {
+    const name = (entry.fields.name ?? "").trim();
+    if (name) protection.categoryNames.add(getCanonicalIngredientName(name));
     return;
   }
 
@@ -84,6 +92,7 @@ export function purchasedProtectionFromOutbox(entries: OutboxEntry[]): Protectio
     ingredientKeys: new Set(),
     addedShoppingRecipeIds: new Set(),
     addedOddBitIds: new Set(),
+    categoryNames: new Set(),
     all: false,
   };
 
@@ -122,4 +131,8 @@ export function isShoppingRecipeAddProtected(protection: Protection, shoppingRec
 
 export function isOddBitAddProtected(protection: Protection, oddBitId: string) {
   return protection.addedOddBitIds.has(oddBitId);
+}
+
+export function isCategoryProtected(protection: Protection, canonicalName: string) {
+  return protection.categoryNames.has(canonicalName);
 }

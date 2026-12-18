@@ -33,7 +33,14 @@ describe("resolveHomeRecipes", () => {
     clearHomeRecipesCache();
     const loaded = [recipe("a")];
     expect(resolveHomeRecipes("pantry-1", loaded)).toEqual(loaded);
-    expect(resolveHomeRecipes("pantry-1", [])).toEqual(loaded);
+    expect(findHomeRecipe("pantry-1", "a")?.id).toBe("a");
+  });
+
+  it("takes an empty list as the pantry's real list (last recipe deleted elsewhere)", () => {
+    clearHomeRecipesCache();
+    resolveHomeRecipes("pantry-1", [recipe("a")]);
+    expect(resolveHomeRecipes("pantry-1", [])).toEqual([]);
+    expect(findHomeRecipe("pantry-1", "a")).toBeNull();
   });
 
   it("returns empty when loader and cache are both empty", () => {

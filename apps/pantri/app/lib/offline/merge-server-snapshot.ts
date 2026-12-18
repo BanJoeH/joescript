@@ -1,4 +1,5 @@
 import {
+  isCategoryProtected,
   isIngredientPurchasedProtected,
   isOddBitAddProtected,
   isOddBitPurchasedProtected,
@@ -105,11 +106,28 @@ export function mergeServerSnapshotWithLocal(
       ...server,
       oddBits,
       shoppingRecipes,
-      // Keep local aisle overrides when server omitted them.
-      categoryOverrides: { ...server.categoryOverrides, ...local.categoryOverrides },
+      categoryOverrides: mergeCategoryOverrides(server, local, protection),
     },
     repairs: dedupeRepairs(repairs),
   };
+}
+
+/**
+ * The server's aisles win, so a move made on another device shows here. A local aisle is
+ * kept only for an item this device moved itself that the server may not show yet.
+ * (A pull that sends no aisles, like the home page's, already carries the local ones in
+ * `server` — see writeSnapshotBaseAndApply.)
+ */
+function mergeCategoryOverrides(
+  server: ShoppingSnapshot,
+  local: ShoppingSnapshot,
+  protection: ReturnType<typeof purchasedProtectionFromOutbox>,
+): ShoppingSnapshot["categoryOverrides"] {
+  const merged = { ...server.categoryOverrides };
+  for (const [name, section] of Object.entries(local.categoryOverrides)) {
+    if (isCategoryProtected(protection, name)) merged[name] = section;
+  }
+  return merged;
 }
 
 function dedupeRepairs(repairs: PurchasedRepair[]): PurchasedRepair[] {
