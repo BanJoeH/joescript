@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { type ChartCell, layoutRecipeChart, type RecipeChartPlan } from "~/lib/recipe-chart";
+import {
+  type ChartCell,
+  layoutRecipeChart,
+  type RecipeChartPlan,
+  sameRecipeChartSource,
+} from "~/lib/recipe-chart";
 
 /** The grid as text, one string per cell: "kind@row,col rowSpan×colSpan text". */
 function describeCells(cells: ChartCell[]): string[] {
@@ -120,10 +125,63 @@ describe("layoutRecipeChart", () => {
     ]);
   });
 
+  it("joins in what a step with no action would have used, instead of losing it", () => {
+    // 1 butter, 2 sugar, 3 flour. Step 2 has no action, so it's left out, but the melted
+    // butter and the sugar it took still go into the chart, as loose ends of the last step.
+    const layout = layoutRecipeChart(3, {
+      setup: [],
+      steps: [
+        { action: "melt", inputs: ["I1"] },
+        { action: " ", inputs: ["S1", "I2"] },
+        { action: "bake", inputs: ["I3"] },
+      ],
+    });
+    expect(layout?.ingredientOrder.sort()).toEqual([0, 1, 2]);
+    expect(describeCells(layout?.cells ?? [])).toEqual([
+      "0,0 1x1 I1",
+      "0,1 1x1 step:melt",
+      "0,2 3x1 step:bake",
+      "1,0 1x1 I2",
+      "1,1 2x1 blank",
+      "2,0 1x1 I3",
+    ]);
+  });
+
   it("returns null when no step uses an ingredient", () => {
     expect(layoutRecipeChart(2, { setup: ["Preheat"], steps: [] })).toBeNull();
     expect(
       layoutRecipeChart(2, { setup: [], steps: [{ action: "serve", inputs: ["X1"] }] }),
     ).toBeNull();
+  });
+});
+
+describe("sameRecipeChartSource", () => {
+  const recipe = {
+    ingredients: [
+      { name: "flour", amount: 200, unit: "g" },
+      { name: "eggs", amount: 2, unit: null },
+    ],
+    steps: [
+      { order: 2, text: "Bake." },
+      { order: 1, text: "Mix." },
+    ],
+  };
+
+  it("matches the same ingredients and method, whatever order the steps are stored in", () => {
+    expect(sameRecipeChartSource(recipe, { ...recipe, steps: [...recipe.steps].reverse() })).toBe(
+      true,
+    );
+  });
+
+  it("doesn't match once the ingredients are reordered or changed", () => {
+    expect(
+      sameRecipeChartSource(recipe, { ...recipe, ingredients: [...recipe.ingredients].reverse() }),
+    ).toBe(false);
+    expect(
+      sameRecipeChartSource(recipe, {
+        ...recipe,
+        ingredients: [recipe.ingredients[0], { name: "eggs", amount: 3, unit: null }],
+      }),
+    ).toBe(false);
   });
 });

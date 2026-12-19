@@ -2,8 +2,11 @@ import { waitUntil } from "cloudflare:workers";
 
 import { getWorkerEnv } from "~/lib/context.server";
 import type { Database } from "~/lib/db.server";
-import { consumeAiUnits } from "~/services/ai-quota.server";
-import { type ChartRecipe, redrawRecipeChartIfCharted } from "~/services/recipe-chart.server";
+import {
+  type ChartRecipe,
+  chartAiBudget,
+  redrawRecipeChartIfCharted,
+} from "~/services/recipe-chart.server";
 
 /**
  * pantri-dev only (PANTRI_RECIPE_CHARTS in wrangler.jsonc): recipe charts. Off in
@@ -30,9 +33,7 @@ export function redrawChartAfterEdit(options: {
       ai: getWorkerEnv().AI,
       recipeId: recipe.id,
       recipe,
-      beforeAi: async () => {
-        await consumeAiUnits(db, userId, 1);
-      },
+      ...chartAiBudget(db, userId),
     }),
   );
 }

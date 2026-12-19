@@ -6,6 +6,30 @@
  * sit across the top.
  */
 
+import type { RecipeIngredient, RecipeStep } from "~/lib/recipe-schema";
+
+/**
+ * What a chart is drawn from: the ingredients, whose order its I-numbers follow, and the
+ * method in order. A chart fits a recipe only while these are the same.
+ */
+export function recipeChartSource(recipe: {
+  ingredients: RecipeIngredient[];
+  steps: RecipeStep[];
+}): [Array<[string, number | null, string | null, string | null]>, string[]] {
+  return [
+    recipe.ingredients.map((item) => [item.name, item.amount, item.unit, item.notes ?? null]),
+    [...recipe.steps].sort((a, b) => a.order - b.order).map((step) => step.text),
+  ];
+}
+
+/** Whether a chart made for one copy of a recipe fits another copy of it. */
+export function sameRecipeChartSource(
+  a: Parameters<typeof recipeChartSource>[0],
+  b: Parameters<typeof recipeChartSource>[0],
+): boolean {
+  return JSON.stringify(recipeChartSource(a)) === JSON.stringify(recipeChartSource(b));
+}
+
 /**
  * What the text model returns. Ingredients are referred to as "I1", "I2"…
  * (1-based, in the recipe's order) and steps as "S1", "S2"…, in the order
@@ -49,15 +73,20 @@ const STEP_REF = /^S(\d+)$/i;
  * unknown or repeated references are dropped, steps that use nothing are
  * left out, an ingredient listed twice goes in at its first use and a step's
  * result at its last ("steam over the rice", then "serve with the rice"), and loose ends (unused ingredients, several final steps) are
- * joined into the last step. Null when no step uses an ingredient.
+ * joined into the last step. A step with no action is left out before anything is taken
+ * from it, so what it would have used is joined in as a loose end, never lost. Null when
+ * no step uses an ingredient.
  */
 function buildTree(ingredientCount: number, plan: RecipeChartPlan): ChartNode | null {
   const usedIngredients = new Set<number>();
   const usedSteps = new Set<number>();
   const steps: Array<ChartNode | null> = [];
 
+  const hasAction = (step: RecipeChartPlan["steps"][number]) => step.action.trim() !== "";
+
   const lastUse = new Map<number, number>();
   plan.steps.forEach((step, stepIndex) => {
+    if (!hasAction(step)) return;
     for (const raw of step.inputs) {
       const earlier = STEP_REF.exec(raw.trim());
       const index = earlier ? Number(earlier[1]) - 1 : -1;
@@ -66,6 +95,10 @@ function buildTree(ingredientCount: number, plan: RecipeChartPlan): ChartNode | 
   });
 
   plan.steps.forEach((step, stepIndex) => {
+    if (!hasAction(step)) {
+      steps.push(null);
+      return;
+    }
     const children: ChartNode[] = [];
     for (const raw of step.inputs) {
       const ref = raw.trim();
@@ -88,8 +121,7 @@ function buildTree(ingredientCount: number, plan: RecipeChartPlan): ChartNode | 
         }
       }
     }
-    const action = step.action.trim();
-    steps.push(children.length > 0 && action ? { kind: "step", action, children } : null);
+    steps.push(children.length > 0 ? { kind: "step", action: step.action.trim(), children } : null);
   });
 
   const roots = steps.filter(
