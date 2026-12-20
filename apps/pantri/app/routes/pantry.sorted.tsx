@@ -1,15 +1,10 @@
-import { Check, ChevronDown, ChevronRight, CircleMinus, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { BackLink } from "~/components/back-header";
 import { KeepScreenOnToggle } from "~/components/keep-screen-on-toggle";
 import { Link } from "~/components/link";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
-import {
-  RegularShopActions,
-  RegularsFreshStart,
-  setRegularStatus,
-} from "~/components/shopping/regulars";
 import { TickRow } from "~/components/shopping/tick-row";
 import { CardList, CardListItem } from "~/components/ui/card-list";
 import { Menu } from "~/components/ui/menu";
@@ -40,12 +35,6 @@ import {
 } from "~/lib/offline/types";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
-import {
-  lastBoughtLabel,
-  maybeRegularsToShow,
-  neededRegularsNamed,
-  type Regular,
-} from "~/lib/regulars";
 import { remoteTicks, withHeldItems } from "~/lib/remote-ticks";
 import {
   type AggregatedIngredient,
@@ -184,14 +173,11 @@ function SortedItemRow({
   onLocalToggle,
   leaving,
   onGone,
-  regulars = [],
 }: {
   action: string;
   pantryId: string;
   item: AggregatedIngredient;
   section: string;
-  /** Every regular: a row with a needed one gets "Not needed" next to its tick. */
-  regulars?: Regular[];
   /** Ticking this empties its aisle while other aisles still have items. */
   clearsAisle?: boolean;
   /** Called before this phone saves a tick, so it isn't mistaken for someone else's. */
@@ -227,7 +213,6 @@ function SortedItemRow({
     };
   }, [leavingDelay]);
   const name = capitalizeFirst(item.name);
-  const neededRegulars = item.purchased ? [] : neededRegularsNamed(regulars, item.name);
   const panelId = `sorted-item-${item.canonicalName.replace(/\s+/g, "-")}-sources`;
   const sources = open ? itemSources(item) : [];
 
@@ -273,21 +258,6 @@ function SortedItemRow({
             onToggle={toggle}
             quantity={sortedPillQuantity(item)}
           />
-          {neededRegulars.length > 0 ? (
-            <button
-              aria-label={`${name} not needed this shop`}
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => {
-                for (const regular of neededRegulars) {
-                  setRegularStatus(pantryId, regular, "skipped");
-                }
-              }}
-              title="Not needed this shop"
-              type="button"
-            >
-              <CircleMinus aria-hidden className="size-4.5" />
-            </button>
-          ) : null}
           <button
             aria-controls={open ? panelId : undefined}
             aria-expanded={open}
@@ -347,27 +317,6 @@ function SortedItemRow({
             />
           </div>
         ) : null}
-      </div>
-    </CardListItem>
-  );
-}
-
-/** A now-and-then regular not on the list this shop: a reminder as you pass its aisle. */
-function MaybeRegularRow({ item, pantryId }: { item: Regular; pantryId: string }) {
-  const name = capitalizeFirst(item.name);
-  return (
-    <CardListItem>
-      <div className="flex items-center gap-1 py-1 pr-1.5 pl-1.5">
-        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center">
-          <span className="size-6 rounded-full border-2 border-dashed border-muted-foreground/40" />
-        </span>
-        <span className="min-w-0 flex-1 py-1 text-muted-foreground">
-          <span className="block text-base leading-snug">{name}</span>
-          <span className="block text-xs">
-            Maybe · {lastBoughtLabel(item.lastBoughtAt, Date.now())}
-          </span>
-        </span>
-        <RegularShopActions item={item} pantryId={pantryId} />
       </div>
     </CardListItem>
   );
@@ -513,28 +462,6 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
   );
   const tickedShown = ticked.filter((item) => !held.has(item.canonicalName));
 
-  // Now-and-then regulars not added this shop sit faded at the end of their aisle.
-  const shownSections = useMemo(() => {
-    const onTheList = new Set(
-      viewSections.flatMap(({ items }) => items.map((item) => item.canonicalName)),
-    );
-    const maybes = new Map<string, Regular[]>();
-    for (const item of maybeRegularsToShow(local.regulars, onTheList)) {
-      const section = getIngredientSection(item.name, local.categoryOverrides);
-      maybes.set(section, [...(maybes.get(section) ?? []), item]);
-    }
-    const items = new Map<string, AggregatedIngredient[]>(
-      displaySections.map(({ section, items }) => [section, items]),
-    );
-    return SHOPPING_SECTIONS.filter((section) => items.has(section) || maybes.has(section)).map(
-      (section) => ({
-        section,
-        items: items.get(section) ?? [],
-        maybes: maybes.get(section) ?? [],
-      }),
-    );
-  }, [viewSections, displaySections, local.regulars, local.categoryOverrides]);
-
   function noteLocalToggle(canonicalName: string, next: boolean) {
     if (next) mineRef.current.set(canonicalName, Date.now());
     else mineRef.current.delete(canonicalName);
@@ -603,11 +530,6 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
           <h1 className="text-xl font-extrabold uppercase tracking-[0.08em]">In the shop</h1>
           <KeepScreenOnToggle />
         </div>
-        <RegularsFreshStart
-          freshStartAt={local.regularsFreshStartAt}
-          pantryId={pantryId}
-          regulars={local.regulars}
-        />
       </header>
       {hasItems ? (
         <div
@@ -656,7 +578,7 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
         </div>
       ) : null}
 
-      {shownSections.map(({ section, items, maybes }) => (
+      {displaySections.map(({ section, items }) => (
         <section aria-label={section} key={section}>
           <h2 className="sticky top-(--sorted-sticky-top) z-10 -mx-1 flex items-center gap-2 bg-background px-1 pt-2 pb-1.5 text-xs font-bold uppercase tracking-[0.12em] text-muted-foreground">
             <SectionSwatch section={section} />
@@ -680,14 +602,10 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
                   onGone={() => forget(item.canonicalName)}
                   onLocalToggle={noteLocalToggle}
                   pantryId={pantryId}
-                  regulars={local.regulars}
                   section={section}
                 />
               );
             })}
-            {maybes.map((regular) => (
-              <MaybeRegularRow item={regular} key={regular.id} pantryId={pantryId} />
-            ))}
           </CardList>
         </section>
       ))}

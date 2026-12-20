@@ -3,7 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { Link } from "~/components/link";
 import { QuantityInput } from "~/components/recipes/quantity-input";
 import { DockActionSlot, ShellSlotFill, useHasShellSlot } from "~/components/shell-slot";
-import { RegularsSection } from "~/components/shopping/regulars";
+import { RegularsCard } from "~/components/shopping/regulars";
 import { ShoppingGotItSection } from "~/components/shopping/shopping-got-it-section";
 import { TickRow } from "~/components/shopping/tick-row";
 import { Button } from "~/components/ui/button";
@@ -272,12 +272,7 @@ export function ShoppingListView({
         </Link>
       )}
 
-      <RegularsSection
-        freshStartAt={local.regularsFreshStartAt}
-        pantryId={pantryId}
-        pinnedRecipes={pinnedRecipes}
-        regulars={local.regulars}
-      />
+      <RegularsCard pantryId={pantryId} pinnedRecipes={pinnedRecipes} regulars={local.regulars} />
 
       <section aria-labelledby="odd-bits-heading" className="flex flex-col gap-2">
         <h3

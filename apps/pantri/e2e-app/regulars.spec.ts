@@ -45,7 +45,7 @@ test.beforeEach(async () => {
   );
 });
 
-test("regulars: copied from Usual suspects, checked, shopped, then a fresh start", async ({
+test("regulars: copied from Usual suspects, ticked off, shopped, then unticked for next time", async ({
   browser,
 }) => {
   const device = await newDevice(browser);
@@ -62,87 +62,66 @@ test("regulars: copied from Usual suspects, checked, shopped, then a fresh start
     .toEqual({ Milk: "needed", Bread: "needed", "Dishwasher tablets": "needed" });
 
   // The copy is made on the server: it shows once the page hears about it.
-  const check = page.getByRole("button", { name: /Check regulars/ });
+  const show = page.getByRole("button", { name: "Show regulars" });
   await expect(async () => {
-    if (!(await check.isVisible())) await page.reload();
-    await expect(check).toBeVisible({ timeout: 3_000 });
+    if (!(await show.isVisible())) await page.reload();
+    await expect(show).toBeVisible({ timeout: 3_000 });
   }).toPass({ timeout: 30_000 });
-  await check.click();
+  await expect(
+    page
+      .getByRole("button", { name: "Show regulars" })
+      .or(page.getByRole("button", { name: "Hide regulars" }))
+      .getByText("3 to buy"),
+  ).toBeVisible();
+  await clickWhenHydrated(page, "Show regulars");
 
-  // Monthly things become now and then; this week's check skips the bread.
+  // The monthly thing goes on the Sometimes shelf; bread isn't needed this week.
   await page.getByRole("button", { name: "Options for Dishwasher tablets" }).click();
-  await page.getByRole("menuitem", { name: "Now and then" }).click();
-  await expect(page.getByText("Maybe · never bought")).toBeVisible();
-  // No ticks in the check: a tick only ever means bought.
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await page.getByRole("button", { name: "Bread not needed this shop" }).click();
-  await expect(page.getByRole("button", { name: "Add Bread back" })).toBeVisible();
-  await expect(page.getByText("Not this shop")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Move to Sometimes" }).click();
+  await expect(
+    page.getByRole("button", { name: "Add Dishwasher tablets to this shop" }),
+  ).toBeVisible();
+  await page.getByText("Bread", { exact: true }).click();
+  await expect(
+    page
+      .getByRole("button", { name: "Show regulars" })
+      .or(page.getByRole("button", { name: "Hide regulars" }))
+      .getByText("1 to buy"),
+  ).toBeVisible();
   await expect
     .poll(serverRegulars, { timeout: 20_000 })
-    .toEqual({ Milk: "needed", Bread: "skipped", "Dishwasher tablets": "maybe" });
-  await shot(page, "2-menu-check");
+    .toEqual({ Milk: "needed", Bread: "bought", "Dishwasher tablets": "maybe" });
+  await shot(page, "2-menu-regulars");
 
-  // In the shop: milk to buy, no bread, the tablets faded as a maybe.
+  // In the shop: milk to buy, like any other line. The shelf isn't there.
   await page
     .getByRole("link", { name: /Start shopping · 1 to buy/ })
     .first()
     .click();
   await expect(page.getByRole("heading", { name: "In the shop" })).toBeVisible();
   await expect(page.getByText("Milk", { exact: true })).toBeVisible();
-  await expect(page.getByText("Bread", { exact: true })).toHaveCount(0);
-  await expect(
-    page.getByRole("button", { name: "Add Dishwasher tablets to this shop" }),
-  ).toBeVisible();
+  await expect(page.getByText("Dishwasher tablets", { exact: true })).toHaveCount(0);
   await shot(page, "3-in-the-shop");
-
   await page.getByText("Milk", { exact: true }).click();
   await expect.poll(serverRegulars, { timeout: 20_000 }).toMatchObject({ Milk: "bought" });
-  // Mid-shop: no nudge to start fresh.
-  await expect(page.getByText("Start fresh for this shop?")).toHaveCount(0);
 
-  // Bought today, so Start fresh asks first.
-  await page.getByRole("button", { name: "Start fresh", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Start fresh mid-shop?" })).toBeVisible();
-  // Let the "Got everything" confetti settle first.
-  await page.waitForTimeout(4_000);
-  await shot(page, "4-start-fresh-confirm");
-  await page.getByRole("dialog").getByRole("button", { name: "Start fresh" }).click();
+  // Back on the Menu: everything ticked, and ↺ unticks them for the next shop.
+  await page.goto(menuPath);
+  await clickWhenHydrated(page, "Show regulars");
+  await expect(page.getByText("Got it (2)")).toBeVisible();
+  await shot(page, "4-menu-got-it");
+  await page.getByRole("button", { name: "Re-add all 2 checked ingredients" }).click();
+  await expect(page.getByText("Ready for the next shop.")).toBeVisible();
   await expect
     .poll(serverRegulars, { timeout: 20_000 })
     .toEqual({ Milk: "needed", Bread: "needed", "Dishwasher tablets": "maybe" });
-  await expect(page.getByText("Regulars are back to the start of a shop.")).toBeVisible();
-
-  const [pantry] = await serverQuery("select regulars_fresh_start_at from pantries where id = ?", [
-    PANTRY.id,
-  ]);
-  expect(pantry?.regulars_fresh_start_at).not.toBeNull();
-
-  // A week on, last shop's milk tick is still showing: the Menu nudges.
-  const weekAgo = String(Date.now() - 7 * 24 * 60 * 60 * 1000);
-  await serverQuery(
-    "update regular_items set status = 'bought', last_bought_at = ? where pantry_id = ? and name = 'Milk'",
-    [weekAgo, PANTRY.id],
-  );
-  await serverQuery("update pantries set regulars_fresh_start_at = ? where id = ?", [
-    weekAgo,
-    PANTRY.id,
-  ]);
-  // On another phone: this one keeps its own fresh start for a moment while the server
-  // catches up, which a change made straight into the database doesn't wait for.
-  const other = await newDevice(browser);
-  const otherPage = await other.newPage();
-  await otherPage.setViewportSize({ width: 390, height: 844 });
-  await otherPage.goto(menuPath);
-  await expect(otherPage.getByRole("button", { name: "Start fresh for this shop?" })).toBeVisible({
-    timeout: 20_000,
-  });
-  await waitForHydrationOf(otherPage, "Start fresh");
-  await otherPage.getByRole("button", { name: /Check regulars/ }).click();
-  await expect(otherPage.getByText("Bought", { exact: true })).toBeVisible();
-  await expect(otherPage.getByRole("button", { name: "Start fresh for this shop?" })).toBeVisible();
-  await shot(otherPage, "5-menu-nudge");
-  await other.close();
+  await expect(
+    page
+      .getByRole("button", { name: "Show regulars" })
+      .or(page.getByRole("button", { name: "Hide regulars" }))
+      .getByText("2 to buy"),
+  ).toBeVisible();
+  await shot(page, "5-menu-unticked");
 
   await device.close();
 });

@@ -37,7 +37,7 @@ The same recipe can be shopped twice, each with its own bought ingredients. Edit
 
 ### Regulars live with the Menu, not as a recipe
 
-Things bought most shops (milk, bin bags) are a built-in list with a state per shop, reset by hand with Start fresh. See [docs/regulars.md](docs/regulars.md).
+Things bought most shops (milk, bin bags) are a built-in list that never leaves the Menu, with a Sometimes shelf for monthly things. See [docs/regulars.md](docs/regulars.md).
 
 ### Keep both phones in sync
 
