@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  boughtToday,
   freshStart,
   lastBoughtLabel,
-  maybeRegularsToShow,
   newRegularNames,
   type Regular,
   regularShoppingLines,
   setRegularsPurchasedByName,
-  shouldNudgeFreshStart,
   withFrequency,
   withStatus,
 } from "~/lib/regulars";
@@ -53,15 +50,16 @@ describe("withStatus", () => {
 });
 
 describe("withFrequency", () => {
-  it("moves an undecided item to the new kind's starting state", () => {
+  it("moves an item to the new list's starting place", () => {
     expect(withFrequency(regular(), "sometimes").status).toBe("maybe");
     expect(
       withFrequency(regular({ frequency: "sometimes", status: "maybe" }), "every").status,
     ).toBe("needed");
+    // Added from the shelf this shop, then moved to Regulars: still on the list.
+    expect(withFrequency(regular({ frequency: "sometimes" }), "every").status).toBe("needed");
   });
 
-  it("keeps a decision already made this shop", () => {
-    expect(withFrequency(regular({ status: "skipped" }), "sometimes").status).toBe("skipped");
+  it("keeps an item ticked off", () => {
     expect(withFrequency(regular({ status: "bought" }), "sometimes").status).toBe("bought");
   });
 });
@@ -107,34 +105,6 @@ describe("newRegularNames", () => {
   });
 });
 
-describe("Start fresh nudge", () => {
-  const bought = [regular({ status: "bought", lastBoughtAt: NOW - 5 * DAY })];
-
-  it("nudges when Start fresh was a while ago and something is still marked bought", () => {
-    expect(shouldNudgeFreshStart(bought, NOW - 4 * DAY, NOW)).toBe(true);
-    expect(shouldNudgeFreshStart(bought, null, NOW)).toBe(true);
-  });
-
-  it("doesn't nudge soon after Start fresh, or with nothing bought", () => {
-    expect(shouldNudgeFreshStart(bought, NOW - DAY, NOW)).toBe(false);
-    expect(shouldNudgeFreshStart([regular()], NOW - 10 * DAY, NOW)).toBe(false);
-  });
-
-  it("doesn't nudge mid-shop, when the ticks are today's", () => {
-    const today = [regular({ status: "bought", lastBoughtAt: NOW - 60_000 })];
-    expect(shouldNudgeFreshStart(today, null, NOW)).toBe(false);
-  });
-});
-
-describe("boughtToday", () => {
-  it("is true only for a regular still marked bought since midnight", () => {
-    const morning = new Date(2026, 11, 20, 9, 0).getTime();
-    expect(boughtToday([regular({ status: "bought", lastBoughtAt: morning })], NOW)).toBe(true);
-    expect(boughtToday([regular({ status: "bought", lastBoughtAt: NOW - DAY })], NOW)).toBe(false);
-    expect(boughtToday([regular({ status: "needed", lastBoughtAt: morning })], NOW)).toBe(false);
-  });
-});
-
 describe("lastBoughtLabel", () => {
   it("says roughly when, in days, weeks or months", () => {
     expect(lastBoughtLabel(null, NOW)).toBe("never bought");
@@ -143,16 +113,5 @@ describe("lastBoughtLabel", () => {
     expect(lastBoughtLabel(NOW - 3 * DAY, NOW)).toBe("bought 3 days ago");
     expect(lastBoughtLabel(NOW - 35 * DAY, NOW)).toBe("bought 5 weeks ago");
     expect(lastBoughtLabel(NOW - 90 * DAY, NOW)).toBe("bought 3 months ago");
-  });
-});
-
-describe("maybeRegularsToShow", () => {
-  it("shows maybe items once each, not ones already on the list another way", () => {
-    const items = [
-      regular({ id: "a", name: "Bin bags", frequency: "sometimes", status: "maybe" }),
-      regular({ id: "b", name: "Foil", frequency: "sometimes", status: "maybe" }),
-      regular({ id: "c", name: "Milk" }),
-    ];
-    expect(maybeRegularsToShow(items, new Set(["foil"])).map((item) => item.id)).toEqual(["a"]);
   });
 });

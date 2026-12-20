@@ -9,6 +9,10 @@ import { REGULARS_SOURCE, type ShoppingLine } from "~/lib/shopping-aggregation";
 export const REGULAR_FREQUENCIES = ["every", "sometimes"] as const;
 export type RegularFrequency = (typeof REGULAR_FREQUENCIES)[number];
 
+/**
+ * needed: on the list, to buy. bought: ticked off. maybe: on the Sometimes shelf, not on
+ * this shop's list. skipped: no longer set (an early version used it); shown as on the shelf.
+ */
 export const REGULAR_STATUSES = ["needed", "maybe", "skipped", "bought"] as const;
 export type RegularStatus = (typeof REGULAR_STATUSES)[number];
 
@@ -38,9 +42,6 @@ export function isRegularsIntent(intent: string): boolean {
   return REGULARS_INTENTS.includes(intent as (typeof REGULARS_INTENTS)[number]);
 }
 
-/** A Start fresh older than this, with regulars still marked bought, gets a nudge. */
-export const FRESH_START_NUDGE_MS = 3 * 24 * 60 * 60 * 1000;
-
 export function isRegularFrequency(value: unknown): value is RegularFrequency {
   return REGULAR_FREQUENCIES.includes(value as RegularFrequency);
 }
@@ -49,7 +50,7 @@ export function isRegularStatus(value: unknown): value is RegularStatus {
   return REGULAR_STATUSES.includes(value as RegularStatus);
 }
 
-/** How an item starts a shop: every-shop items needed, now-and-then items maybe. */
+/** How an item starts a shop: regulars on the list, Sometimes items on the shelf ("maybe"). */
 export function freshStatus(frequency: RegularFrequency): RegularStatus {
   return frequency === "every" ? "needed" : "maybe";
 }
@@ -64,21 +65,18 @@ export function withStatus(item: Regular, status: RegularStatus, now: number): R
   };
 }
 
-/**
- * Switching between every shop and now and then. An item not yet decided this shop
- * moves to the new kind's starting state; one already needed, skipped or bought stays.
- */
+/** Moving between Regulars and Sometimes. Ticked off stays ticked off; otherwise it takes
+ * the new list's starting place (on the list, or on the Sometimes shelf). */
 export function withFrequency(item: Regular, frequency: RegularFrequency): Regular {
   if (item.frequency === frequency) return item;
-  const undecided = item.status === freshStatus(item.frequency);
   return {
     ...item,
     frequency,
-    status: undecided ? freshStatus(frequency) : item.status,
+    status: item.status === "bought" ? "bought" : freshStatus(frequency),
   };
 }
 
-/** Every item back to how it starts a shop. When each was last bought is kept. */
+/** Untick all: every item back to how it starts a shop. When each was last bought is kept. */
 export function freshStart(items: Regular[]): Regular[] {
   return items.map((item) => {
     const status = freshStatus(item.frequency);
@@ -86,7 +84,7 @@ export function freshStart(items: Regular[]): Regular[] {
   });
 }
 
-/** On the list for this shop: needed, or already bought. */
+/** On the list for this shop: to buy, or ticked off. */
 export function isOnTheList(item: Regular): boolean {
   return item.status === "needed" || item.status === "bought";
 }
@@ -144,31 +142,6 @@ function startOfDay(now: number): number {
   return date.getTime();
 }
 
-/** Some regular was ticked bought today: Start fresh now would likely undo a shop in progress. */
-export function boughtToday(items: Regular[], now: number): boolean {
-  const since = startOfDay(now);
-  return items.some(
-    (item) => item.status === "bought" && item.lastBoughtAt != null && item.lastBoughtAt >= since,
-  );
-}
-
-/**
- * Last shop's ticks are still showing: something was marked bought on an earlier day, and
- * Start fresh hasn't been pressed for a while. Never mid-shop, when the ticks are today's.
- */
-export function shouldNudgeFreshStart(
-  items: Regular[],
-  freshStartAt: number | null,
-  now: number,
-): boolean {
-  const today = startOfDay(now);
-  const staleTicks = items.some(
-    (item) => item.status === "bought" && item.lastBoughtAt != null && item.lastBoughtAt < today,
-  );
-  if (!staleTicks) return false;
-  return freshStartAt == null || now - freshStartAt > FRESH_START_NUDGE_MS;
-}
-
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** "bought today", "bought 3 days ago", "bought 5 weeks ago", "never bought". */
@@ -180,40 +153,4 @@ export function lastBoughtLabel(lastBoughtAt: number | null, now: number): strin
   if (days < 14) return `bought ${days} days ago`;
   if (days < 61) return `bought ${Math.round(days / 7)} weeks ago`;
   return `bought ${Math.round(days / 30)} months ago`;
-}
-
-/** "Fresh start Thu 12 Dec", or "No fresh start yet". */
-export function freshStartLabel(freshStartAt: number | null): string {
-  if (freshStartAt == null) return "No fresh start yet";
-  const formatted = new Date(freshStartAt).toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-  return `Fresh start ${formatted.replace(",", "")}`;
-}
-
-/** Needed regulars behind an in-shop row: "Not needed" skips these. */
-export function neededRegularsNamed(items: Regular[], name: string): Regular[] {
-  const canonical = getCanonicalIngredientName(name);
-  return items.filter(
-    (item) => item.status === "needed" && getCanonicalIngredientName(item.name) === canonical,
-  );
-}
-
-/**
- * Maybe regulars to show faded in the shop, one per name, leaving out any already on the
- * list some other way (a recipe needs it too).
- */
-export function maybeRegularsToShow(items: Regular[], onTheListNames: Set<string>): Regular[] {
-  const seen = new Set(onTheListNames);
-  const out: Regular[] = [];
-  for (const item of items) {
-    if (item.status !== "maybe") continue;
-    const canonical = getCanonicalIngredientName(item.name);
-    if (seen.has(canonical)) continue;
-    seen.add(canonical);
-    out.push(item);
-  }
-  return out;
 }
