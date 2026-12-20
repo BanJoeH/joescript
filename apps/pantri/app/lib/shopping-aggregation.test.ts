@@ -238,8 +238,22 @@ describe("itemSources", () => {
       line({ name: "onion", source: ODD_BITS_SOURCE }),
     ]);
     expect(itemSources(onion)).toEqual([
-      { source: "Traybake", oddBits: false, copies: 2, quantity: "\u00d74", purchased: false },
-      { source: ODD_BITS_SOURCE, oddBits: true, copies: 1, quantity: null, purchased: false },
+      {
+        source: "Traybake",
+        oddBits: false,
+        regular: false,
+        copies: 2,
+        quantity: "\u00d74",
+        purchased: false,
+      },
+      {
+        source: ODD_BITS_SOURCE,
+        oddBits: true,
+        regular: false,
+        copies: 1,
+        quantity: null,
+        purchased: false,
+      },
     ]);
   });
 });

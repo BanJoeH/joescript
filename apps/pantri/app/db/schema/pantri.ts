@@ -106,6 +106,31 @@ export const oddBitItems = sqliteTable(
   (table) => [index("odd_bit_items_pantry_id_idx").on(table.pantryId)],
 );
 
+/**
+ * Things bought most shops outside any recipe (see docs/regulars.md). Names only: the
+ * amount is decided in the shop. `status` is this shop's state; Start fresh resets it.
+ */
+export const regularItems = sqliteTable(
+  "regular_items",
+  {
+    id: idColumn(),
+    pantryId: text("pantry_id")
+      .notNull()
+      .references(() => pantries.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    frequency: text("frequency", { enum: ["every", "sometimes"] })
+      .notNull()
+      .default("every"),
+    status: text("status", { enum: ["needed", "maybe", "skipped", "bought"] })
+      .notNull()
+      .default("needed"),
+    lastBoughtAt: integer("last_bought_at", { mode: "timestamp_ms" }),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [index("regular_items_pantry_id_idx").on(table.pantryId)],
+);
+
 export const ingredientCategories = sqliteTable(
   "ingredient_categories",
   {
