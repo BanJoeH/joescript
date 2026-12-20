@@ -1,7 +1,8 @@
 import { getPantriEnv, getWorkerEnv } from "~/lib/context.server";
 import { getString } from "~/lib/forms.server";
 import { groupBySection, type ShoppingSection } from "~/lib/ingredient-sections";
-import { aggregateIngredients, type ShoppingLine } from "~/lib/shopping-aggregation";
+import { aggregateIngredients } from "~/lib/shopping-aggregation";
+import { shoppingLines } from "~/lib/shopping-week";
 import { requirePantriService } from "~/services";
 import { notifyPantryMutation } from "~/services/realtime.server";
 
@@ -9,32 +10,14 @@ import type { Route } from "./+types/pantry.sorted";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { pantri, pantryId } = await requirePantriService(request, getPantriEnv(), params.pantryId);
-  const [shoppingRecipes, oddBits, overrides] = await Promise.all([
+  const [shoppingRecipes, oddBits, regulars, overrides] = await Promise.all([
     pantri.shopping.list(),
     pantri.oddBits.list(),
+    pantri.regulars.list(),
     pantri.categories.getOverrides(),
   ]);
 
-  const lines: ShoppingLine[] = [
-    ...shoppingRecipes.flatMap((recipe) =>
-      recipe.ingredients.map((ingredient) => ({
-        name: ingredient.name,
-        amount: ingredient.amount,
-        unit: ingredient.unit,
-        purchased: ingredient.purchased,
-        source: recipe.name,
-      })),
-    ),
-    ...oddBits
-      .filter((bit) => bit.name)
-      .map((bit) => ({
-        name: bit.name,
-        amount: bit.amount,
-        unit: bit.unit,
-        purchased: bit.purchased,
-        source: "Odd Bits",
-      })),
-  ];
+  const lines = shoppingLines(shoppingRecipes, oddBits, regulars.items);
 
   const aggregated = aggregateIngredients(lines);
   const sections = groupBySection(aggregated, (item) => item.name, overrides);
@@ -44,6 +27,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     pantryId,
     shoppingRecipes,
     oddBits,
+    regulars,
     categoryOverrides: overrides,
   };
 }
@@ -74,6 +58,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       await Promise.all([
         pantri.shopping.setPurchasedByName(name, purchased),
         pantri.oddBits.setPurchasedByName(name, purchased),
+        pantri.regulars.setPurchasedByName(name, purchased),
       ]);
       await notifyPantryMutation(context, getWorkerEnv());
     } catch (error) {
@@ -84,7 +69,11 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (intent === "clear-all-purchased") {
     try {
-      await Promise.all([pantri.shopping.clearAllPurchased(), pantri.oddBits.clearAllPurchased()]);
+      await Promise.all([
+        pantri.shopping.clearAllPurchased(),
+        pantri.oddBits.clearAllPurchased(),
+        pantri.regulars.clearBought(),
+      ]);
       await notifyPantryMutation(context, getWorkerEnv());
     } catch (error) {
       return { error: error instanceof Error ? error.message : "Could not clear checked items." };

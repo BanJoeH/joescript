@@ -9,11 +9,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Always load recipes: the home layout loader does not re-run when navigating
   // between /shopping and /recipes (sibling child routes), so skipping recipes on
   // the shopping URL leaves the recipes tab empty until a full refresh.
-  const [shoppingRecipes, oddBits, recipes] = await Promise.all([
+  const [shoppingRecipes, oddBits, regulars, recipes] = await Promise.all([
     pantri.shopping.list(),
     pantri.oddBits.list(),
+    pantri.regulars.list(),
     pantri.recipes.list(),
   ]);
 
-  return { shoppingRecipes, oddBits, recipes, pantryId };
+  return { shoppingRecipes, oddBits, regulars, recipes, pantryId };
 }

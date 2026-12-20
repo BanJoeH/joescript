@@ -2,13 +2,22 @@ import type { IngredientCategoryOverrides } from "~/lib/ingredient-sections";
 import { SNAPSHOT_STORE, withStore } from "~/lib/offline/db";
 import { emitShoppingOfflineChange, type ShoppingOfflineChangeDetail } from "~/lib/offline/events";
 import type { ShoppingSnapshot } from "~/lib/offline/types";
-import { serializeShoppingRecipes } from "~/lib/offline/types";
+import {
+  type RegularsPull,
+  serializeShoppingRecipes,
+  withRegularsDefaults,
+} from "~/lib/offline/types";
 import type { OddBit } from "~/lib/recipe-schema";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
 export async function readShoppingSnapshot(pantryId: string): Promise<ShoppingSnapshot | null> {
   try {
-    return await withStore(SNAPSHOT_STORE, "readonly", (store) => store.get(pantryId));
+    const stored = await withStore<ShoppingSnapshot | undefined>(
+      SNAPSHOT_STORE,
+      "readonly",
+      (store) => store.get(pantryId),
+    );
+    return stored ? withRegularsDefaults(stored) : null;
   } catch {
     return null;
   }
@@ -20,6 +29,7 @@ export async function writeShoppingSnapshot(
     shoppingRecipes: ShoppingRecipeRecord[];
     oddBits: OddBit[];
     categoryOverrides?: IngredientCategoryOverrides;
+    regulars?: RegularsPull;
   },
   options?: { priority?: ShoppingOfflineChangeDetail["priority"]; emit?: boolean },
 ): Promise<void> {
@@ -30,6 +40,10 @@ export async function writeShoppingSnapshot(
     shoppingRecipes: serializeShoppingRecipes(input.shoppingRecipes),
     oddBits: input.oddBits,
     categoryOverrides: input.categoryOverrides ?? previous?.categoryOverrides ?? {},
+    regulars: input.regulars?.items ?? previous?.regulars ?? [],
+    regularsFreshStartAt: input.regulars
+      ? input.regulars.freshStartAt
+      : (previous?.regularsFreshStartAt ?? null),
   };
   await withStore(SNAPSHOT_STORE, "readwrite", (store) => store.put(snapshot));
   if (options?.emit === false) return;

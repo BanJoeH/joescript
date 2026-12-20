@@ -1,12 +1,22 @@
 import { getCanonicalIngredientName } from "~/lib/ingredient-name";
 import type { ShoppingSection } from "~/lib/ingredient-sections";
-import type { OutboxEntry, ShoppingSnapshot } from "~/lib/offline/types";
+import { type OutboxEntry, type ShoppingSnapshot, withRegularsDefaults } from "~/lib/offline/types";
 import {
   ensureShoppingIngredientIds,
   type OddBit,
   parseShoppingIngredientsJson,
   type ShoppingIngredient,
 } from "~/lib/recipe-schema";
+import {
+  freshStart,
+  isRegularFrequency,
+  isRegularStatus,
+  isRegularsIntent,
+  type Regular,
+  setRegularsPurchasedByName,
+  withFrequency,
+  withStatus,
+} from "~/lib/regulars";
 
 function parseAmount(raw: string | undefined) {
   if (!raw) return null;
@@ -34,15 +44,18 @@ function setPurchasedByName(ingredients: ShoppingIngredient[], name: string, pur
 
 /** Apply FIFO outbox intents onto a snapshot for offline display / hydrate. */
 export function applyOutboxToSnapshot(
-  snapshot: ShoppingSnapshot,
+  stored: ShoppingSnapshot,
   entries: OutboxEntry[],
 ): ShoppingSnapshot {
+  const snapshot = withRegularsDefaults(stored);
   let shoppingRecipes = snapshot.shoppingRecipes.map((recipe) => ({
     ...recipe,
     ingredients: recipe.ingredients.map((ingredient) => ({ ...ingredient })),
   }));
   let oddBits = snapshot.oddBits.map((bit) => ({ ...bit }));
   let categoryOverrides = { ...snapshot.categoryOverrides };
+  let regulars = snapshot.regulars.map((item) => ({ ...item }));
+  let regularsFreshStartAt = snapshot.regularsFreshStartAt;
 
   for (const entry of entries) {
     if (entry.status === "failed") continue;
@@ -145,9 +158,18 @@ export function applyOutboxToSnapshot(
       continue;
     }
 
+    if (isRegularsIntent(intent)) {
+      ({ regulars, regularsFreshStartAt } = applyRegularsIntent(
+        { regulars, regularsFreshStartAt },
+        entry,
+      ));
+      continue;
+    }
+
     if (intent === "toggle") {
       const name = entry.fields.name ?? "";
       const purchased = entry.fields.purchased === "true";
+      regulars = setRegularsPurchasedByName(regulars, name, purchased, entry.createdAt);
       shoppingRecipes = shoppingRecipes.map((recipe) => ({
         ...recipe,
         ingredients: setPurchasedByName(recipe.ingredients, name, purchased),
@@ -179,6 +201,9 @@ export function applyOutboxToSnapshot(
         ),
       }));
       oddBits = oddBits.map((bit) => (bit.purchased ? { ...bit, purchased: false } : bit));
+      regulars = regulars.map((item) =>
+        item.status === "bought" ? withStatus(item, "needed", entry.createdAt) : item,
+      );
     }
   }
 
@@ -187,5 +212,70 @@ export function applyOutboxToSnapshot(
     shoppingRecipes,
     oddBits,
     categoryOverrides,
+    regulars,
+    regularsFreshStartAt,
   };
+}
+
+type RegularsView = { regulars: Regular[]; regularsFreshStartAt: number | null };
+
+/** The Regulars intents (docs/regulars.md), applied as the server would. */
+function applyRegularsIntent(view: RegularsView, entry: OutboxEntry): RegularsView {
+  const { fields } = entry;
+  const id = (fields.id ?? "").trim();
+  const update = (change: (item: Regular) => Regular): RegularsView => ({
+    ...view,
+    regulars: view.regulars.map((item) => (item.id === id ? change(item) : item)),
+  });
+
+  switch (fields.intent) {
+    case "add-regular": {
+      const name = (fields.name ?? "").trim();
+      if (!id || !name || view.regulars.some((item) => item.id === id)) return view;
+      const frequency = isRegularFrequency(fields.frequency) ? fields.frequency : "every";
+      return {
+        ...view,
+        regulars: [...view.regulars, { id, name, frequency, status: "needed", lastBoughtAt: null }],
+      };
+    }
+    case "remove-regular":
+      return { ...view, regulars: view.regulars.filter((item) => item.id !== id) };
+    case "set-regular-status": {
+      const status = fields.status;
+      if (!isRegularStatus(status)) return view;
+      return update((item) => withStatus(item, status, entry.createdAt));
+    }
+    case "set-regular-frequency": {
+      const frequency = fields.frequency;
+      if (!isRegularFrequency(frequency)) return view;
+      return update((item) => withFrequency(item, frequency));
+    }
+    case "regulars-fresh-start": {
+      const at = Number(fields.at);
+      return {
+        regulars: freshStart(view.regulars),
+        regularsFreshStartAt: Number.isFinite(at) && at > 0 ? at : entry.createdAt,
+      };
+    }
+    case "restore-regulars": {
+      let statuses: Record<string, unknown> = {};
+      try {
+        statuses = JSON.parse(fields.statuses ?? "{}");
+      } catch {
+        return view;
+      }
+      const previousAt = Number(fields.freshStartAt);
+      return {
+        regulars: view.regulars.map((item) => {
+          const status = statuses[item.id];
+          return isRegularStatus(status) && status !== item.status ? { ...item, status } : item;
+        }),
+        regularsFreshStartAt:
+          fields.freshStartAt && Number.isFinite(previousAt) ? previousAt : null,
+      };
+    }
+    default:
+      // copy-regulars-from-recipe: the server picks the names; they arrive with the next pull.
+      return view;
+  }
 }

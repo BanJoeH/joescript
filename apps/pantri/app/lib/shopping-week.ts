@@ -1,4 +1,5 @@
 import type { OddBit, ShoppingIngredient } from "~/lib/recipe-schema";
+import { type Regular, regularShoppingLines } from "~/lib/regulars";
 import {
   aggregateIngredients,
   ODD_BITS_SOURCE,
@@ -120,8 +121,12 @@ export function refsToToggle(ingredient: WeekIngredient, next: boolean): WeekIng
   return ingredient.refs.filter((ref) => ref.purchased !== next);
 }
 
-/** Every line on the list, recipes then odd bits, as the in-shop page aggregates them. */
-export function shoppingLines(recipes: ShoppingRecipeRecord[], oddBits: OddBit[]): ShoppingLine[] {
+/** Every line on the list (recipes, odd bits, then regulars), as the in-shop page aggregates them. */
+export function shoppingLines(
+  recipes: ShoppingRecipeRecord[],
+  oddBits: OddBit[],
+  regulars: Regular[] = [],
+): ShoppingLine[] {
   return [
     ...recipes.flatMap((recipe) =>
       recipe.ingredients.map((ingredient) => ({
@@ -141,13 +146,19 @@ export function shoppingLines(recipes: ShoppingRecipeRecord[], oddBits: OddBit[]
         purchased: bit.purchased,
         source: ODD_BITS_SOURCE,
       })),
+    ...regularShoppingLines(regulars),
   ];
 }
 
 /** Items left to buy, counted the way the in-shop page lists them. */
-export function countToBuy(recipes: ShoppingRecipeRecord[], oddBits: OddBit[]): number {
-  return aggregateIngredients(shoppingLines(recipes, oddBits)).filter((item) => !item.purchased)
-    .length;
+export function countToBuy(
+  recipes: ShoppingRecipeRecord[],
+  oddBits: OddBit[],
+  regulars: Regular[] = [],
+): number {
+  return aggregateIngredients(shoppingLines(recipes, oddBits, regulars)).filter(
+    (item) => !item.purchased,
+  ).length;
 }
 
 /**

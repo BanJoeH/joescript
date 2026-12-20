@@ -71,6 +71,13 @@
       "when": 1797629754358,
       "tag": "0009_recipe_chart_pending",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1797760375090,
+      "tag": "0010_regulars",
+      "breakpoints": true
     }
   ]
 }

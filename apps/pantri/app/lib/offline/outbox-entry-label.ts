@@ -34,6 +34,20 @@ export function outboxEntryLabel(entry: OutboxEntry): string {
       return "Clear all sorted checks";
     case "set-category":
       return name ? `Move “${name}” to ${entry.fields.section ?? "aisle"}` : "Set sorted category";
+    case "add-regular":
+      return name ? `Add regular “${name}”` : "Add regular";
+    case "remove-regular":
+      return "Remove regular";
+    case "set-regular-status":
+      return "Change a regular for this shop";
+    case "set-regular-frequency":
+      return "Change how often a regular is bought";
+    case "regulars-fresh-start":
+      return "Start fresh with regulars";
+    case "restore-regulars":
+      return "Undo regulars fresh start";
+    case "copy-regulars-from-recipe":
+      return "Copy regulars from a recipe";
     default:
       return intent;
   }

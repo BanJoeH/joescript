@@ -10,6 +10,7 @@ import {
 } from "~/lib/offline/snapshot";
 import {
   deserializeShoppingRecipes,
+  type RegularsPull,
   type ShoppingSnapshot,
   serializeShoppingRecipes,
 } from "~/lib/offline/types";
@@ -36,6 +37,8 @@ export async function writeSnapshotBaseAndApply(
     shoppingRecipes: ShoppingRecipeRecord[];
     oddBits: OddBit[];
     categoryOverrides?: IngredientCategoryOverrides;
+    /** Left out by a pull that doesn't load Regulars: the device's copy is kept. */
+    regulars?: RegularsPull;
   },
 ): Promise<ShoppingSnapshot> {
   const previous = await readShoppingSnapshot(pantryId);
@@ -46,6 +49,10 @@ export async function writeSnapshotBaseAndApply(
     shoppingRecipes: serializeShoppingRecipes(input.shoppingRecipes),
     oddBits: input.oddBits,
     categoryOverrides: input.categoryOverrides ?? previous?.categoryOverrides ?? {},
+    regulars: input.regulars?.items ?? previous?.regulars ?? [],
+    regularsFreshStartAt: input.regulars
+      ? input.regulars.freshStartAt
+      : (previous?.regularsFreshStartAt ?? null),
   };
 
   const { merged, repairs } = mergeServerSnapshotWithLocal(pantryId, serverBase, previous, {
@@ -74,7 +81,7 @@ export async function writeSnapshotBaseAndApply(
 
 export function sectionsFromSnapshot(snapshot: ShoppingSnapshot): SortedSectionState[] {
   const shoppingRecipes = deserializeShoppingRecipes(snapshot.shoppingRecipes);
-  const lines = shoppingLines(shoppingRecipes, snapshot.oddBits);
+  const lines = shoppingLines(shoppingRecipes, snapshot.oddBits, snapshot.regulars);
   const aggregated = aggregateIngredients(lines);
   return groupBySection(aggregated, (item) => item.name, snapshot.categoryOverrides);
 }

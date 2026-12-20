@@ -3,12 +3,17 @@ import {
   isIngredientPurchasedProtected,
   isOddBitAddProtected,
   isOddBitPurchasedProtected,
+  isRegularAddProtected,
+  isRegularProtected,
+  isRegularRemoveProtected,
+  isRegularsFreshStartProtected,
   isShoppingRecipeAddProtected,
   purchasedProtectionFromOutbox,
 } from "~/lib/offline/purchased-protection";
 import type { OutboxEntry, SerializedShoppingRecipe, ShoppingSnapshot } from "~/lib/offline/types";
 import { pantryPath } from "~/lib/pantry-path";
 import type { OddBit } from "~/lib/recipe-schema";
+import type { Regular } from "~/lib/regulars";
 
 export type PurchasedRepair = {
   actionPath: string;
@@ -107,6 +112,7 @@ export function mergeServerSnapshotWithLocal(
       oddBits,
       shoppingRecipes,
       categoryOverrides: mergeCategoryOverrides(server, local, protection),
+      ...mergeRegulars(server, local, protection),
     },
     repairs: dedupeRepairs(repairs),
   };
@@ -128,6 +134,38 @@ function mergeCategoryOverrides(
     if (isCategoryProtected(protection, name)) merged[name] = section;
   }
   return merged;
+}
+
+/**
+ * The server's Regulars win, so another phone's check shows here. This device's own
+ * changes the server may not show yet (queued, or synced moments ago) are kept. No repairs:
+ * a queued change is applied over this base anyway.
+ */
+function mergeRegulars(
+  server: ShoppingSnapshot,
+  local: ShoppingSnapshot,
+  protection: ReturnType<typeof purchasedProtectionFromOutbox>,
+): Pick<ShoppingSnapshot, "regulars" | "regularsFreshStartAt"> {
+  const localById = new Map((local.regulars ?? []).map((item) => [item.id, item]));
+  const regulars: Regular[] = [];
+  for (const serverItem of server.regulars ?? []) {
+    const localItem = localById.get(serverItem.id);
+    if (!localItem) {
+      if (!isRegularRemoveProtected(protection, serverItem.id)) regulars.push(serverItem);
+      continue;
+    }
+    regulars.push(isRegularProtected(protection, localItem) ? localItem : serverItem);
+  }
+  for (const localItem of local.regulars ?? []) {
+    if (regulars.some((item) => item.id === localItem.id)) continue;
+    if (isRegularAddProtected(protection, localItem.id)) regulars.push(localItem);
+  }
+  return {
+    regulars,
+    regularsFreshStartAt: isRegularsFreshStartProtected(protection)
+      ? (local.regularsFreshStartAt ?? null)
+      : (server.regularsFreshStartAt ?? null),
+  };
 }
 
 function dedupeRepairs(repairs: PurchasedRepair[]): PurchasedRepair[] {

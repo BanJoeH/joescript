@@ -15,6 +15,8 @@ function snap(overrides: Partial<ShoppingSnapshot>): ShoppingSnapshot {
     shoppingRecipes: [],
     oddBits: [],
     categoryOverrides: {},
+    regulars: [],
+    regularsFreshStartAt: null,
     ...overrides,
   };
 }

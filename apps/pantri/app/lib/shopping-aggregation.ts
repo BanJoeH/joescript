@@ -69,6 +69,9 @@ function formatInstanceQuantity(line: Pick<ShoppingLine, "amount" | "unit">): st
 /** The source name odd bits carry on the shopping list. */
 export const ODD_BITS_SOURCE = "Odd Bits";
 
+/** The source name regulars carry on the shopping list (see ~/lib/regulars). */
+export const REGULARS_SOURCE = "Regulars";
+
 /**
  * The quantity pill for some lines of one ingredient: the measured amounts summed
  * (e.g. "1kg", "5 cloves", "×4"), or, when none has an amount (recipes from before
@@ -107,9 +110,10 @@ export function sortedPillQuantity(item: AggregatedIngredient): string | null {
 }
 
 export type ItemSource = {
-  /** The recipe name, or ODD_BITS_SOURCE. */
+  /** The recipe name, ODD_BITS_SOURCE or REGULARS_SOURCE. */
   source: string;
   oddBits: boolean;
+  regular: boolean;
   /** Lines from this source: copies of the recipe on the menu, or repeated odd bits. */
   copies: number;
   /** Measured amount this source needs, if any line has one. */
@@ -128,6 +132,7 @@ export function itemSources(item: AggregatedIngredient): ItemSource[] {
   return [...groups].map(([source, instances]) => ({
     source,
     oddBits: source === ODD_BITS_SOURCE,
+    regular: source === REGULARS_SOURCE,
     copies: instances.length,
     quantity: measuredQuantity(instances),
     purchased: instances.every((instance) => instance.purchased),
