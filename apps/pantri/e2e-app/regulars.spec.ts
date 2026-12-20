@@ -21,6 +21,22 @@ async function serverRegulars() {
   return Object.fromEntries(rows.map((row) => [String(row.name), String(row.status)]));
 }
 
+/**
+ * Expand Regulars. Tapped again if needed: just after load the Menu swaps into its swipeable
+ * layout, which starts rows closed.
+ */
+async function openRegulars(page: Page) {
+  await waitForHydrationOf(page, "Show regulars");
+  await expect(page.getByRole("button", { name: "Show regulars" })).toBeEnabled();
+  await expect(async () => {
+    const show = page.getByRole("button", { name: "Show regulars" });
+    if (await show.isVisible()) await show.click();
+    await expect(page.getByRole("button", { name: "Hide regulars" })).toBeVisible({
+      timeout: 2_000,
+    });
+  }).toPass({ timeout: 20_000 });
+}
+
 async function shot(page: Page, name: string) {
   if (SCREENSHOTS) await page.screenshot({ path: `${SCREENSHOTS}/${name}.png`, fullPage: true });
 }
@@ -61,19 +77,14 @@ test("regulars: copied from Usual suspects, ticked off, shopped, then unticked f
     .poll(serverRegulars, { timeout: 20_000 })
     .toEqual({ Milk: "needed", Bread: "needed", "Dishwasher tablets": "needed" });
 
-  // The copy is made on the server: it shows once the page hears about it.
-  const show = page.getByRole("button", { name: "Show regulars" });
-  await expect(async () => {
-    if (!(await show.isVisible())) await page.reload();
-    await expect(show).toBeVisible({ timeout: 3_000 });
-  }).toPass({ timeout: 30_000 });
+  // The copy is made on the server: it shows once the page hears about it, and the card
+  // stays open for it rather than closing as the items arrive.
+  await expect(page.getByRole("button", { name: "Options for Dishwasher tablets" })).toBeVisible({
+    timeout: 30_000,
+  });
   await expect(
-    page
-      .getByRole("button", { name: "Show regulars" })
-      .or(page.getByRole("button", { name: "Hide regulars" }))
-      .getByText("3 to buy"),
+    page.getByRole("button", { name: "Hide regulars" }).getByText("3 to buy"),
   ).toBeVisible();
-  await clickWhenHydrated(page, "Show regulars");
 
   // The monthly thing goes on the Sometimes shelf; bread isn't needed this week.
   await page.getByRole("button", { name: "Options for Dishwasher tablets" }).click();
@@ -107,7 +118,7 @@ test("regulars: copied from Usual suspects, ticked off, shopped, then unticked f
 
   // Back on the Menu: everything ticked, and ↺ unticks them for the next shop.
   await page.goto(menuPath);
-  await clickWhenHydrated(page, "Show regulars");
+  await openRegulars(page);
   await expect(page.getByText("Got it (2)")).toBeVisible();
   await shot(page, "4-menu-got-it");
   await page.getByRole("button", { name: "Re-add all 2 checked ingredients" }).click();
@@ -122,6 +133,23 @@ test("regulars: copied from Usual suspects, ticked off, shopped, then unticked f
       .getByText("2 to buy"),
   ).toBeVisible();
   await shot(page, "5-menu-unticked");
+
+  // The last item's menu opens below the card's edge: Remove must still be reachable.
+  await page.getByRole("button", { name: "Options for Dishwasher tablets" }).click();
+  await shot(page, "6-last-item-menu");
+  // Not clipped by the card: a tap on Remove lands on Remove.
+  const remove = page.getByRole("menuitem", { name: "Remove" });
+  expect(
+    await remove.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return hit != null && el.contains(hit);
+    }),
+  ).toBe(true);
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await expect
+    .poll(serverRegulars, { timeout: 20_000 })
+    .toEqual({ Milk: "needed", Bread: "needed" });
 
   await device.close();
 });

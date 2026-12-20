@@ -97,7 +97,7 @@ function ShelfRow({ pantryId, item, now }: { pantryId: string; item: Regular; no
   );
 }
 
-function AddRegularForm({ pantryId }: { pantryId: string }) {
+function AddRegularForm({ pantryId, onAdd }: { pantryId: string; onAdd: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <form
@@ -113,6 +113,7 @@ function AddRegularForm({ pantryId }: { pantryId: string }) {
           name,
           frequency: "every",
         });
+        onAdd();
         form.reset();
         inputRef.current?.focus();
       }}
@@ -189,7 +190,8 @@ export function RegularsCard({
   }
 
   return (
-    <CardList className="rounded-xl">
+    // overflow-visible: an item's ⋯ menu opens below it, past the card's edge for the last one.
+    <CardList className="overflow-visible rounded-xl">
       <CardListItem>
         <div className="flex items-center gap-1 py-2 pr-1.5 pl-1.5">
           <button
@@ -231,6 +233,8 @@ export function RegularsCard({
                     className="justify-start gap-2"
                     key={recipe.id}
                     onClick={() => {
+                      // Stay open once the items arrive, rather than closing on them.
+                      setExpanded(true);
                       void submitRegulars(pantryId, {
                         intent: "copy-regulars-from-recipe",
                         recipeId: recipe.id,
@@ -265,7 +269,7 @@ export function RegularsCard({
                 ))}
               </ShoppingGotItSection>
             ) : null}
-            <AddRegularForm pantryId={pantryId} />
+            <AddRegularForm onAdd={() => setExpanded(true)} pantryId={pantryId} />
           </div>
         ) : null}
       </CardListItem>
