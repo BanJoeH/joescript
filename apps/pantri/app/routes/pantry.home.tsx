@@ -54,6 +54,7 @@ async function loadHome({ serverLoader, params }: Route.ClientLoaderArgs) {
       const applied = await writeSnapshotBaseAndApply(pantryId, {
         shoppingRecipes: data.shoppingRecipes,
         oddBits: data.oddBits,
+        regulars: data.regulars,
       });
       try {
         await writeRecipesSnapshot(pantryId, data.recipes);
@@ -64,6 +65,7 @@ async function loadHome({ serverLoader, params }: Route.ClientLoaderArgs) {
         ...data,
         shoppingRecipes: deserializeShoppingRecipes(applied.shoppingRecipes),
         oddBits: applied.oddBits,
+        regulars: { items: applied.regulars, freshStartAt: applied.regularsFreshStartAt },
       };
     } catch {
       // Dehydrated/server data is still usable if snapshot persist fails.
@@ -76,6 +78,10 @@ async function loadHome({ serverLoader, params }: Route.ClientLoaderArgs) {
     return {
       shoppingRecipes: deserializeShoppingRecipes(offline.applied.shoppingRecipes),
       oddBits: offline.applied.oddBits,
+      regulars: {
+        items: offline.applied.regulars,
+        freshStartAt: offline.applied.regularsFreshStartAt,
+      },
       recipes,
       pantryId,
     };
@@ -110,19 +116,32 @@ function HomeTabPane({
 
 type HomeTabData = {
   oddBits: Route.ComponentProps["loaderData"]["oddBits"];
+  regulars: Route.ComponentProps["loaderData"]["regulars"];
   pantryId: string;
   recipes: ReturnType<typeof resolveHomeRecipes>;
   shoppingRecipes: Route.ComponentProps["loaderData"]["shoppingRecipes"];
 };
 
-const ShoppingTab = memo(function ShoppingTab({ oddBits, pantryId, shoppingRecipes }: HomeTabData) {
+const ShoppingTab = memo(function ShoppingTab({
+  oddBits,
+  pantryId,
+  recipes,
+  regulars,
+  shoppingRecipes,
+}: HomeTabData) {
   return (
     <HomeTabPane pantryId={pantryId} tab="shopping">
       {/* Full height (less the dock's room at the end, so a short list doesn't scroll),
           so Start shopping sits at the bottom even on a short list. */}
       <div className="flex min-h-[calc(100%-var(--fixed-bottom-bar,0px))] flex-col gap-3">
         <ShoppingOfflineBanner pantryId={pantryId} />
-        <ShoppingListView oddBits={oddBits} pantryId={pantryId} recipes={shoppingRecipes} />
+        <ShoppingListView
+          oddBits={oddBits}
+          pantryId={pantryId}
+          pinnedRecipes={recipes.filter((recipe) => recipe.pinned)}
+          recipes={shoppingRecipes}
+          regulars={regulars}
+        />
       </div>
     </HomeTabPane>
   );
@@ -244,7 +263,7 @@ function HomeTabs({ activeIndex, ...data }: HomeTabData & { activeIndex: 0 | 1 }
 }
 
 export default function PantryHomePage({ loaderData }: Route.ComponentProps) {
-  const { shoppingRecipes, oddBits, recipes: loaderRecipes, pantryId } = loaderData;
+  const { shoppingRecipes, oddBits, regulars, recipes: loaderRecipes, pantryId } = loaderData;
   const recipes = useMemo(
     () => resolveHomeRecipes(pantryId, loaderRecipes),
     [pantryId, loaderRecipes],
@@ -260,6 +279,7 @@ export default function PantryHomePage({ loaderData }: Route.ComponentProps) {
           oddBits={oddBits}
           pantryId={pantryId}
           recipes={recipes}
+          regulars={regulars}
           shoppingRecipes={shoppingRecipes}
         />
       </div>

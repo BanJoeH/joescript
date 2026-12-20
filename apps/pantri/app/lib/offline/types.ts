@@ -1,5 +1,6 @@
 import type { IngredientCategoryOverrides } from "~/lib/ingredient-sections";
 import type { OddBit } from "~/lib/recipe-schema";
+import type { Regular } from "~/lib/regulars";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
 export type SerializedShoppingRecipe = Omit<ShoppingRecipeRecord, "createdAt" | "updatedAt"> & {
@@ -13,7 +14,25 @@ export type ShoppingSnapshot = {
   shoppingRecipes: SerializedShoppingRecipe[];
   oddBits: OddBit[];
   categoryOverrides: IngredientCategoryOverrides;
+  /** Snapshots saved before Regulars existed have none: see withRegularsDefaults. */
+  regulars: Regular[];
+  regularsFreshStartAt: number | null;
 };
+
+/** The Regulars part of a server pull, when the page's loader sends it. */
+export type RegularsPull = { items: Regular[]; freshStartAt: number | null };
+
+/** Fill in the Regulars fields on a snapshot saved before they existed. */
+export function withRegularsDefaults(snapshot: ShoppingSnapshot): ShoppingSnapshot {
+  if (Array.isArray(snapshot.regulars) && snapshot.regularsFreshStartAt !== undefined) {
+    return snapshot;
+  }
+  return {
+    ...snapshot,
+    regulars: snapshot.regulars ?? [],
+    regularsFreshStartAt: snapshot.regularsFreshStartAt ?? null,
+  };
+}
 
 export type OutboxEntry = {
   id: string;

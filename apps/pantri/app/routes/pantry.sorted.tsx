@@ -27,7 +27,12 @@ import {
   writeSnapshotBaseAndApply,
 } from "~/lib/offline/hydrate-shopping";
 import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
-import { deserializeShoppingRecipes, serializeShoppingRecipes } from "~/lib/offline/types";
+import {
+  deserializeShoppingRecipes,
+  type RegularsPull,
+  type ShoppingSnapshot,
+  serializeShoppingRecipes,
+} from "~/lib/offline/types";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
 import { remoteTicks, withHeldItems } from "~/lib/remote-ticks";
@@ -47,6 +52,10 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
   return shouldRevalidateShoppingLoaders(args);
 }
 
+function regularsOf(snapshot: ShoppingSnapshot): RegularsPull {
+  return { items: snapshot.regulars, freshStartAt: snapshot.regularsFreshStartAt };
+}
+
 export async function clientLoader({ serverLoader, params }: Route.ClientLoaderArgs) {
   const pantryId = params.pantryId;
   const fromServer = serverLoader();
@@ -62,6 +71,7 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
           shoppingRecipes: data.shoppingRecipes,
           oddBits: data.oddBits,
           categoryOverrides: data.categoryOverrides,
+          regulars: data.regulars,
         }),
       )
       .catch(() => {});
@@ -71,6 +81,7 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
       shoppingRecipes: deserializeShoppingRecipes(onDevice.applied.shoppingRecipes),
       oddBits: onDevice.applied.oddBits,
       categoryOverrides: onDevice.applied.categoryOverrides,
+      regulars: regularsOf(onDevice.applied),
     };
   }
 
@@ -81,6 +92,7 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
         shoppingRecipes: data.shoppingRecipes,
         oddBits: data.oddBits,
         categoryOverrides: data.categoryOverrides,
+        regulars: data.regulars,
       });
       return {
         sections: sectionsFromSnapshot(applied),
@@ -88,6 +100,7 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
         shoppingRecipes: deserializeShoppingRecipes(applied.shoppingRecipes),
         oddBits: applied.oddBits,
         categoryOverrides: applied.categoryOverrides,
+        regulars: regularsOf(applied),
       };
     } catch {
       return {
@@ -97,11 +110,14 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
           shoppingRecipes: serializeShoppingRecipes(data.shoppingRecipes),
           oddBits: data.oddBits,
           categoryOverrides: data.categoryOverrides,
+          regulars: data.regulars.items,
+          regularsFreshStartAt: data.regulars.freshStartAt,
         }),
         pantryId,
         shoppingRecipes: data.shoppingRecipes,
         oddBits: data.oddBits,
         categoryOverrides: data.categoryOverrides,
+        regulars: data.regulars,
       };
     }
   } catch (error) {
@@ -113,6 +129,7 @@ export async function clientLoader({ serverLoader, params }: Route.ClientLoaderA
       shoppingRecipes: deserializeShoppingRecipes(offline.applied.shoppingRecipes),
       oddBits: offline.applied.oddBits,
       categoryOverrides: offline.applied.categoryOverrides,
+      regulars: regularsOf(offline.applied),
     };
   }
 }
@@ -264,7 +281,11 @@ function SortedItemRow({
                   key={source.source}
                 >
                   <span className="min-w-0 flex-1">
-                    {source.oddBits ? "From odd bits" : `For ${capitalizeFirst(source.source)}`}
+                    {source.oddBits
+                      ? "From odd bits"
+                      : source.regular
+                        ? "A regular"
+                        : `For ${capitalizeFirst(source.source)}`}
                     {source.copies > 1 ? ` ×${source.copies}` : ""}
                   </span>
                   {source.quantity ? (
@@ -302,12 +323,13 @@ function SortedItemRow({
 }
 
 export default function SortedPage({ loaderData }: Route.ComponentProps) {
-  const { pantryId, shoppingRecipes, oddBits, categoryOverrides } = loaderData;
+  const { pantryId, shoppingRecipes, oddBits, categoryOverrides, regulars } = loaderData;
   const action = pantryPath(pantryId, "shopping/sorted");
   const local = useShoppingLocalState(pantryId, {
     recipes: shoppingRecipes,
     oddBits,
     categoryOverrides,
+    regulars,
   });
   const [tickedOpen, setTickedOpen] = useState(false);
 
@@ -319,8 +341,11 @@ export default function SortedPage({ loaderData }: Route.ComponentProps) {
         shoppingRecipes: serializeShoppingRecipes(local.recipes),
         oddBits: local.oddBits,
         categoryOverrides: local.categoryOverrides,
+        regulars: local.regulars,
+        // Not read when grouping aisles.
+        regularsFreshStartAt: null,
       }),
-    [pantryId, local.recipes, local.oddBits, local.categoryOverrides],
+    [pantryId, local.recipes, local.oddBits, local.categoryOverrides, local.regulars],
   );
 
   const { toBuySections, ticked } = useMemo(() => {

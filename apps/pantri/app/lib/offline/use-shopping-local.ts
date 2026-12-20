@@ -7,9 +7,11 @@ import { readShoppingSnapshot, writeShoppingSnapshot } from "~/lib/offline/snaps
 import {
   deserializeShoppingRecipes,
   type OutboxEntry,
+  type RegularsPull,
   type ShoppingSnapshot,
 } from "~/lib/offline/types";
 import type { OddBit } from "~/lib/recipe-schema";
+import type { Regular } from "~/lib/regulars";
 import type { ShoppingRecipeRecord } from "~/services/shopping.service";
 
 export type ShoppingLocalState = {
@@ -17,6 +19,8 @@ export type ShoppingLocalState = {
   oddBits: OddBit[];
   outbox: OutboxEntry[];
   categoryOverrides: ShoppingSnapshot["categoryOverrides"];
+  regulars: Regular[];
+  regularsFreshStartAt: number | null;
   ready: boolean;
 };
 
@@ -24,6 +28,7 @@ type Seed = {
   recipes: ShoppingRecipeRecord[];
   oddBits: OddBit[];
   categoryOverrides?: ShoppingSnapshot["categoryOverrides"];
+  regulars?: RegularsPull;
 };
 
 /**
@@ -40,6 +45,8 @@ export function useShoppingLocalState(pantryId: string, seed: Seed): ShoppingLoc
     oddBits: seed.oddBits,
     outbox: [],
     categoryOverrides: seed.categoryOverrides ?? {},
+    regulars: seed.regulars?.items ?? [],
+    regularsFreshStartAt: seed.regulars?.freshStartAt ?? null,
     ready: false,
   });
 
@@ -56,6 +63,7 @@ export function useShoppingLocalState(pantryId: string, seed: Seed): ShoppingLoc
           shoppingRecipes: seedNow.recipes,
           oddBits: seedNow.oddBits,
           categoryOverrides: seedNow.categoryOverrides,
+          regulars: seedNow.regulars,
         });
         snap = await readShoppingSnapshot(pantryId);
       }
@@ -66,6 +74,8 @@ export function useShoppingLocalState(pantryId: string, seed: Seed): ShoppingLoc
             oddBits: seedNow.oddBits,
             outbox,
             categoryOverrides: seedNow.categoryOverrides ?? {},
+            regulars: seedNow.regulars?.items ?? [],
+            regularsFreshStartAt: seedNow.regulars?.freshStartAt ?? null,
             ready: true,
           }
         : (() => {
@@ -75,6 +85,8 @@ export function useShoppingLocalState(pantryId: string, seed: Seed): ShoppingLoc
               oddBits: applied.oddBits,
               outbox,
               categoryOverrides: applied.categoryOverrides,
+              regulars: applied.regulars,
+              regularsFreshStartAt: applied.regularsFreshStartAt,
               ready: true,
             };
           })();

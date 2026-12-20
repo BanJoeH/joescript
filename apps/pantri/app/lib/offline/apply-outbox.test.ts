@@ -53,6 +53,8 @@ function snapshot(overrides: Partial<ShoppingSnapshot> = {}): ShoppingSnapshot {
       { id: "ob2", name: "bags", amount: null, unit: null, purchased: false },
     ],
     categoryOverrides: {},
+    regulars: [],
+    regularsFreshStartAt: null,
     ...overrides,
   };
 }

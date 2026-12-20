@@ -35,6 +35,10 @@ TypeScript and React on Cloudflare Workers. Turso stores the pantry. One Durable
 
 The same recipe can be shopped twice, each with its own bought ingredients. Editing the recipe afterwards does not change the copy already on the list.
 
+### Regulars live with the Menu, not as a recipe
+
+Things bought most shops (milk, bin bags) are a built-in list that never leaves the Menu, with a Sometimes shelf for monthly things. See [docs/regulars.md](docs/regulars.md).
+
 ### Keep both phones in sync
 
 Server-sent events notify active clients when the shopping list changes. A normal refetch when the app regains focus restores consistency after a client disconnects.

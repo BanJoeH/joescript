@@ -11,6 +11,8 @@ export const pantries = sqliteTable(
     name: text("name").notNull(),
     revision: integer("revision").notNull().default(0),
     legacyFirebaseUid: text("legacy_firebase_uid"),
+    /** When the Regulars were last reset for a new shop (docs/regulars.md). */
+    regularsFreshStartAt: integer("regulars_fresh_start_at", { mode: "timestamp_ms" }),
     createdAt: createdAtColumn(),
     updatedAt: updatedAtColumn(),
     deletedAt: deletedAtColumn(),

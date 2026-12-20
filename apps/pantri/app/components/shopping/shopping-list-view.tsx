@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { Link } from "~/components/link";
 import { QuantityInput } from "~/components/recipes/quantity-input";
 import { DockActionSlot, ShellSlotFill, useHasShellSlot } from "~/components/shell-slot";
+import { RegularsCard } from "~/components/shopping/regulars";
 import { ShoppingGotItSection } from "~/components/shopping/shopping-got-it-section";
 import { TickRow } from "~/components/shopping/tick-row";
 import { Button } from "~/components/ui/button";
@@ -13,10 +14,12 @@ import { capitalizeFirst } from "~/lib/display-case";
 import { useHomeTab } from "~/lib/home-tab-switch";
 import { cancelPendingOddBitAdd, queuedOddBitAddIds } from "~/lib/offline/outbox";
 import { submitShoppingMutation } from "~/lib/offline/submit-shopping-mutation";
+import type { RegularsPull } from "~/lib/offline/types";
 import { useShoppingLocalState } from "~/lib/offline/use-shopping-local";
 import { pantryPath } from "~/lib/pantry-path";
 import { RECIPE_BACK_TO_MENU } from "~/lib/recipe-back-link";
 import type { OddBit } from "~/lib/recipe-schema";
+import { isOnTheList } from "~/lib/regulars";
 import {
   countToBuy,
   groupWeekRecipes,
@@ -189,22 +192,32 @@ function OddBitRow({
 export type ShoppingListViewProps = {
   recipes: ShoppingRecipeRecord[];
   oddBits: OddBit[];
+  regulars: RegularsPull;
+  /** Offered as a starting point while Regulars is empty. */
+  pinnedRecipes: { id: string; name: string }[];
   pantryId: string;
 };
 
-export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListViewProps) {
+export function ShoppingListView({
+  recipes,
+  oddBits,
+  regulars,
+  pinnedRecipes,
+  pantryId,
+}: ShoppingListViewProps) {
   const action = pantryPath(pantryId, "shopping");
-  const local = useShoppingLocalState(pantryId, { recipes, oddBits });
+  const local = useShoppingLocalState(pantryId, { recipes, oddBits, regulars });
   const viewRecipes = local.recipes;
   const viewOddBits = local.oddBits;
   const queuedAddIds = useMemo(() => queuedOddBitAddIds(local.outbox), [local.outbox]);
   const weekRecipes = useMemo(() => groupWeekRecipes(viewRecipes), [viewRecipes]);
   const toBuyCount = useMemo(
-    () => countToBuy(viewRecipes, viewOddBits),
-    [viewRecipes, viewOddBits],
+    () => countToBuy(viewRecipes, viewOddBits, local.regulars),
+    [viewRecipes, viewOddBits, local.regulars],
   );
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
-  const isEmpty = viewRecipes.length === 0 && viewOddBits.length === 0;
+  const isEmpty =
+    viewRecipes.length === 0 && viewOddBits.length === 0 && !local.regulars.some(isOnTheList);
 
   const { toBuy: oddBitsToBuy, gotIt: oddBitsGotIt } = splitIndexedByPurchased(viewOddBits);
 
@@ -258,6 +271,8 @@ export function ShoppingListView({ recipes, oddBits, pantryId }: ShoppingListVie
           Add a recipe
         </Link>
       )}
+
+      <RegularsCard pantryId={pantryId} pinnedRecipes={pinnedRecipes} regulars={local.regulars} />
 
       <section aria-labelledby="odd-bits-heading" className="flex flex-col gap-2">
         <h3

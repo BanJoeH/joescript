@@ -56,10 +56,18 @@ export const recipeCharts = sqliteTable("recipe_charts", {
   recipeId: text("recipe_id")
     .primaryKey()
     .references(() => recipes.id, { onDelete: "cascade" }),
+  /** Empty, with an empty plan, while the recipe's first chart is being drawn. */
   sourceKey: text("source_key").notNull(),
-  /** RecipeChartPlan as JSON. */
+  /** RecipeChartPlan as JSON; empty until the first chart is saved. */
   plan: text("plan").notNull(),
   createdAt: createdAtColumn(),
+  /**
+   * Set while a chart for this source key is being drawn, so a second request for the
+   * same chart (a double tap, or opening a chart while an edit redraws it) waits for it
+   * instead of asking the model again. See makeRecipeChart.
+   */
+  pendingKey: text("pending_key"),
+  pendingSince: integer("pending_since", { mode: "timestamp_ms" }),
 });
 
 export const shoppingRecipes = sqliteTable("shopping_recipes", {
@@ -96,6 +104,31 @@ export const oddBitItems = sqliteTable(
     updatedAt: updatedAtColumn(),
   },
   (table) => [index("odd_bit_items_pantry_id_idx").on(table.pantryId)],
+);
+
+/**
+ * Things bought most shops outside any recipe (see docs/regulars.md). Names only: the
+ * amount is decided in the shop. `status` is this shop's state; Start fresh resets it.
+ */
+export const regularItems = sqliteTable(
+  "regular_items",
+  {
+    id: idColumn(),
+    pantryId: text("pantry_id")
+      .notNull()
+      .references(() => pantries.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    frequency: text("frequency", { enum: ["every", "sometimes"] })
+      .notNull()
+      .default("every"),
+    status: text("status", { enum: ["needed", "maybe", "skipped", "bought"] })
+      .notNull()
+      .default("needed"),
+    lastBoughtAt: integer("last_bought_at", { mode: "timestamp_ms" }),
+    createdAt: createdAtColumn(),
+    updatedAt: updatedAtColumn(),
+  },
+  (table) => [index("regular_items_pantry_id_idx").on(table.pantryId)],
 );
 
 export const ingredientCategories = sqliteTable(

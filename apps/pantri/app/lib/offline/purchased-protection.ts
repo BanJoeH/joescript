@@ -15,6 +15,12 @@ type Protection = {
   categoryNames: Set<string>;
   /** clear-odd-bits-purchased / clear-all — protect every purchased flag. */
   all: boolean;
+  /** Regulars this device changed, added or removed, that the server may not show yet. */
+  regularIds: Set<string>;
+  addedRegularIds: Set<string>;
+  removedRegularIds: Set<string>;
+  /** Start fresh or its Undo: every regular, and when Start fresh was last pressed. */
+  allRegulars: boolean;
 };
 
 const recentFolds: { entry: OutboxEntry; until: number }[] = [];
@@ -44,6 +50,29 @@ function addEntryToProtection(protection: Protection, entry: OutboxEntry) {
   if (intent === "add-odd-bit") {
     const id = (entry.fields.id ?? entry.fields.clientPendingId ?? "").trim();
     if (id) protection.addedOddBitIds.add(id);
+    return;
+  }
+
+  if (intent === "add-regular") {
+    const id = (entry.fields.id ?? "").trim();
+    if (id) protection.addedRegularIds.add(id);
+    return;
+  }
+
+  if (intent === "remove-regular") {
+    const id = (entry.fields.id ?? "").trim();
+    if (id) protection.removedRegularIds.add(id);
+    return;
+  }
+
+  if (intent === "set-regular-status" || intent === "set-regular-frequency") {
+    const id = (entry.fields.id ?? "").trim();
+    if (id) protection.regularIds.add(id);
+    return;
+  }
+
+  if (intent === "regulars-fresh-start" || intent === "restore-regulars") {
+    protection.allRegulars = true;
     return;
   }
 
@@ -94,6 +123,10 @@ export function purchasedProtectionFromOutbox(entries: OutboxEntry[]): Protectio
     addedOddBitIds: new Set(),
     categoryNames: new Set(),
     all: false,
+    regularIds: new Set(),
+    addedRegularIds: new Set(),
+    removedRegularIds: new Set(),
+    allRegulars: false,
   };
 
   for (const entry of entries) {
@@ -131,6 +164,28 @@ export function isShoppingRecipeAddProtected(protection: Protection, shoppingRec
 
 export function isOddBitAddProtected(protection: Protection, oddBitId: string) {
   return protection.addedOddBitIds.has(oddBitId);
+}
+
+/** A regular whose state this device changed and the server may not show yet. */
+export function isRegularProtected(protection: Protection, input: { id: string; name: string }) {
+  return (
+    protection.all ||
+    protection.allRegulars ||
+    protection.regularIds.has(input.id) ||
+    protection.ingredientNames.has(getCanonicalIngredientName(input.name))
+  );
+}
+
+export function isRegularAddProtected(protection: Protection, id: string) {
+  return protection.addedRegularIds.has(id);
+}
+
+export function isRegularRemoveProtected(protection: Protection, id: string) {
+  return protection.removedRegularIds.has(id);
+}
+
+export function isRegularsFreshStartProtected(protection: Protection) {
+  return protection.allRegulars;
 }
 
 export function isCategoryProtected(protection: Protection, canonicalName: string) {
