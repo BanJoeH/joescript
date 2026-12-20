@@ -1,13 +1,16 @@
-import { Check, ChevronDown, ChevronRight, CircleMinus, Plus, RotateCcw, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleMinus, RotateCcw } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { BackLink } from "~/components/back-header";
 import { KeepScreenOnToggle } from "~/components/keep-screen-on-toggle";
 import { Link } from "~/components/link";
 import { ShoppingOfflineBanner } from "~/components/shopping/offline-banner";
-import { RegularsFreshStart, setRegularStatus } from "~/components/shopping/regulars";
+import {
+  RegularShopActions,
+  RegularsFreshStart,
+  setRegularStatus,
+} from "~/components/shopping/regulars";
 import { TickRow } from "~/components/shopping/tick-row";
-import { Button } from "~/components/ui/button";
 import { CardList, CardListItem } from "~/components/ui/card-list";
 import { Menu } from "~/components/ui/menu";
 import {
@@ -364,26 +367,7 @@ function MaybeRegularRow({ item, pantryId }: { item: Regular; pantryId: string }
             Maybe · {lastBoughtLabel(item.lastBoughtAt, Date.now())}
           </span>
         </span>
-        <Button
-          aria-label={`Add ${name} to this shop`}
-          className="size-10 shrink-0 text-primary"
-          onClick={() => setRegularStatus(pantryId, item, "needed")}
-          size="icon"
-          type="button"
-          variant="ghost"
-        >
-          <Plus className="size-5" />
-        </Button>
-        <Button
-          aria-label={`${name} not needed this shop`}
-          className="size-10 shrink-0 text-muted-foreground"
-          onClick={() => setRegularStatus(pantryId, item, "skipped")}
-          size="icon"
-          type="button"
-          variant="ghost"
-        >
-          <X className="size-4" />
-        </Button>
+        <RegularShopActions item={item} pantryId={pantryId} />
       </div>
     </CardListItem>
   );

@@ -1,4 +1,14 @@
-import { Check, ChevronDown, Copy, MoreHorizontal, Plus, RotateCcw, Trash2 } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  CircleMinus,
+  Copy,
+  MoreHorizontal,
+  Plus,
+  RotateCcw,
+  Trash2,
+  X,
+} from "lucide-react";
 import { createContext, useContext, useRef, useState } from "react";
 
 import { type ConfirmFormProps, ConfirmSheet } from "~/components/confirm-sheet";
@@ -18,7 +28,6 @@ import {
   type RegularFrequency,
   type RegularStatus,
   shouldNudgeFreshStart,
-  statusForNeed,
 } from "~/lib/regulars";
 import { cn } from "~/lib/utils";
 
@@ -143,8 +152,63 @@ function OutboxConfirmForm({ className, children }: ConfirmFormProps) {
   );
 }
 
+const ACTION_CLASS =
+  "flex size-10 shrink-0 items-center justify-center rounded-lg hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+/**
+ * The buttons that change a regular for this shop, the same on the Menu and in the shop.
+ * No ticks: a tick only ever means bought. Needed: ⊖ not needed. Maybe: + add, × dismiss.
+ * Skipped: + add back. Bought: none.
+ */
+export function RegularShopActions({ pantryId, item }: { pantryId: string; item: Regular }) {
+  const name = capitalizeFirst(item.name);
+  const add =
+    item.status === "maybe" || item.status === "skipped" ? (
+      <button
+        aria-label={item.status === "skipped" ? `Add ${name} back` : `Add ${name} to this shop`}
+        className={cn(ACTION_CLASS, "text-primary")}
+        onClick={() => setRegularStatus(pantryId, item, "needed")}
+        title={item.status === "skipped" ? "Add back" : "Add to this shop"}
+        type="button"
+      >
+        <Plus aria-hidden className="size-5" />
+      </button>
+    ) : null;
+  const dismiss =
+    item.status === "maybe" ? (
+      <button
+        aria-label={`${name} not needed this shop`}
+        className={cn(ACTION_CLASS, "text-muted-foreground hover:text-foreground")}
+        onClick={() => setRegularStatus(pantryId, item, "skipped")}
+        title="Not this shop"
+        type="button"
+      >
+        <X aria-hidden className="size-4" />
+      </button>
+    ) : null;
+  const notNeeded =
+    item.status === "needed" ? (
+      <button
+        aria-label={`${name} not needed this shop`}
+        className={cn(ACTION_CLASS, "text-muted-foreground hover:text-foreground")}
+        onClick={() => setRegularStatus(pantryId, item, "skipped")}
+        title="Not needed this shop"
+        type="button"
+      >
+        <CircleMinus aria-hidden className="size-4.5" />
+      </button>
+    ) : null;
+  return (
+    <>
+      {add}
+      {dismiss}
+      {notNeeded}
+    </>
+  );
+}
+
 function RegularRow({ pantryId, item, now }: { pantryId: string; item: Regular; now: number }) {
-  const need = item.status === "needed" || item.status === "bought";
+  const onList = item.status === "needed" || item.status === "bought";
   const name = capitalizeFirst(item.name);
   const detail =
     item.status === "bought"
@@ -157,42 +221,31 @@ function RegularRow({ pantryId, item, now }: { pantryId: string; item: Regular; 
 
   return (
     <div className="flex items-center gap-1">
-      <label className="relative flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-lg">
-        <span className="flex size-9 shrink-0 items-center justify-center">
-          <input
-            aria-label={`Need ${name} this shop`}
-            checked={need}
-            className="peer sr-only"
-            onChange={(event) =>
-              setRegularStatus(pantryId, item, statusForNeed(item, event.target.checked))
-            }
-            type="checkbox"
-          />
-          <span
-            aria-hidden
-            className={cn(
-              "flex size-6 items-center justify-center rounded-md border-2 transition-colors",
-              "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-card",
-              need
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-muted-foreground/70",
-            )}
-          >
-            {need ? <Check className="size-3.5" strokeWidth={3} /> : null}
+      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center">
+        {item.status === "bought" ? (
+          // Bought: the same saffron tick as everywhere else.
+          <span className="flex size-6 items-center justify-center rounded-full border-2 border-primary bg-primary text-primary-foreground">
+            <Check className="size-3.5" strokeWidth={3} />
           </span>
+        ) : onList ? (
+          <span className="size-2 rounded-full bg-primary" />
+        ) : (
+          <span className="size-6 rounded-full border-2 border-dashed border-muted-foreground/40" />
+        )}
+      </span>
+      <span className="min-h-11 min-w-0 flex-1 py-1.5">
+        <span
+          className={cn(
+            "block text-base leading-snug break-words",
+            !onList && "text-muted-foreground",
+            item.status === "bought" && "text-muted-foreground line-through",
+          )}
+        >
+          {name}
         </span>
-        <span className="min-w-0 flex-1 py-1">
-          <span
-            className={cn(
-              "block text-base leading-snug break-words",
-              !need && "text-muted-foreground",
-            )}
-          >
-            {name}
-          </span>
-          {detail ? <span className="block text-xs text-muted-foreground">{detail}</span> : null}
-        </span>
-      </label>
+        {detail ? <span className="block text-xs text-muted-foreground">{detail}</span> : null}
+      </span>
+      <RegularShopActions item={item} pantryId={pantryId} />
       <Menu
         items={[
           ...(["every", "sometimes"] as RegularFrequency[]).map((frequency) => ({
@@ -345,7 +398,7 @@ export function RegularsSection({
               </span>
               <span className="min-w-0 flex-1 py-1">
                 <span className="block text-base font-medium leading-snug">
-                  {open ? "Need this shop?" : "Check regulars"}
+                  {open ? "This shop" : "Check regulars"}
                 </span>
                 <span className="block text-xs text-muted-foreground">{summary(regulars)}</span>
               </span>

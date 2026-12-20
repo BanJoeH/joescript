@@ -73,8 +73,10 @@ test("regulars: copied from Usual suspects, checked, shopped, then a fresh start
   await page.getByRole("button", { name: "Options for Dishwasher tablets" }).click();
   await page.getByRole("menuitem", { name: "Now and then" }).click();
   await expect(page.getByText("Maybe · never bought")).toBeVisible();
-  // The tick saves through the on-device queue, so it changes a moment after the tap.
-  await page.getByText("Bread", { exact: true }).click();
+  // No ticks in the check: a tick only ever means bought.
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Bread not needed this shop" }).click();
+  await expect(page.getByRole("button", { name: "Add Bread back" })).toBeVisible();
   await expect(page.getByText("Not this shop")).toBeVisible();
   await expect
     .poll(serverRegulars, { timeout: 20_000 })

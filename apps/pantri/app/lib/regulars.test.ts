@@ -10,7 +10,6 @@ import {
   regularShoppingLines,
   setRegularsPurchasedByName,
   shouldNudgeFreshStart,
-  statusForNeed,
   withFrequency,
   withStatus,
 } from "~/lib/regulars";
@@ -96,20 +95,6 @@ describe("setRegularsPurchasedByName", () => {
       regular({ id: "b", frequency: "sometimes", status: "maybe" }),
     ];
     expect(setRegularsPurchasedByName(items, "Milk", true, NOW)).toEqual(items);
-  });
-});
-
-describe("statusForNeed", () => {
-  it("skips an item when Need is unticked, whatever its kind", () => {
-    expect(statusForNeed(regular(), false)).toBe("skipped");
-    expect(statusForNeed(regular({ frequency: "sometimes", status: "maybe" }), false)).toBe(
-      "skipped",
-    );
-  });
-
-  it("puts an item on the list when Need is ticked, keeping one already bought", () => {
-    expect(statusForNeed(regular({ status: "skipped" }), true)).toBe("needed");
-    expect(statusForNeed(regular({ status: "bought" }), true)).toBe("bought");
   });
 });
 

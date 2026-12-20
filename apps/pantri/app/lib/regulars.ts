@@ -122,12 +122,6 @@ export function setRegularsPurchasedByName(
   });
 }
 
-/** Ticking Need on the Menu: needed (or bought) when on, otherwise skipped. */
-export function statusForNeed(item: Regular, need: boolean): RegularStatus {
-  if (need) return item.status === "bought" ? "bought" : "needed";
-  return "skipped";
-}
-
 /** Names from a recipe's ingredients that aren't regulars yet, once each. */
 export function newRegularNames(names: string[], existing: Pick<Regular, "name">[]): string[] {
   const seen = new Set(existing.map((item) => getCanonicalIngredientName(item.name)));

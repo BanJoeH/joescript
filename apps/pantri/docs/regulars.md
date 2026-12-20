@@ -17,12 +17,14 @@ One built-in list per pantry. It lives with the Menu, not with the recipes, and 
 
 ### Each item's state for this shop
 
+A tick only ever means bought, here as everywhere else in Pantri. The check uses buttons, the same on the Menu and in the shop:
+
 | State | Menu (the check) | In the shop |
 |---|---|---|
-| Needed | Ticked "need" | A normal row in its aisle, with a "not needed" button next to the tick |
-| Maybe | Not ticked, with when it was last bought | Faded in its aisle with when it was last bought. **+** adds it, **×** dismisses it |
-| Skipped | Not ticked, "not this shop" | Hidden |
-| Bought | Shown as bought | Ticked off, as usual |
+| Needed | A saffron dot, **⊖** not needed | A normal row in its aisle, **⊖** next to the tick |
+| Maybe | Faded, with when it was last bought. **+** adds it, **×** dismisses it | The same, at the end of its aisle |
+| Skipped | Faded, "Not this shop". **+** adds it back | Hidden |
+| Bought | Ticked and struck through | Ticked off, as usual |
 
 Ticking a regular as bought in the shop records when it was last bought.
 
@@ -30,7 +32,7 @@ Ticking a regular as bought in the shop records when it was last bought.
 
 The check can happen before the shop (planning, or an online order) or in the shop itself. Both are the same states, synced between phones, so it can start at home and finish in the aisles.
 
-- On the Menu, the Regulars section lists every item. Tapping one switches it between needed and not needed.
+- On the Menu, the Regulars section lists every item with its buttons.
 - In the shop, regulars sit in their aisles with everything else.
 
 ### Start fresh
